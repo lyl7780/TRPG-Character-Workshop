@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import {
   addPage,
+  addNode,
+  detachNode,
   compile,
   connect,
   fromMod,
@@ -10,6 +12,8 @@ import {
   removePage,
   unpackProject,
 } from "../src/studio/project";
+import { blankProject, startWithForm } from "../src/studio/start";
+import { PDFDocument, PDFName } from "pdf-lib";
 import { checkBindings } from "../src/pdf";
 const template = readFileSync("public/starlight.trpgmod");
 it("round-trips an unfinished project and excludes editor state from a stable player archive", async () => {
@@ -80,4 +84,50 @@ it("round-trips page controls, keeps spec upgrades and rejects unknown placement
   page.navigation.next = "进入下一步";
   Object.assign(page.navigation, { placement: "overlay" });
   await expect(compile(p)).rejects.toThrow("MOD_SCHEMA");
+});
+it("keeps unconnected ports in backups and leaves existing edges untouched", async () => {
+  const p = blankProject();
+  addNode(p, "end", "finish");
+  addNode(p, "page", "intro");
+  for (const type of ["notice", "validate", "repair"] as const)
+    addNode(p, type, type);
+  expect(p.def.flows.start).toBe("intro");
+  const copy = unpackProject(packProject(p));
+  expect(copy.def.flows).toEqual(p.def.flows);
+  expect(copy.def.pages[0].components).toEqual([]);
+  connect(copy.def, "intro", "confirm", "finish");
+  addNode(copy, "page", "extra");
+  expect(copy.def.flows.nodes.find((n) => n.id === "intro")).toMatchObject({
+    out: { confirm: "finish" },
+  });
+  detachNode(copy, "finish");
+  expect(copy.def.flows.nodes.find((n) => n.id === "intro")).toMatchObject({
+    out: { confirm: "" },
+  });
+  detachNode(copy, "intro");
+  expect(copy.def.flows.start).toBe("extra");
+  expect(copy.def.pages).toHaveLength(1);
+});
+it("repairs only stale checkbox values with explicitly Off widgets, preserves real input protections", async () => {
+  const pdf = await PDFDocument.create(),
+    pg = pdf.addPage([7084, 9167]);
+  const box = pdf.getForm().createCheckBox("Flags.2");
+  box.addToPage(pg);
+  box.check();
+  const save = () => pdf.save({ updateFieldAppearances: false });
+  await expect(startWithForm(await save())).rejects.toThrow("空白模板");
+  box.acroField.getWidgets()[0].setAppearanceState(PDFName.of("Off"));
+  const input = await save();
+  const copy = await startWithForm(input);
+  const selected = async (bytes: Uint8Array) =>
+    (await PDFDocument.load(bytes))
+      .getForm()
+      .getCheckBox("Flags.2")
+      .isChecked();
+  expect(await selected(input)).toBe(true);
+  expect(await selected(copy.template)).toBe(false);
+  const text = pdf.getForm().createTextField("Prefilled");
+  text.addToPage(pg);
+  text.setText("Hello");
+  await expect(startWithForm(await save())).rejects.toThrow("Prefilled");
 });

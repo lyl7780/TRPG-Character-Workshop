@@ -62,10 +62,12 @@ export function Playtest({ mod, close }: { mod: Mod; close: () => void }) {
             <h2>试跑完成</h2>
           </div>
           <Summary ws={ws} />
-          <button className="primary" onClick={() => show(true)}>
-            <Download />
-            测试导出 PDF
-          </button>
+          {mod.pdf.mode === "editable" && (
+            <button className="primary" onClick={() => show(true)}>
+              <Download />
+              测试导出 PDF
+            </button>
+          )}
           {exporting && <ExportDialog ws={ws} close={() => show(false)} />}
         </section>
       ) : (

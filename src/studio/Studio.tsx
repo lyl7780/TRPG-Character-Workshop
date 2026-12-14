@@ -47,7 +47,7 @@ import {
 import { Flow } from "./Flow";
 import { Rules, Data, Info, Pages, Mapping } from "./Panels";
 import { Playtest } from "./Playtest";
-import { startWithForm } from "./start";
+import { startWithForm, blankProject } from "./start";
 import "./studio.css";
 
 const to = (id = "") => {
@@ -74,12 +74,13 @@ function Library() {
       .then(setList)
       .catch((e) => setError(message(e)));
   }, []);
-  async function create(source?: File | Entry) {
+  async function create(source?: File | Entry | "blank") {
     setBusy(true);
     setError("");
     try {
       let p: Project;
-      if (source instanceof File) {
+      if (source === "blank") p = blankProject();
+      else if (source instanceof File) {
         if (source.size > 12000000) throw Error("文件超过 12 MB");
         const bytes = new Uint8Array(await source.arrayBuffer());
         if (source.name.toLowerCase().endsWith(".pdf"))
@@ -117,7 +118,7 @@ function Library() {
           <small>MOD 创作工作区</small>
           <h1>我的工程</h1>
           <p>
-            选择星灯模板、自备空白表单或导入已有规则。
+            从空白画布开始，也可以选择样例、自备表单或导入已有规则。
             <br />
             工程自动保存到当前浏览器，试跑不会写入角色仓库。
           </p>
@@ -125,9 +126,13 @@ function Library() {
             <button
               className="primary"
               disabled={busy}
-              onClick={() => void create()}
+              onClick={() => void create("blank")}
             >
               <FolderPlus />
+              新建空白工程
+            </button>
+            <button disabled={busy} onClick={() => void create()}>
+              <Plus />
               从星灯模板新建
             </button>
             <button disabled={busy} onClick={() => form.current?.click()}>
@@ -242,10 +247,12 @@ function Editor({
 }) {
   const [p, set] = useState(initial.project);
   const [tab, open] = useState<Tab>(
-    p.def.pdf.bindings.length ? "车卡流程" : "PDF 映射",
+    p.def.pdf.mode === "none" || p.def.pdf.bindings.length
+      ? "车卡流程"
+      : "PDF 映射",
   );
   const [selected, select] = useState(p.def.flows.start);
-  const [page, choose] = useState(p.def.pages[0].id);
+  const [page, choose] = useState(p.def.pages[0]?.id ?? "");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [failure, fail] = useState("");
@@ -494,7 +501,14 @@ function Editor({
           ) : (
             <div className="panelBody" key={tab}>
               {tab === "工程信息" && <Info {...props} />}
-              {tab === "页面布局" && (
+              {tab === "页面布局" && !p.def.pages.length && (
+                <div className="studioForm">
+                  <h2>页面布局</h2>
+                  <p>先在流程画布添加一个展示页面。</p>
+                  <button onClick={() => open("车卡流程")}>前往车卡流程</button>
+                </div>
+              )}
+              {tab === "页面布局" && !!p.def.pages.length && (
                 <Pages {...props} id={page} choose={choose} />
               )}
               {tab === "规则数据" && <Data {...props} />}

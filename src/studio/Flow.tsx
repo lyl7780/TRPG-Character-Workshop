@@ -22,6 +22,9 @@ import {
   kind,
   arrange,
   connect,
+  addNode,
+  detachNode,
+  sortPages,
   addPage,
   removePage,
   title,
@@ -151,6 +154,7 @@ export function Flow({
   const { def: d } = p;
   const nodes = d.flows.nodes;
   const active = nodes.find((n) => n.id === selected) ?? nodes[0];
+  const [menu, toggle] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const [scale, zoom] = useState(0);
   const [base, setBase] = useState(1);
@@ -184,8 +188,10 @@ export function Flow({
   }, [w, h]);
   const factor = scale || base;
   const page =
-    active.type === "page" ? d.pages.find((pg) => pg.id === active.page) : null;
-  const Symbol = symbols[active.type];
+    active?.type === "page"
+      ? d.pages.find((pg) => pg.id === active.page)
+      : null;
+  const Symbol = active ? symbols[active.type] : AppWindow;
   function attach(id: string, port: string, target: string) {
     change((p) => connect(p.def, id, port, target));
     setLink(undefined);
@@ -199,9 +205,10 @@ export function Flow({
     setLink(undefined);
   }
   const dragClick = useRef(false);
-  const outputs = active.type === "end" ? [] : Object.keys(active.out);
+  const outputs =
+    !active || active.type === "end" ? [] : Object.keys(active.out);
   if (
-    (active.type === "page" || active.type === "notice") &&
+    (active?.type === "page" || active?.type === "notice") &&
     !active.out.back &&
     !active.out.edit
   )
@@ -213,12 +220,56 @@ export function Flow({
     setLink(undefined);
     zoom(0);
   }
+  function createNode(type: Node["type"]) {
+    const id = uid("step");
+    change((next) => {
+      addNode(next, type, id);
+      if (link) connect(next.def, link.source, link.port, id);
+    });
+    select(id);
+    setLink(undefined);
+    toggle(false);
+    zoom(0);
+    requestAnimationFrame(() =>
+      frame.current
+        ?.querySelector('[aria-pressed="true"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+    );
+  }
+  const palette = (
+    <div className="nodePalette">
+      {(Object.keys(kind) as Node["type"][]).map((type) => {
+        const Icon = symbols[type];
+        return (
+          <button
+            key={type}
+            onClick={() => createNode(type)}
+            disabled={nodes.length >= 120}
+          >
+            <Icon />
+            {kind[type]}
+          </button>
+        );
+      })}
+    </div>
+  );
   return (
     <div className="flowEditor">
       <div className="graphArea">
         <div className="graphBar">
-          <MousePointer2 size={17} />
-          <b>{d.flows.id}</b>
+          {nodes.length ? (
+            <button
+              className="addNode"
+              aria-expanded={menu}
+              disabled={nodes.length >= 120}
+              onClick={() => toggle(!menu)}
+            >
+              <Plus />
+              添加节点
+            </button>
+          ) : (
+            <b>空白画布</b>
+          )}
           <span className="space" />
           <button
             onClick={() => {
@@ -247,120 +298,135 @@ export function Flow({
             <Plus />
           </button>
         </div>
+        {menu && !!nodes.length && palette}
         {link && (
           <button className="connectHint" onClick={() => setLink(undefined)}>
-            点击目标节点连接「{ports[link.port]}」 · 取消
+            选择或添加节点连接「{ports[link.port]}」 · 取消
           </button>
         )}
         <div className="graphScroll" ref={frame}>
-          <div
-            style={{
-              width: w * factor,
-              height: h * factor,
-              position: "relative",
-              margin: "auto",
-            }}
-          >
-            <div
-              className="graphPaper"
-              style={{
-                width: w,
-                height: h,
-                transform: "scale(" + factor + ")",
-              }}
-            >
-              <svg width={w} height={h} aria-hidden="true">
-                {nodes.map(
-                  (n) =>
-                    n.type !== "end" &&
-                    Object.entries(n.out).map(
-                      ([k, id]) =>
-                        positions[n.id] &&
-                        positions[id] && (
-                          <g key={n.id + k}>
-                            {wire(positions[n.id], positions[id], k)}
-                          </g>
-                        ),
-                    ),
-                )}
-              </svg>
-              {nodes.map((n) => {
-                const Icon = symbols[n.type],
-                  pos = positions[n.id] ?? { x: 0, y: 0 };
-                return (
-                  <button
-                    key={n.id}
-                    aria-label={"节点 " + title(d, n)}
-                    aria-pressed={n.id === active.id}
-                    style={{ left: pos.x, top: pos.y, width, height }}
-                    className={
-                      "graphNode " +
-                      n.type +
-                      (link && link.source !== n.id ? " candidate" : "")
-                    }
-                    onClick={(e) => {
-                      if (!dragClick.current || e.detail === 0) choose(n.id);
-                      dragClick.current = false;
-                    }}
-                    onPointerDown={(e) => {
-                      if (e.button !== 0) return;
-                      dragClick.current = false;
-                      if (link) return;
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                      drag.current = {
-                        id: n.id,
-                        x: e.clientX,
-                        y: e.clientY,
-                        start: pos,
-                      };
-                    }}
-                    onPointerMove={(e) => {
-                      const a = drag.current;
-                      if (!a || a.id !== n.id) return;
-                      if (
-                        Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5 &&
-                        !a.pos
-                      )
-                        return;
-                      const clamp = (v: number) =>
-                        Math.max(20, Math.min(11980, Math.round(v / 4) * 4));
-                      a.pos = {
-                        x: clamp(a.start.x + (e.clientX - a.x) / factor),
-                        y: clamp(a.start.y + (e.clientY - a.y) / factor),
-                      };
-                      preview({ id: n.id, pos: a.pos });
-                      dragClick.current = true;
-                    }}
-                    onPointerCancel={() => {
-                      drag.current = undefined;
-                      preview(undefined);
-                    }}
-                    onPointerUp={() => {
-                      const a = drag.current;
-                      drag.current = undefined;
-                      preview(undefined);
-                      if (a?.pos) {
-                        select(n.id);
-                        change((p) => {
-                          p.layout[n.id] = a.pos!;
-                        });
-                        zoom(factor);
-                      }
-                    }}
-                  >
-                    {n.id === d.flows.start && (
-                      <span className="startPin">入口</span>
-                    )}
-                    <b>
-                      <Icon />
-                      <span>{title(d, n)}</span>
-                    </b>
-                    <small>{n.id}</small>
-                  </button>
-                );
-              })}
+          {!nodes.length ? (
+            <div className="emptyCanvas">
+              <h2>添加第一个节点</h2>
+              <p>从任意类型开始。第一个展示页面会自动设为入口。</p>
+              {palette}
             </div>
-          </div>
+          ) : (
+            <>
+              <div
+                style={{
+                  width: w * factor,
+                  height: h * factor,
+                  position: "relative",
+                  margin: "auto",
+                }}
+              >
+                <div
+                  className="graphPaper"
+                  style={{
+                    width: w,
+                    height: h,
+                    transform: "scale(" + factor + ")",
+                  }}
+                >
+                  <svg width={w} height={h} aria-hidden="true">
+                    {nodes.map(
+                      (n) =>
+                        n.type !== "end" &&
+                        Object.entries(n.out).map(
+                          ([k, id]) =>
+                            positions[n.id] &&
+                            positions[id] && (
+                              <g key={n.id + k}>
+                                {wire(positions[n.id], positions[id], k)}
+                              </g>
+                            ),
+                        ),
+                    )}
+                  </svg>
+                  {nodes.map((n) => {
+                    const Icon = symbols[n.type],
+                      pos = positions[n.id] ?? { x: 0, y: 0 };
+                    return (
+                      <button
+                        key={n.id}
+                        aria-label={"节点 " + title(d, n)}
+                        aria-pressed={n.id === active.id}
+                        style={{ left: pos.x, top: pos.y, width, height }}
+                        className={
+                          "graphNode " +
+                          n.type +
+                          (link && link.source !== n.id ? " candidate" : "")
+                        }
+                        onClick={(e) => {
+                          if (!dragClick.current || e.detail === 0)
+                            choose(n.id);
+                          dragClick.current = false;
+                        }}
+                        onPointerDown={(e) => {
+                          if (e.button !== 0) return;
+                          dragClick.current = false;
+                          if (link) return;
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          drag.current = {
+                            id: n.id,
+                            x: e.clientX,
+                            y: e.clientY,
+                            start: pos,
+                          };
+                        }}
+                        onPointerMove={(e) => {
+                          const a = drag.current;
+                          if (!a || a.id !== n.id) return;
+                          if (
+                            Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5 &&
+                            !a.pos
+                          )
+                            return;
+                          const clamp = (v: number) =>
+                            Math.max(
+                              20,
+                              Math.min(11980, Math.round(v / 4) * 4),
+                            );
+                          a.pos = {
+                            x: clamp(a.start.x + (e.clientX - a.x) / factor),
+                            y: clamp(a.start.y + (e.clientY - a.y) / factor),
+                          };
+                          preview({ id: n.id, pos: a.pos });
+                          dragClick.current = true;
+                        }}
+                        onPointerCancel={() => {
+                          drag.current = undefined;
+                          preview(undefined);
+                        }}
+                        onPointerUp={() => {
+                          const a = drag.current;
+                          drag.current = undefined;
+                          preview(undefined);
+                          if (a?.pos) {
+                            select(n.id);
+                            change((p) => {
+                              p.layout[n.id] = a.pos!;
+                            });
+                            zoom(factor);
+                          }
+                        }}
+                      >
+                        {n.id === d.flows.start && (
+                          <span className="startPin">入口</span>
+                        )}
+                        <b>
+                          <Icon />
+                          <span>{title(d, n)}</span>
+                        </b>
+                        <small>{n.id}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
         <div className="graphGuide">
           <i />
@@ -376,155 +442,216 @@ export function Flow({
         </div>
       </div>
       <div className="inspector">
-        <h3>
-          <Symbol />
-          {title(d, active)}
-        </h3>
-        <small>
-          {kind[active.type]} · {active.id}
-        </small>
-        {page && (
+        {!active ? (
           <>
-            <label>
-              页面标题
-              <input
-                value={page.title}
-                maxLength={120}
-                onChange={(e) =>
-                  change((p) => {
-                    p.def.pages.find((x) => x.id === page.id)!.title =
-                      e.target.value;
-                  })
-                }
-              />
-            </label>
-            <button onClick={() => selectPage(page.id)}>
-              <SquareDashedMousePointer />
-              编辑页面内容
-            </button>
+            <h3>
+              <MousePointer2 />
+              自由搭建流程
+            </h3>
+            <p>
+              添加展示页面后，进入页面布局新建字段。再添加创建完成节点，将页面的确认出口连到它。
+            </p>
+            <p>可以先试跑再添加 PDF 模板。</p>
           </>
-        )}
-        {active.type === "notice" && (
+        ) : (
           <>
-            <label>
-              说明标题
-              <input
-                maxLength={120}
-                value={active.title}
-                onChange={(e) =>
-                  change((p) => {
-                    const n = p.def.flows.nodes.find((n) => n.id === active.id);
-                    if (n?.type === "notice") n.title = e.target.value;
-                  })
-                }
-              />
-            </label>
-            <label>
-              说明正文
-              <textarea
-                rows={6}
-                maxLength={3000}
-                value={active.body}
-                onChange={(e) =>
-                  change((p) => {
-                    const n = p.def.flows.nodes.find((n) => n.id === active.id);
-                    if (n?.type === "notice") n.body = e.target.value;
-                  })
-                }
-              />
-            </label>
-          </>
-        )}
-        {active.type === "validate" && (
-          <>
-            <h4>通过条件</h4>
-            {d.model.fields
-              .filter((f) => f.required)
-              .map((f) => (
-                <small key={f.id}>
-                  <Check />
-                  {f.label}已填写
-                </small>
-              ))}
-            {d.rules.validation.spendAll && (
-              <small>
-                <Check />
-                {d.rules.pool.label}已用完
-              </small>
+            <h3>
+              <Symbol />
+              {title(d, active)}
+            </h3>
+            <small>
+              {kind[active.type]} · {active.id}
+            </small>
+            {page && (
+              <>
+                {active.id !== d.flows.start && (
+                  <button
+                    onClick={() =>
+                      change((p) => {
+                        p.def.flows.start = active.id;
+                        sortPages(p.def);
+                      })
+                    }
+                  >
+                    设为入口
+                  </button>
+                )}
+                <label>
+                  页面标题
+                  <input
+                    value={page.title}
+                    maxLength={120}
+                    onChange={(e) =>
+                      change((p) => {
+                        p.def.pages.find((x) => x.id === page.id)!.title =
+                          e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <button onClick={() => selectPage(page.id)}>
+                  <SquareDashedMousePointer />
+                  编辑页面内容
+                </button>
+              </>
             )}
-          </>
-        )}
-        {active.type === "end" && (
-          <p>完成必填与点数检查后，玩家可以保存角色并导出 PDF。</p>
-        )}
-        {outputs.length > 0 && (
-          <>
-            <h4>流程出口</h4>
-            <small>选择目标，或点连线图标后点画布上的节点。</small>
-          </>
-        )}
-        {outputs.map((port) => {
-          const target = (active as Exclude<Node, { type: "end" }>).out;
-          return (
-            <div key={port} className="portRow">
-              <label>
-                {ports[port]}
-                <select
-                  aria-label={ports[port] + "目标"}
-                  value={(target as Record<string, string>)[port] ?? ""}
-                  onChange={(e) => attach(active.id, port, e.target.value)}
-                >
-                  {["back", "edit"].includes(port) && (
-                    <option value="">无</option>
-                  )}
-                  {nodes
-                    .filter((n) => n.id !== active.id)
-                    .map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {title(d, n)}
+            {active.type === "notice" && (
+              <>
+                <label>
+                  说明标题
+                  <input
+                    maxLength={120}
+                    value={active.title}
+                    onChange={(e) =>
+                      change((p) => {
+                        const n = p.def.flows.nodes.find(
+                          (n) => n.id === active.id,
+                        );
+                        if (n?.type === "notice") n.title = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  说明正文
+                  <textarea
+                    rows={6}
+                    maxLength={3000}
+                    value={active.body}
+                    onChange={(e) =>
+                      change((p) => {
+                        const n = p.def.flows.nodes.find(
+                          (n) => n.id === active.id,
+                        );
+                        if (n?.type === "notice") n.body = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+              </>
+            )}
+            {active.type === "validate" && (
+              <>
+                <h4>通过条件</h4>
+                {d.model.fields
+                  .filter((f) => f.required)
+                  .map((f) => (
+                    <small key={f.id}>
+                      <Check />
+                      {f.label}已填写
+                    </small>
+                  ))}
+                {d.rules.validation.spendAll && (
+                  <small>
+                    <Check />
+                    {d.rules.pool.label}已用完
+                  </small>
+                )}
+              </>
+            )}
+            {active.type === "end" && (
+              <p>完成必填与点数检查后，玩家可以保存角色并导出 PDF。</p>
+            )}
+            {outputs.length > 0 && (
+              <>
+                <h4>流程出口</h4>
+                <small>选择目标，或点连线图标后点画布上的节点。</small>
+              </>
+            )}
+            {outputs.map((port) => {
+              const target = (active as Exclude<Node, { type: "end" }>).out;
+              return (
+                <div key={port} className="portRow">
+                  <label>
+                    {ports[port]}
+                    <select
+                      aria-label={ports[port] + "目标"}
+                      value={(target as Record<string, string>)[port] ?? ""}
+                      onChange={(e) => attach(active.id, port, e.target.value)}
+                    >
+                      <option value="">
+                        {["back", "edit"].includes(port) ? "无" : "未连接"}
                       </option>
-                    ))}
-                </select>
-              </label>
-              <button
-                aria-label={"连接" + ports[port]}
-                aria-pressed={link?.source === active.id && link.port === port}
-                onClick={() =>
-                  setLink(
-                    link?.port === port
-                      ? undefined
-                      : { source: active.id, port },
-                  )
-                }
-              >
-                <Link2 />
-              </button>
-            </div>
-          );
-        })}
-        {(page || active.type === "notice") && (
-          <div className="nodeActions">
-            <button onClick={() => insert("page")}>
-              <Plus />
-              在此后插入页面
-            </button>
-            <button onClick={() => insert("notice")}>
-              <BookOpen />
-              在此后插入说明
-            </button>
-            {active.id !== d.flows.start && (
+                      {nodes
+                        .filter((n) => n.id !== active.id)
+                        .map((n) => (
+                          <option key={n.id} value={n.id}>
+                            {title(d, n)}
+                            {nodes.filter((x) => title(d, x) === title(d, n))
+                              .length > 1
+                              ? " · " + n.id
+                              : ""}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button
+                    aria-label={"连接" + ports[port]}
+                    aria-pressed={
+                      link?.source === active.id && link.port === port
+                    }
+                    onClick={() =>
+                      setLink(
+                        link?.port === port
+                          ? undefined
+                          : { source: active.id, port },
+                      )
+                    }
+                  >
+                    <Link2 />
+                  </button>
+                </div>
+              );
+            })}
+            {(page || active.type === "notice") && (
+              <div className="nodeActions">
+                <button
+                  disabled={nodes.length >= 120}
+                  onClick={() => insert("page")}
+                >
+                  <Plus />
+                  在此后插入页面
+                </button>
+                <button
+                  disabled={nodes.length >= 120}
+                  onClick={() => insert("notice")}
+                >
+                  <BookOpen />
+                  在此后插入说明
+                </button>
+                {active.id !== d.flows.start &&
+                  !!(
+                    active.type !== "end" &&
+                    "confirm" in active.out &&
+                    active.out.confirm
+                  ) && (
+                    <button
+                      onClick={() => {
+                        change((p) => removePage(p, active.id));
+                        select(d.flows.start);
+                        setLink(undefined);
+                      }}
+                    >
+                      <Trash2 />
+                      {active.type === "notice" ? "删除说明" : "删除此页"}
+                    </button>
+                  )}
+              </div>
+            )}
+            <div className="nodeActions">
               <button
                 onClick={() => {
-                  change((p) => removePage(p, active.id));
-                  select(d.flows.start);
+                  const id = active.id;
+                  change((p) => detachNode(p, id));
+                  select("");
                   setLink(undefined);
                 }}
               >
                 <Trash2 />
-                {active.type === "notice" ? "删除说明" : "删除此页"}
+                删除节点并断开连线
               </button>
-            )}
-          </div>
+            </div>
+          </>
         )}
       </div>
     </div>

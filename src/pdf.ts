@@ -63,12 +63,15 @@ function inspectTemplate(pdf: PDFDocument) {
   return pages;
 }
 
-export async function templateFields(template: Uint8Array) {
+// Work only on a copy. Some producers leave a stale /V even though all
+// widgets explicitly display /Off. Never clear a visible or default check.
+async function readTemplate(template: Uint8Array, repair: boolean) {
   const pdf = await PDFDocument.load(template.slice(), {
     updateMetadata: false,
   });
   const pages = inspectTemplate(pdf);
-  return pdf
+  let repaired = 0;
+  const fields = pdf
     .getForm()
     .getFields()
     .map((f) => {
@@ -80,19 +83,53 @@ export async function templateFields(template: Uint8Array) {
       )
         throw Error("字段缺少可见控件 · " + name);
       const checkbox = f instanceof PDFCheckBox;
+      const off = PDFName.of("Off");
+      if (
+        repair &&
+        checkbox &&
+        f.isChecked() &&
+        !f.acroField.dict.has(PDFName.of("DV")) &&
+        widgets.every((w) => {
+          const normal = w.getAppearances()?.normal;
+          return (
+            w.getAppearanceState() === off &&
+            normal instanceof PDFDict &&
+            normal.lookup(off) instanceof PDFStream
+          );
+        })
+      ) {
+        f.uncheck();
+        repaired++;
+      }
       if (!checkbox && !(f instanceof PDFTextField))
         throw Error("暂不支持的表单类型 · " + name);
       if (checkbox ? f.isChecked() : (f as PDFTextField).getText())
         throw Error("请使用空白模板 · " + name);
       return {
         name,
+        pages: [...new Set(widgets.map((w) => pages.get(w.dict)!))],
         checkbox,
         required: f.isRequired(),
         readOnly: f.isReadOnly(),
       };
     });
+  return { fields, pdf, repaired };
+}
+export async function templateFields(template: Uint8Array) {
+  return (await readTemplate(template, false)).fields;
+}
+export async function importTemplate(template: Uint8Array) {
+  const { fields, pdf, repaired } = await readTemplate(template, true);
+  if (!fields.length) throw Error("需要包含文本框或复选框的空白表单。");
+  if (new Set(fields.map((f) => f.name)).size !== fields.length)
+    throw Error("PDF 字段名称重复");
+  if (!repaired) return template;
+  const bytes = await pdf.save({ updateFieldAppearances: false });
+  await templateFields(bytes);
+  return bytes;
 }
 export async function checkBindings(m: Mod) {
+  if (m.pdf.mode === "none") return;
   const fields = await templateFields(m.template);
   if (new Set(fields.map((f) => f.name)).size !== fields.length)
     throw Error("PDF 字段名称重复");
@@ -111,12 +148,13 @@ export async function checkBindings(m: Mod) {
 }
 
 // Fit the same appearance to every widget of a shared field.
-function fit(field: PDFTextField, value: string, font: PDFFont) {
+function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
   const boxes = field.acroField.getWidgets().map((w) => w.getRectangle());
   const width = Math.min(...boxes.map((b) => b.width)) - 12;
   const height = Math.min(...boxes.map((b) => b.height)) - 10;
   if (value.length > (field.getMaxLength() ?? Infinity)) return;
-  sizes: for (let size = 14; size >= 10; size--) {
+  sizes: for (let pt = 14; pt >= 10; pt--) {
+    const size = Math.round(pt * scale);
     const lineHeight = Math.ceil(
       Math.max(font.heightAtSize(size) * 1.2, size * 1.35),
     );
@@ -302,14 +340,24 @@ export async function preparePdf(
       );
       continue;
     }
-    const layout = fit(field, value, font);
+    // Image-based sheets may use thousands of PDF units for one paper page.
+    const pageScale = Math.min(
+      ...locations.map((l) => {
+        const { width, height } = pdf.getPage(l.page - 1).getSize();
+        return Math.min(
+          Math.min(width, height) / 612,
+          Math.max(width, height) / 792,
+        );
+      }),
+    );
+    const layout = fit(field, value, font, pageScale > 2 ? pageScale : 1);
     if (!layout) {
       const max = field.getMaxLength();
       issue(
         name,
         max && value.length > max
           ? "超出表单长度限制（" + max + "）。"
-          : "文字溢出，缩至 10 pt 仍放不下。请缩短文字或减少换行。",
+          : "文字溢出，缩至最小字号仍放不下。请缩短文字或减少换行。",
         "PDF_OVERFLOW",
       );
       continue;

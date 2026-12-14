@@ -4,8 +4,23 @@ import { arrange, uid, type Project } from "./project";
 // Only the authoring workspace provides defaults. No part of the player
 // depends on these IDs or on the names in a particular template.
 export async function startWithForm(template: Uint8Array): Promise<Project> {
-  const fields = await (await import("../pdf")).templateFields(template);
-  if (!fields.length) throw Error("需要包含文本框或复选框的空白表单。");
+  const bytes = await (await import("../pdf")).importTemplate(template);
+  return baseProject(bytes);
+}
+export function blankProject(): Project {
+  const p = baseProject(new Uint8Array());
+  const d = p.def;
+  d.manifest.specVersion = "0.2.2";
+  d.model.fields = [];
+  d.tables = { choices: [], skills: [] };
+  d.flows.nodes = [];
+  d.flows.start = "unassigned";
+  d.pages = [];
+  d.pdf.mode = "none";
+  p.layout = {};
+  return p;
+}
+function baseProject(template: Uint8Array): Project {
   const def: Definition = {
     manifest: {
       id: uid("local.mod"),

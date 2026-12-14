@@ -56,8 +56,35 @@ export function validate(d: Definition) {
   tables.skills.forEach((s, i) =>
     ref("tables", "skills/" + i + "/id", !field(s.id)),
   );
-  ref("rules", "roll/target", field(r.roll.target)?.type === "roll");
-  ref("rules", "choice", field(r.choice)?.type === "choice");
+  const flexible = m.specVersion === "0.2.2";
+  const hasRoll = field(r.roll.target)?.type === "roll",
+    hasChoice = field(r.choice)?.type === "choice";
+  ref(
+    "rules",
+    "roll/target",
+    hasRoll ||
+      (flexible &&
+        !field(r.roll.target) &&
+        !model.fields.some((f) => f.type === "roll")),
+  );
+  ref(
+    "rules",
+    "choice",
+    hasChoice ||
+      (flexible &&
+        !field(r.choice) &&
+        !model.fields.some((f) => f.type === "choice")),
+  );
+  ref("tables", "skills", tables.skills.length || (flexible && !r.pool.budget));
+  ref("tables", "choices", tables.choices.length || (flexible && !hasChoice));
+  ref(
+    "pdf",
+    "bindings",
+    pdf.mode === "none"
+      ? flexible && !pdf.bindings.length
+      : pdf.bindings.length > 0,
+  );
+  ref("pdf", "bindings", flexible || pdf.bindings.length <= 120);
   r.effects.forEach((e, i) => {
     ref("rules", "effects/" + i + "/source", choice(e.source));
     ref("rules", "effects/" + i + "/target", skill(e.target));
@@ -74,7 +101,7 @@ export function validate(d: Definition) {
         p.navigation || p.components.some((c) => c.type === "input" && c.wide),
     )
   )
-    ref("manifest", "specVersion", m.specVersion === "0.2.1");
+    ref("manifest", "specVersion", m.specVersion === "0.2.1" || flexible);
   unique(
     "rules",
     "modifiers/",
@@ -100,12 +127,12 @@ export function validate(d: Definition) {
         "pages",
         i + "/components/" + j + "/bind",
         c.type === "pool"
-          ? c.bind === r.pool.id
+          ? c.bind === r.pool.id && tables.skills.length > 0
           : c.type === "input"
             ? field(c.bind)?.type === "text"
             : c.type === "roll"
-              ? c.bind === r.roll.target
-              : c.bind === r.choice,
+              ? hasRoll && c.bind === r.roll.target
+              : hasChoice && c.bind === r.choice,
       );
       inputs.add(c.bind);
     }),
@@ -145,9 +172,9 @@ export function validate(d: Definition) {
       "pdf",
       "bindings/" + i + "/source",
       b.type === "checkbox"
-        ? b.source === r.choice && choice(b.equals)
+        ? hasChoice && b.source === r.choice && choice(b.equals)
         : b.type === "integer"
-          ? skill(b.source) || b.source === r.roll.target
+          ? skill(b.source) || (hasRoll && b.source === r.roll.target)
           : field(b.source)?.type === "text",
     );
   });
@@ -200,8 +227,12 @@ export async function loadMod(bytes: Uint8Array): Promise<Mod> {
     pdf: read("pdf", p.pdf),
   };
   validate(def);
-  const template = files[def.pdf.template];
-  if (!template || new TextDecoder().decode(template.slice(0, 5)) !== "%PDF-")
+  const template =
+    def.pdf.mode === "none" ? new Uint8Array() : files[def.pdf.template];
+  if (
+    def.pdf.mode !== "none" &&
+    (!template || new TextDecoder().decode(template.slice(0, 5)) !== "%PDF-")
+  )
     throw Error("PDF_UNSUPPORTED " + def.pdf.template);
   const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
   const digest = Array.from(new Uint8Array(hash), (v) =>

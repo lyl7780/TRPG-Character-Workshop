@@ -199,7 +199,7 @@ export function Character({
   const choice = m.tables.choices.find(
     (c) => c.id === d.inputs[m.rules.choice],
   );
-  const stat = m.model.fields.find((f) => f.id === m.rules.roll.target)!;
+  const stat = m.model.fields.find((f) => f.id === m.rules.roll.target);
   const pool = m.rules.pool;
   const [roll] = d.rolls;
   const name = fields[0].value || "未命名角色";
@@ -217,14 +217,16 @@ export function Character({
             编辑角色
           </button>
         )}
-        <button
-          className="primary"
-          disabled={disabled}
-          onClick={() => setExporting(true)}
-        >
-          <Download />
-          导出可填 PDF
-        </button>
+        {m.pdf.mode === "editable" && (
+          <button
+            className="primary"
+            disabled={disabled}
+            onClick={() => setExporting(true)}
+          >
+            <Download />
+            导出可填 PDF
+          </button>
+        )}
       </div>
       {exporting && <ExportDialog ws={ws} close={() => setExporting(false)} />}
       {readOnly && (
@@ -244,7 +246,7 @@ export function Character({
           <span>正式版 V{version}</span>
         </div>
         <small>
-          {choice?.name} · 规则 v{m.lock.version}
+          {choice && choice.name + " · "}规则 v{m.lock.version}
         </small>
       </article>
       <div className="roleTabs">
@@ -256,85 +258,105 @@ export function Character({
         ))}
       </div>
       {tab === "角色总览" && (
-        <div className="roleGrid">
-          <section className="rollBox">
-            <div className="row">
-              <h2>{stat.label}</h2>
-              <span className="space" />
-              <small>{m.rules.roll.expression}</small>
-            </div>
-            <div className="resultCircle">
-              <strong>{roll?.total ?? "—"}</strong>
-              <small>{roll ? "已确认" : "未投掷"}</small>
-            </div>
-            <div className="dieList">
-              {roll?.faces.map((x, i) => (
-                <b key={i}>{x}</b>
-              ))}
-            </div>
-            <small>掷骰记录 · {d.rolls.length} 次</small>
-          </section>
-          <section>
-            <div className="row">
-              <h2>技能</h2>
-              <span className="space" />
-              <small>
-                {pool.label} {pool.budget - remaining} / {pool.budget}
-              </small>
-            </div>
-            {skills.map((s, i) => (
-              <button
-                key={s.id}
-                className="skillChoice"
-                aria-pressed={i === selected}
-                onClick={() => setSelected(i)}
-              >
-                <BookOpen />
-                <span>
-                  {s.name}
-                  <small>{s.description}</small>
-                </span>
-                <strong>{s.total}</strong>
-                <ChevronRight />
-              </button>
-            ))}
-          </section>
-          <section aria-live="polite" className="breakdown">
-            <h2>
-              <Layers3 size={19} />
-              {skill.name}的数值来源
-            </h2>
-            <dl>
-              <div>
-                <dt>技能基础值</dt>
-                <dd>{skill.base}</dd>
+        <div className={skill ? "roleGrid" : ""}>
+          {!stat && (
+            <section>
+              <h2>角色资料</h2>
+              <dl>
+                {fields.map((f, i) => (
+                  <div key={i}>
+                    <dt>{f.label}</dt>
+                    <dd>{f.value ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          {stat && (
+            <section className="rollBox">
+              <div className="row">
+                <h2>{stat.label}</h2>
+                <span className="space" />
+                <small>{m.rules.roll.expression}</small>
               </div>
-              {skill.sources.map((source, i) => (
-                <div key={i}>
-                  <dt>
-                    {m.tables.choices.some((c) => c.id === source.source)
-                      ? m.tables.choices.find((c) => c.id === source.source)
-                          ?.name + " · 身份修正"
-                      : m.rules.modifiers?.find((r) => r.id === source.source)
-                          ?.label + " · 条件加值"}
-                  </dt>
-                  <dd>
-                    {source.add > 0 ? "+" : ""}
-                    {source.add}
-                  </dd>
+              <div className="resultCircle">
+                <strong>{roll?.total ?? "—"}</strong>
+                <small>{roll ? "已确认" : "未投掷"}</small>
+              </div>
+              <div className="dieList">
+                {roll?.faces.map((x, i) => (
+                  <b key={i}>{x}</b>
+                ))}
+              </div>
+              <small>掷骰记录 · {d.rolls.length} 次</small>
+            </section>
+          )}
+          {skill && (
+            <>
+              <section>
+                <div className="row">
+                  <h2>技能</h2>
+                  <span className="space" />
+                  <small>
+                    {pool.label} {pool.budget - remaining} / {pool.budget}
+                  </small>
                 </div>
-              ))}
-              <div>
-                <dt>{pool.label}投入</dt>
-                <dd>+{skill.spent}</dd>
-              </div>
-              <div>
-                <dt>最终值</dt>
-                <dd>{skill.total}</dd>
-              </div>
-            </dl>
-            <small>{skill.id}</small>
-          </section>
+                {skills.map((s, i) => (
+                  <button
+                    key={s.id}
+                    className="skillChoice"
+                    aria-pressed={i === selected}
+                    onClick={() => setSelected(i)}
+                  >
+                    <BookOpen />
+                    <span>
+                      {s.name}
+                      <small>{s.description}</small>
+                    </span>
+                    <strong>{s.total}</strong>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </section>
+              <section aria-live="polite" className="breakdown">
+                <h2>
+                  <Layers3 size={19} />
+                  {skill.name}的数值来源
+                </h2>
+                <dl>
+                  <div>
+                    <dt>技能基础值</dt>
+                    <dd>{skill.base}</dd>
+                  </div>
+                  {skill.sources.map((source, i) => (
+                    <div key={i}>
+                      <dt>
+                        {m.tables.choices.some((c) => c.id === source.source)
+                          ? m.tables.choices.find((c) => c.id === source.source)
+                              ?.name + " · 身份修正"
+                          : m.rules.modifiers?.find(
+                              (r) => r.id === source.source,
+                            )?.label + " · 条件加值"}
+                      </dt>
+                      <dd>
+                        {source.add > 0 ? "+" : ""}
+                        {source.add}
+                      </dd>
+                    </div>
+                  ))}
+                  <div>
+                    <dt>{pool.label}投入</dt>
+                    <dd>+{skill.spent}</dd>
+                  </div>
+                  <div>
+                    <dt>最终值</dt>
+                    <dd>{skill.total}</dd>
+                  </div>
+                </dl>
+                <small>{skill.id}</small>
+              </section>
+            </>
+          )}
         </div>
       )}
       {tab === "角色资料" && (

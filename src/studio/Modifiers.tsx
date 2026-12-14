@@ -13,7 +13,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
   const [testId, setTestId] = useState("");
   const identity =
     rule.identity ??
-    (tables.choices.find((c) => c.id === testId) ?? tables.choices[0]).id;
+    (tables.choices.find((c) => c.id === testId) ?? tables.choices[0])?.id;
   const points = Math.min(spent, rules.pool.budget);
   const bonus = rules.effects
     .filter((e) => e.source === identity && e.target === rule.target)
@@ -192,7 +192,7 @@ export function Modifiers({ p, change }: Props) {
         <h3>条件加值</h3>
         <span className="space" />
         <button
-          disabled={items.length >= 120}
+          disabled={items.length >= 120 || !p.def.tables.skills.length}
           onClick={() =>
             change((next) => {
               requireSpec(next.def, "0.2.0");

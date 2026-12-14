@@ -203,7 +203,10 @@ export function Data({ p, change }: Props) {
               <span className="space" />
               <button
                 aria-label={"删除" + row.name}
-                disabled={d.tables[key].length === 1}
+                disabled={
+                  d.tables[key].length === 1 &&
+                  d.manifest.specVersion !== "0.2.2"
+                }
                 onClick={() => {
                   if (
                     used &&
@@ -348,6 +351,7 @@ export function Rules({ p, change }: Props) {
         <h3>身份加值</h3>
         <span className="space" />
         <button
+          disabled={!t.skills.length || !t.choices.length}
           onClick={() =>
             change((p) => {
               p.def.rules.effects.push({
@@ -455,6 +459,10 @@ export function Pages({
     { type: "pool", bind: d.rules.pool.id },
     { type: "summary" },
   ];
+  if (!d.model.fields.some((f) => f.type === "roll"))
+    controls.push({ type: "roll", bind: d.rules.roll.target });
+  if (!d.model.fields.some((f) => f.type === "choice"))
+    controls.push({ type: "choice", bind: d.rules.choice });
   const options = controls.filter(
     (c) =>
       !page.components.some(
@@ -707,7 +715,11 @@ export function Pages({
             <option value="">选择组件或字段</option>
             {options.map((c) => (
               <option key={c.type + binding(c)} value={c.type + binding(c)}>
-                {controlNames[c.type]} · {label(d, c)}
+                {controlNames[c.type]}
+                {d.model.fields.some((f) => f.id === binding(c)) ||
+                c.type === "pool"
+                  ? " · " + label(d, c)
+                  : ""}
               </option>
             ))}
           </select>
@@ -719,6 +731,16 @@ export function Pages({
               (c) => c.type + binding(c) === available,
             )!;
             change((p) => {
+              if (
+                (item.type === "choice" || item.type === "roll") &&
+                !p.def.model.fields.some((f) => f.id === item.bind)
+              )
+                p.def.model.fields.push({
+                  id: item.bind,
+                  type: item.type,
+                  required: true,
+                  label: item.type === "choice" ? "身份" : "属性",
+                });
               p.def.pages[i].components.push(item);
             });
             setAvailable("");
@@ -732,13 +754,20 @@ export function Pages({
         onClick={() =>
           change((p) => {
             const id = uid("field");
-            p.def.model.fields.push({
-              id,
-              type: "text",
-              label: "新字段",
-              required: false,
-              limit: 50,
-            });
+            const firstText = !p.def.model.fields.some(
+              (f) => f.type === "text",
+            );
+            p.def.model.fields.splice(
+              firstText ? 0 : p.def.model.fields.length,
+              0,
+              {
+                id,
+                type: "text",
+                label: firstText ? "角色名" : "新字段",
+                required: firstText,
+                limit: 50,
+              },
+            );
             p.def.pages[i].components.push({ type: "input", bind: id });
           })
         }
@@ -758,7 +787,7 @@ export function Pages({
         .map((f) => (
           <div className="row" key={f.id}>
             未放置 · {f.label}
-            {f.type === "text" && (
+            {(f.type === "text" || d.manifest.specVersion === "0.2.2") && (
               <button
                 onClick={() =>
                   change((p) => {
@@ -781,6 +810,8 @@ export function Pages({
 }
 export function Mapping({ p, change }: Props) {
   const d = p.def;
+  const [query, search] = useState("");
+  const [page, filterPage] = useState("");
   const [fields, setFields] = useState<
     Awaited<ReturnType<typeof templateFields>>
   >([]);
@@ -789,13 +820,16 @@ export function Mapping({ p, change }: Props) {
     let stale = false;
     setFields([]);
     setError("");
+    search("");
+    filterPage("");
+    if (!p.template.length) return;
     import("../pdf")
       .then((lib) => lib.templateFields(p.template))
       .then((items) => {
         if (!stale) setFields(items);
       })
-      .catch(() => {
-        if (!stale) setError("模板无法读取，请更换标准的空白 AcroForm。");
+      .catch((e) => {
+        if (!stale) setError("模板无法读取 · " + e.message);
       });
     return () => {
       stale = true;
@@ -804,12 +838,17 @@ export function Mapping({ p, change }: Props) {
   async function replace(file: File) {
     try {
       if (file.size > 11000000) throw Error("模板超过 11 MB");
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const items = await (await import("../pdf")).templateFields(bytes);
-      if (!items.length) throw Error("未找到标准表单字段");
-      if (!window.confirm("更换 PDF 模板并清空原绑定？可撤销此操作。")) return;
+      const bytes = await (
+        await import("../pdf")
+      ).importTemplate(new Uint8Array(await file.arrayBuffer()));
+      if (
+        p.template.length &&
+        !window.confirm("更换 PDF 模板并清空原绑定？可撤销此操作。")
+      )
+        return;
       change((p) => {
         p.template = bytes;
+        p.def.pdf.mode = "editable";
         p.def.pdf.bindings = [];
       });
     } catch (e) {
@@ -829,7 +868,7 @@ export function Mapping({ p, change }: Props) {
         <span className="space" />
         <label className="fileButton">
           <Upload size={17} />
-          更换模板
+          {p.template.length ? "更换模板" : "添加 PDF 模板"}
           <input
             hidden
             type="file"
@@ -842,84 +881,125 @@ export function Mapping({ p, change }: Props) {
           />
         </label>
       </div>
-      <p>
-        {d.pdf.template} · {fields.length} 个字段 · {d.pdf.bindings.length}{" "}
-        个绑定
-      </p>
-      {error && <div role="alert">{error}</div>}
-      {fields.map((f) => {
-        const list = f.checkbox ? d.tables.choices : texts;
-        const b = d.pdf.bindings.find((x) => x.field === f.name);
-        return (
-          <div className="formCard mappingLine" key={f.name}>
-            <div>
-              <b>{f.name}</b>
-              <small>
-                {f.checkbox ? "复选框" : "文本框"}
-                {f.required ? " · 必填" : ""}
-              </small>
-            </div>
-            <select
-              aria-label={"绑定 " + f.name}
-              value={b?.type === "checkbox" ? b.equals : (b?.source ?? "")}
-              onChange={(e) =>
-                change((p) => {
-                  const id = e.target.value;
-                  const bindings = p.def.pdf.bindings.filter(
-                    (x) => x.field !== f.name,
-                  );
-                  if (id) {
-                    const common = {
-                      field: f.name,
-                      readOnly: f.readOnly || b?.readOnly || false,
-                    };
-                    if (f.checkbox)
-                      bindings.push({
-                        ...common,
-                        type: "checkbox",
-                        source: d.rules.choice,
-                        equals: id,
-                      });
-                    else
-                      bindings.push({
-                        ...common,
-                        type: d.model.fields.some(
-                          (x) => x.id === id && x.type === "text",
-                        )
-                          ? "text"
-                          : "integer",
-                        source: id,
-                      });
-                  }
-                  p.def.pdf.bindings = bindings;
-                })
-              }
-            >
-              <option value="">不写入</option>
-              {list.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} · {s.id}
-                </option>
-              ))}
+      {p.template.length ? (
+        <p>
+          {d.pdf.template} · {fields.length} 个字段 · {d.pdf.bindings.length}{" "}
+          个绑定
+        </p>
+      ) : (
+        <p>
+          尚未添加模板。可先试跑并导出不含 PDF 的 MOD，也可以随时添加可填 PDF。
+        </p>
+      )}
+      {fields.length > 12 && (
+        <div className="formPair mappingFilters">
+          <label>
+            搜索字段
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              placeholder="输入字段名"
+            />
+          </label>
+          <label>
+            筛选页码
+            <select value={page} onChange={(e) => filterPage(e.target.value)}>
+              <option value="">全部页面</option>
+              {[...new Set(fields.flatMap((f) => f.pages))]
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option value={n} key={n}>
+                    第 {n} 页
+                  </option>
+                ))}
             </select>
-            <label className="studioCheck">
-              <input
-                type="checkbox"
-                disabled={!b || f.readOnly}
-                checked={!!b?.readOnly || f.readOnly}
+          </label>
+        </div>
+      )}
+      {error && <div role="alert">{error}</div>}
+      {fields
+        .filter(
+          (f) =>
+            (!page || f.pages.includes(Number(page))) &&
+            f.name.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+        .map((f) => {
+          const list = f.checkbox ? d.tables.choices : texts;
+          const b = d.pdf.bindings.find((x) => x.field === f.name);
+          return (
+            <div className="formCard mappingLine" key={f.name}>
+              <div>
+                <b>{f.name}</b>
+                <small>
+                  {f.checkbox ? "复选框" : "文本框"}
+                  {" · 第 " + f.pages.join("、") + " 页"}
+                  {f.required ? " · 必填" : ""}
+                </small>
+              </div>
+              <select
+                aria-label={"绑定 " + f.name}
+                value={b?.type === "checkbox" ? b.equals : (b?.source ?? "")}
                 onChange={(e) =>
                   change((p) => {
-                    p.def.pdf.bindings.find(
-                      (x) => x.field === f.name,
-                    )!.readOnly = e.target.checked;
+                    const id = e.target.value;
+                    const bindings = p.def.pdf.bindings.filter(
+                      (x) => x.field !== f.name,
+                    );
+                    if (id) {
+                      const common = {
+                        field: f.name,
+                        readOnly: f.readOnly || b?.readOnly || false,
+                      };
+                      if (f.checkbox)
+                        bindings.push({
+                          ...common,
+                          type: "checkbox",
+                          source: d.rules.choice,
+                          equals: id,
+                        });
+                      else
+                        bindings.push({
+                          ...common,
+                          type: d.model.fields.some(
+                            (x) => x.id === id && x.type === "text",
+                          )
+                            ? "text"
+                            : "integer",
+                          source: id,
+                        });
+                    }
+                    if (bindings.length > 120)
+                      p.def.manifest.specVersion = "0.2.2";
+                    p.def.pdf.bindings = bindings;
                   })
                 }
-              />
-              只读
-            </label>
-          </div>
-        );
-      })}
+              >
+                <option value="">不写入</option>
+                {list.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} · {s.id}
+                  </option>
+                ))}
+              </select>
+              <label className="studioCheck">
+                <input
+                  type="checkbox"
+                  disabled={!b || f.readOnly}
+                  checked={!!b?.readOnly || f.readOnly}
+                  onChange={(e) =>
+                    change((p) => {
+                      p.def.pdf.bindings.find(
+                        (x) => x.field === f.name,
+                      )!.readOnly = e.target.checked;
+                    })
+                  }
+                />
+                只读
+              </label>
+            </div>
+          );
+        })}
     </div>
   );
 }

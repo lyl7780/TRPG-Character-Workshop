@@ -416,3 +416,82 @@ test("Studio page navigation and full-row fields survive export, mobile and real
   await expect(fresh.getByText("掷骰记录 · 1 次")).toBeVisible();
   await fresh.close();
 });
+test("Blank canvas supports independent nodes, free wiring and a text-only player MOD", async ({
+  page: p,
+  browser,
+}, info) => {
+  await p.route("**/starlight.trpgmod", (route) => route.abort());
+  await p.goto("/#/studio");
+  await btn(p, "新建空白工程").click();
+  await expect(p.locator(".graphNode")).toHaveCount(0);
+  await expect(btn(p, "展示页面")).toBeEnabled();
+  await p.screenshot({ path: "output/studio/blank-canvas.png" });
+  await download(p, "备份工程", info.outputPath("empty.trpgproject"));
+  const empty = unpackProject(
+    readFileSync(info.outputPath("empty.trpgproject")),
+  );
+  expect(empty.def.pages).toHaveLength(0);
+  expect(empty.def.model.fields).toHaveLength(0);
+  expect(empty.def.tables.skills).toHaveLength(0);
+  await btn(p, "创建完成").click();
+  await btn(p, "添加节点").click();
+  await btn(p, "展示页面").click();
+  await p.getByLabel("页面标题").fill("角色信息");
+  await expect(p.getByLabel("确认目标")).toHaveValue("");
+  await btn(p, "编辑页面内容").click();
+  await btn(p, "新建文本字段").click();
+  await panel(p, "车卡流程");
+  await btn(p, "节点 角色信息").click();
+  await btn(p, "连接确认").click();
+  await btn(p, "节点 创建完成").click();
+  await expect(btn(p, "试跑")).toBeEnabled();
+  await btn(p, "节点 创建完成").click();
+  await btn(p, "删除节点并断开连线").click();
+  await btn(p, "节点 角色信息").click();
+  await btn(p, "连接确认").click();
+  await btn(p, "添加节点").click();
+  await btn(p, "创建完成").click();
+  await expect(btn(p, "试跑")).toBeEnabled();
+  await btn(p, "添加节点").click();
+  await btn(p, "完成校验").click();
+  await expect(btn(p, "试跑")).toBeDisabled();
+  await btn(p, "删除节点并断开连线").click();
+  await expect(btn(p, "试跑")).toBeEnabled();
+  await expect(p.locator(".saveState")).toHaveText("已保存");
+  await p.reload();
+  await expect(btn(p, "节点 角色信息")).toBeVisible();
+  await btn(p, "试跑").click();
+  await p.getByLabel("角色名").fill("黎星");
+  await btn(p, "完成试跑").click();
+  await expect(p.getByText("试跑完成")).toBeVisible();
+  await expect(btn(p, "测试导出 PDF")).toHaveCount(0);
+  await btn(p, "返回编辑器").click();
+  const file = info.outputPath("scratch.trpgmod");
+  await download(p, "导出 MOD", file);
+  expect(
+    Object.keys(unzipSync(readFileSync(file))).some((x) => x.endsWith(".pdf")),
+  ).toBe(false);
+  const fresh = await browser.newPage();
+  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await expect(btn(fresh, "导入规则包")).toBeEnabled();
+  await fresh.getByLabel("规则包文件").setInputFiles(file);
+  await btn(fresh, "确认安装").click();
+  await btn(fresh, "开始车卡").click();
+  await fresh.getByLabel("角色名").fill("黎星");
+  await btn(fresh, "保存角色").click();
+  await expect(btn(fresh, "编辑角色")).toBeEnabled();
+  await fresh.reload();
+  await expect(fresh.getByRole("heading", { name: "黎星" })).toBeVisible();
+  await expect(btn(fresh, "导出可填 PDF")).toHaveCount(0);
+  await fresh.close();
+  await panel(p, "PDF 映射");
+  await p
+    .getByLabel("添加 PDF 模板")
+    .setInputFiles("examples/starlight/pdf/standard.pdf");
+  await expect(p.getByLabel("绑定 Hero.Name")).toBeVisible();
+  await p.getByLabel("绑定 Hero.Name").selectOption({ index: 1 });
+  await btn(p, "试跑").click();
+  await p.getByLabel("角色名").fill("林澈");
+  await btn(p, "完成试跑").click();
+  await expect(btn(p, "测试导出 PDF")).toBeVisible();
+});

@@ -16,6 +16,10 @@ const obj = <P extends Parameters<typeof T.Object>[0]>(props: P) =>
   T.Object(props, { additionalProperties: false });
 const list = <S extends import("@sinclair/typebox").TSchema>(item: S) =>
   T.Array(item, { minItems: 1, maxItems: 120 });
+const optionalRows = <S extends import("@sinclair/typebox").TSchema>(
+  item: S,
+  maxItems = 120,
+) => T.Array(item, { maxItems });
 const version = T.String({
   pattern: "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$",
 });
@@ -59,6 +63,7 @@ export const schemas = {
       T.Literal("0.1.0"),
       T.Literal("0.2.0"),
       T.Literal("0.2.1"),
+      T.Literal("0.2.2"),
     ]),
     name: text,
     defaultLocale: text,
@@ -92,8 +97,10 @@ export const schemas = {
     ),
   }),
   tables: obj({
-    skills: list(obj({ id, name: text, base: amount, description: text })),
-    choices: list(obj({ id, name: text, description: text })),
+    skills: optionalRows(
+      obj({ id, name: text, base: amount, description: text }),
+    ),
+    choices: optionalRows(obj({ id, name: text, description: text })),
   }),
   rules: obj({
     roll: obj({
@@ -170,9 +177,9 @@ export const schemas = {
   ),
   pdf: obj({
     id,
-    mode: T.Literal("editable"),
+    mode: T.Union([T.Literal("editable"), T.Literal("none")]),
     template: path,
-    bindings: list(
+    bindings: optionalRows(
       T.Union([
         obj({
           ...binding,
@@ -180,6 +187,7 @@ export const schemas = {
         }),
         obj({ ...binding, type: T.Literal("checkbox"), equals: id }),
       ]),
+      1024,
     ),
   }),
 };
@@ -233,7 +241,7 @@ export const checkSave = ajv.compile(
     snapshot: obj({
       values: T.Record(T.String(), T.Union([T.String(), T.Integer()])),
       remaining: amount,
-      skills: list(
+      skills: optionalRows(
         T.Object({
           id,
           name: text,

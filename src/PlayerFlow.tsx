@@ -318,7 +318,9 @@ export function PlayerFlow({
             <p>
               {m.manifest.name} · v{m.lock.version}
               <br />
-              等待确认 · {m.pdf.bindings.length} 个表单字段
+              等待确认
+              {m.pdf.mode === "editable" &&
+                " · " + m.pdf.bindings.length + " 个表单字段"}
             </p>
           ) : (
             <Summary ws={ws} />

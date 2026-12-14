@@ -12,6 +12,7 @@ export type Project = {
 };
 export type Change = (apply: (project: Project) => void) => void;
 export function requireSpec(d: Definition, version: "0.2.0" | "0.2.1") {
+  if (d.manifest.specVersion === "0.2.2") return;
   if (d.manifest.specVersion === "0.1.0" || version === "0.2.1")
     d.manifest.specVersion = version;
 }
@@ -92,12 +93,94 @@ export function connect(
     if (!target) return;
   } else if (!Object.hasOwn(out, port)) return;
   out[port] = target;
+  sortPages(def);
+}
+export function sortPages(def: Definition) {
   const order = mainPath(def).flatMap((n) =>
     n.type === "page" ? [n.page] : [],
   );
   const rank = (id: string) =>
     order.includes(id) ? order.indexOf(id) : Infinity;
   def.pages.sort((a, b) => rank(a.id) - rank(b.id));
+}
+
+// Detached nodes are valid in a project draft. Required ports stay empty until
+// the author connects them. The published schema always requires real IDs.
+export function addNode(p: Project, type: Node["type"], id = uid("step")) {
+  const d = p.def;
+  const nodes = d.flows.nodes;
+  if (nodes.length >= 120) throw Error("流程最多 120 个节点");
+  switch (type) {
+    case "page": {
+      const page = uid("page");
+      let number = d.pages.length + 1;
+      while (d.pages.some((pg) => pg.title === "页面 " + number)) number++;
+      d.pages.push({ id: page, title: "页面 " + number, components: [] });
+      if (!nodes.some((n) => n.type === "page")) d.flows.start = id;
+      nodes.push({ type, id, page, out: { confirm: "" } });
+      break;
+    }
+    case "notice":
+      requireSpec(d, "0.2.0");
+      nodes.push({
+        type,
+        id,
+        title: "流程说明",
+        body: "",
+        out: { confirm: "" },
+      });
+      break;
+    case "validate":
+      nodes.push({
+        type,
+        id,
+        rule: d.rules.validation.id,
+        out: { pass: "", fail: "" },
+      });
+      break;
+    case "repair":
+      nodes.push({ type, id, out: { done: "", cancel: "" } });
+      break;
+    case "end":
+      nodes.push({ type, id, result: "created" });
+      break;
+  }
+  for (let i = 0; ; i++) {
+    const x = 54 + (i % 3) * 272,
+      y = 102 + Math.floor(i / 3) * 192;
+    if (
+      !Object.values(p.layout).some(
+        (pt) => Math.abs(pt.x - x) < 210 && Math.abs(pt.y - y) < 120,
+      )
+    ) {
+      p.layout[id] = { x, y };
+      break;
+    }
+  }
+  return id;
+}
+export function detachNode(p: Project, id: string) {
+  const d = p.def;
+  const removed = d.flows.nodes.find((n) => n.id === id);
+  d.flows.nodes = d.flows.nodes.filter((n) => n.id !== id);
+  for (const n of d.flows.nodes) {
+    if (n.type === "end") continue;
+    const out = n.out as Record<string, string>;
+    for (const port of Object.keys(out)) {
+      if (out[port] !== id) continue;
+      if (port === "back" || port === "edit") delete out[port];
+      else out[port] = "";
+    }
+  }
+  if (
+    removed?.type === "page" &&
+    !d.flows.nodes.some((n) => n.type === "page" && n.page === removed.page)
+  )
+    d.pages = d.pages.filter((pg) => pg.id !== removed.page);
+  if (d.flows.start === id)
+    d.flows.start =
+      d.flows.nodes.find((n) => n.type === "page")?.id ?? "unassigned";
+  delete p.layout[id];
 }
 
 export function addPage(
@@ -171,7 +254,7 @@ function checkFiles(def: Definition) {
   const files = [
     "manifest.json",
     ...Object.values(def.manifest.files),
-    def.pdf.template,
+    ...(def.pdf.mode === "none" ? [] : [def.pdf.template]),
   ];
   if (new Set(files).size !== files.length) throw Error("工程文件路径重复");
   return files;
@@ -187,7 +270,27 @@ export function checkProject(d: Definition) {
     return "请填写三段版本号，例如 1.0.0";
   if (!/^[1-9]\d?d([2-9]|[1-9]\d{1,2})$/.test(d.rules.roll.expression))
     return "骰点公式需为 NdM，例如 3d6";
-  if (!d.pdf.bindings.length) return "请至少绑定一个 PDF 字段";
+  if (!d.pages.length) return "在车卡流程中添加展示页面，作为车卡入口";
+  if (!d.model.fields.length) return "在页面布局中新建角色字段";
+  if (
+    d.model.fields.some((f) => f.type === "choice") &&
+    !d.tables.choices.length
+  )
+    return "请在规则数据中添加身份";
+  if (
+    !d.tables.skills.length &&
+    (d.rules.pool.budget ||
+      d.pages.some((p) => p.components.some((c) => c.type === "pool")))
+  )
+    return "请在规则数据中添加技能";
+  if (d.pdf.mode === "editable" && !d.pdf.bindings.length)
+    return "请至少绑定一个 PDF 字段";
+  for (const n of d.flows.nodes) {
+    if (n.type === "end") continue;
+    const open = Object.entries(n.out).find(([, value]) => !value);
+    if (open)
+      return "「" + title(d, n) + "」的" + ports[open[0]] + "出口未连接";
+  }
   const path = mainPath(d);
   if (path.at(-1)?.type !== "end")
     return "主流程未到达结束节点，请检查确认和通过连线";
@@ -258,7 +361,7 @@ export async function compile(p: Project) {
   };
   for (const [k, file] of Object.entries(d.manifest.files))
     files[file] = strToU8(JSON.stringify(d[k as keyof Definition], null, 2));
-  files[d.pdf.template] = p.template;
+  if (d.pdf.mode === "editable") files[d.pdf.template] = p.template;
   const bytes = zipSync(files, { mtime: new Date(2026, 0, 1), level: 6 });
   const mod = await loadMod(bytes);
   return { mod, bytes };
@@ -290,6 +393,16 @@ shape.rules.properties.roll.properties.expression = {
   maxLength: 64,
 };
 shape.pages.items.properties.components.minItems = 0;
+shape.pages.minItems = 0;
+shape.model.properties.fields.minItems = 0;
+shape.flows.properties.nodes.minItems = 0;
+for (const branch of shape.flows.properties.nodes.items.anyOf) {
+  const out = branch.properties.out;
+  if (out)
+    for (const [key, value] of Object.entries(out.properties))
+      if (out.required?.includes(key))
+        out.properties[key] = { anyOf: [value, { const: "" }] };
+}
 shape.pdf.properties.bindings.minItems = 0;
 const validDraft = new Ajv({ ownProperties: true }).compile(
   JSON.parse(
@@ -312,21 +425,22 @@ export function packProject(p: Project) {
     "project.json": strToU8(
       JSON.stringify({ format: "tcw.project/1", def, layout }),
     ),
-    "template.pdf": template,
+    ...(def.pdf.mode === "none" ? {} : { "template.pdf": template }),
   });
   readArchive(bytes);
   return bytes;
 }
 export function unpackProject(data: Uint8Array): Project {
   const files = readArchive(data);
-  const template = files["template.pdf"];
   const input = JSON.parse(strFromU8(files["project.json"]));
+  const noPdf = input?.def?.pdf?.mode === "none";
+  const template = noPdf ? new Uint8Array() : files["template.pdf"];
   if (
     input?.format !== "tcw.project/1" ||
     !validDraft(input.def) ||
     !template ||
-    strFromU8(template.slice(0, 5)) !== "%PDF-" ||
-    Object.keys(files).length !== 2
+    (!noPdf && strFromU8(template.slice(0, 5)) !== "%PDF-") ||
+    Object.keys(files).length !== (noPdf ? 1 : 2)
   )
     throw Error("工程不完整或格式不支持");
   const def: Definition = input.def;
