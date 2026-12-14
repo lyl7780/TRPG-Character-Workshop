@@ -332,3 +332,87 @@ test("Studio authors conditional bonuses, moves inputs across pages and previews
   await expect(fresh.locator(".stepNotice")).toBeVisible();
   await fresh.close();
 });
+test("Studio page navigation and full-row fields survive export, mobile and real play", async ({
+  page: p,
+  browser,
+}) => {
+  await start(p);
+  await panel(p, "页面布局");
+  await btn(p, "基本资料").click();
+  await p.getByLabel("相邻文本字段分两栏显示").check();
+  await p.getByLabel("背景独占一行").check();
+  const expand = () => p.locator(".layoutEditor summary").click();
+  await expand();
+  await p.getByLabel("前进按钮文字").fill("选择我的身份");
+  await p.getByLabel("按钮位置").selectOption("top");
+  await p.getByLabel("按钮对齐").selectOption("center");
+  await btn(p, "手机布局").click();
+  await expect(p.locator(".demoFields")).toHaveAttribute("data-columns", "1");
+  await btn(p, "桌面布局").click();
+  await expect(p.locator(".demoFields")).toHaveAttribute("data-columns", "2");
+  await btn(p, "恢复默认按钮").click();
+  await expect(p.getByLabel("前进按钮文字")).toHaveValue("");
+  await btn(p, "撤销").click();
+  await expect(p.getByLabel("前进按钮文字")).toHaveValue("选择我的身份");
+  await btn(p, "选择身份").click();
+  await expand();
+  await p.getByLabel("返回按钮文字").fill("修改资料");
+  await p.getByLabel("前进按钮文字").fill("分配研习点");
+  await p.getByLabel("按钮对齐").selectOption("end");
+  await p.locator(".layoutEditor").scrollIntoViewIfNeeded();
+  await p.screenshot({ path: "output/studio/buttons.png" });
+  await btn(p, "核对角色").click();
+  await expand();
+  await expect(p.getByLabel("前进按钮文字")).toHaveCount(0);
+  await expect(p.locator(".layoutActions")).toContainText("保存角色");
+  await expect(p.locator(".saveState")).toHaveText("已保存");
+  await p.reload();
+  await expect(btn(p, "节点 基本资料")).toBeVisible();
+  await download(p, "备份工程", "output/studio/buttons.trpgproject");
+  await download(p, "导出 MOD", "output/studio/buttons.trpgmod");
+  await btn(p, "试跑").click();
+  await expect(btn(p, "选择我的身份")).toBeVisible();
+  const fresh = await browser.newPage();
+  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await expect(btn(fresh, "导入规则包")).toBeEnabled();
+  await fresh
+    .getByLabel("规则包文件")
+    .setInputFiles("output/studio/buttons.trpgmod");
+  await btn(fresh, "确认安装").click();
+  await btn(fresh, "开始车卡").click();
+  const next = btn(fresh, "选择我的身份");
+  await expect(next).toBeEnabled();
+  const pos = await fresh
+    .locator(".pageColumns label")
+    .evaluateAll((labels) =>
+      labels.map((l) => l.getBoundingClientRect().width),
+    );
+  expect(pos[1]).toBeGreaterThan(pos[0] * 1.8);
+  expect((await next.boundingBox())!.y).toBeLessThan(
+    (await fresh.getByLabel("姓名").boundingBox())!.y,
+  );
+  await next.click();
+  await expect(fresh.getByRole("alert")).toContainText("姓名");
+  await fresh.getByLabel("姓名").fill("黎星");
+  await btn(fresh, "掷骰").click();
+  await next.click();
+  await expect(btn(fresh, "修改资料")).toBeVisible();
+  const bar = (await fresh.locator(".actions").boundingBox())!;
+  const forward = (await btn(fresh, "分配研习点").boundingBox())!;
+  const back = (await btn(fresh, "修改资料").boundingBox())!;
+  expect(forward.x + forward.width).toBeCloseTo(bar.x + bar.width, 0);
+  expect(forward.x - back.x - back.width).toBeLessThan(20);
+  await fresh.setViewportSize({ width: 360, height: 800 });
+  await expect(btn(fresh, "修改资料")).toBeVisible();
+  await fresh.screenshot({
+    path: "output/studio/buttons-mobile.png",
+    fullPage: true,
+  });
+  expect(await fresh.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await btn(fresh, "修改资料").click();
+  await expect(fresh.getByLabel("姓名")).toHaveValue("黎星");
+  await expect(fresh.getByText("掷骰记录 · 1 次")).toBeVisible();
+  await fresh.close();
+});

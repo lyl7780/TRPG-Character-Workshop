@@ -21,9 +21,14 @@ const version = T.String({
 });
 const component = T.Union([
   obj({
+    type: T.Literal("input"),
+    bind: id,
+    wide: T.Optional(T.Literal(true)),
+  }),
+  obj({
     type: T.Union(
-      ["input", "roll", "choice", "pool"].map((s) =>
-        T.Literal(s as "input" | "roll" | "choice" | "pool"),
+      ["roll", "choice", "pool"].map((s) =>
+        T.Literal(s as "roll" | "choice" | "pool"),
       ),
     ),
     bind: id,
@@ -33,12 +38,28 @@ const component = T.Union([
 const binding = { field: text, source: id, readOnly: T.Optional(T.Boolean()) };
 const common = { id, label: text, required: T.Boolean() };
 const node = { id, type: T.Literal("page"), page: id };
+const buttonText = T.String({ minLength: 1, maxLength: 20, pattern: "\\S" });
+const navigation = obj({
+  placement: T.Union([T.Literal("top"), T.Literal("bottom")]),
+  align: T.Union([
+    T.Literal("split"),
+    T.Literal("start"),
+    T.Literal("center"),
+    T.Literal("end"),
+  ]),
+  back: T.Optional(buttonText),
+  next: T.Optional(buttonText),
+});
 export const schemas = {
   manifest: obj({
     kind: T.Literal("base"),
     id,
     version,
-    specVersion: T.Union([T.Literal("0.1.0"), T.Literal("0.2.0")]),
+    specVersion: T.Union([
+      T.Literal("0.1.0"),
+      T.Literal("0.2.0"),
+      T.Literal("0.2.1"),
+    ]),
     name: text,
     defaultLocale: text,
     license: text,
@@ -143,6 +164,7 @@ export const schemas = {
       id,
       title: text,
       columns: T.Optional(T.Literal(2)),
+      navigation: T.Optional(navigation),
       components: list(component),
     }),
   ),

@@ -411,6 +411,7 @@ footer svg {
     margin: 0;
     min-width: 0;
   }
+  .pageColumns > .wide,
   .pageColumns > :not(label) {
     grid-column: 1/-1;
     min-width: 0;
@@ -418,4 +419,38 @@ footer svg {
   .pageColumns > .roll {
     margin: 0;
   }
+}
+.actions[data-placement="top"] {
+  margin: 0 0 20px;
+  padding: 0 0 16px;
+  border-top: 0;
+  border-bottom: 1px solid var(--edge);
+}
+.actions[data-align],
+.layoutActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+:is(.actions, .layoutActions)[data-align="split"] > :last-child {
+  margin-left: auto;
+}
+:is(.actions, .layoutActions)[data-align="center"] {
+  justify-content: center;
+}
+:is(.actions, .layoutActions)[data-align="end"] {
+  justify-content: flex-end;
+}
+.actions[data-align] button,
+.layoutActions span {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: center;
+}
+.actions[data-align] svg,
+.layoutActions svg {
+  flex-shrink: 0;
 }

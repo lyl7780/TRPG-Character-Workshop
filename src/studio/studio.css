@@ -770,3 +770,108 @@
     margin: 6px 0;
   }
 }
+.layoutEditor {
+  background: var(--studioPanel);
+  border: 1px solid var(--studioLine);
+  border-radius: 11px;
+  margin: 16px 0;
+}
+.layoutEditor summary {
+  cursor: pointer;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.layoutEditor summary small {
+  display: inline;
+  margin-left: 8px;
+  font-weight: 400;
+}
+.layoutSettings {
+  display: grid;
+  grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr);
+  padding: 0 18px 18px;
+  gap: 20px;
+}
+.layoutSelectors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.layoutSelectors label {
+  min-width: 0;
+}
+.layoutSettings > div > button {
+  margin-top: 12px;
+}
+.layoutDemo {
+  background: #101621;
+  border-radius: 9px;
+  padding: 14px;
+  min-width: 0;
+  font-size: 13px;
+}
+.editor .layoutDemo button {
+  padding: 5px;
+  min-height: 30px;
+  min-width: 30px;
+  justify-content: center;
+}
+.editor .layoutDemo button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.demoSheet {
+  margin: 14px auto 0;
+  border: 1px solid var(--studioLine);
+  padding: 14px;
+  border-radius: 9px;
+  background: #1c2532;
+}
+.demoSheet.phone {
+  max-width: 225px;
+}
+.demoFields {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.demoFields[data-columns="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.demoFields span {
+  border: 1px solid #3b4d63;
+  padding: 8px;
+  border-radius: 5px;
+  color: #bbcce0;
+  background: #141b26;
+  min-width: 0;
+}
+.demoFields span.full {
+  grid-column: 1/-1;
+}
+.layoutActions {
+  margin-top: 12px;
+  gap: 6px;
+}
+.layoutActions span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  padding: 6px 9px;
+  background: #303e50;
+  border-radius: 5px;
+}
+.layoutActions span:last-child {
+  background: var(--gold);
+  color: #16191e;
+}
+.layoutActions svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 960px) {
+  .layoutSettings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

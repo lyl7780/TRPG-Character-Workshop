@@ -1,6 +1,6 @@
 {
   "name": "trpg-character-workshop",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -16,7 +16,8 @@
     "build": "npm run sample && npm run check && vite build",
     "e2e": "npm run build && playwright test",
     "release": "npm run build && node scripts/release.mjs",
-    "verify:release": "node scripts/verify-release.mjs"
+    "verify:release": "node scripts/verify-release.mjs",
+    "push:version": "node scripts/push-version.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

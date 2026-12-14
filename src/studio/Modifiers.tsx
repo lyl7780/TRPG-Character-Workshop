@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { type Change, type Project, uid } from "./project";
+import { type Change, type Project, uid, requireSpec } from "./project";
 import { type Modifier, compileModifier } from "../formula";
 
 type Props = { p: Project; change: Change };
@@ -195,7 +195,7 @@ export function Modifiers({ p, change }: Props) {
           disabled={items.length >= 120}
           onClick={() =>
             change((next) => {
-              next.def.manifest.specVersion = "0.2.0";
+              requireSpec(next.def, "0.2.0");
               (next.def.rules.modifiers ??= []).push({
                 id: uid("modifier"),
                 target: next.def.tables.skills[0].id,

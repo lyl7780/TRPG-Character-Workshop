@@ -67,7 +67,14 @@ export function validate(d: Definition) {
     pages.some((p) => p.columns) ||
     f.nodes.some((n) => n.type === "notice")
   )
-    ref("manifest", "specVersion", m.specVersion === "0.2.0");
+    ref("manifest", "specVersion", m.specVersion !== "0.1.0");
+  if (
+    pages.some(
+      (p) =>
+        p.navigation || p.components.some((c) => c.type === "input" && c.wide),
+    )
+  )
+    ref("manifest", "specVersion", m.specVersion === "0.2.1");
   unique(
     "rules",
     "modifiers/",

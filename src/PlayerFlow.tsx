@@ -54,6 +54,51 @@ export function PlayerFlow({
   const interactive = node.type === "page" || node.type === "notice";
   const exit = (port: string) => send({ action: "exit", payload: { port } });
   const pool = m.rules.pool;
+  const actions = (
+    <div
+      className="actions row"
+      data-align={page?.navigation?.align ?? "split"}
+      data-placement={page?.navigation?.placement ?? "bottom"}
+    >
+      {interactive && (node.out.back || node.out.edit) && (
+        <button
+          disabled={locked}
+          onClick={() => exit(node.out.back ? "back" : "edit")}
+        >
+          <ArrowLeft />
+          {page?.navigation?.back ?? "上一步"}
+        </button>
+      )}
+      {node.type === "repair" && (
+        <>
+          <button disabled={locked} onClick={() => exit("cancel")}>
+            <ArrowLeft />
+            返回调整
+          </button>
+          <button disabled={locked} onClick={() => exit("done")}>
+            重新校验
+          </button>
+        </>
+      )}
+
+      {interactive && (
+        <button
+          disabled={locked || failed}
+          className="primary"
+          onClick={() => exit("confirm")}
+        >
+          {m.flows.nodes.find((n) => n.id === node.out.confirm)?.type === "end"
+            ? ws.editToken
+              ? "保存为 V" + (ws.version + 1)
+              : preview
+                ? "完成试跑"
+                : "保存角色"
+            : (page?.navigation?.next ?? "下一步")}
+          <ArrowRight />
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -95,6 +140,7 @@ export function PlayerFlow({
               ? node.title
               : (page?.title ?? "分配尚未完成")}
           </h2>
+          {page?.navigation?.placement === "top" && actions}
           {node.type === "notice" && <p className="stepNotice">{node.body}</p>}
           <div className={page?.columns === 2 ? "pageColumns" : "pageStack"}>
             {page?.components.map((c, i) => {
@@ -120,7 +166,7 @@ export function PlayerFlow({
                       }),
                   };
                   return (
-                    <label key={target}>
+                    <label key={target} className={c.wide ? "wide" : undefined}>
                       {f.label}
                       {!f.required && <small>选填</small>}
                       {f.limit > 60 ? (
@@ -257,46 +303,7 @@ export function PlayerFlow({
                 <Diff before={ws.base} after={d} />
               </>
             )}
-          <div className="actions row">
-            {interactive && (node.out.back || node.out.edit) && (
-              <button
-                disabled={locked}
-                onClick={() => exit(node.out.back ? "back" : "edit")}
-              >
-                <ArrowLeft />
-                上一步
-              </button>
-            )}
-            {node.type === "repair" && (
-              <>
-                <button disabled={locked} onClick={() => exit("cancel")}>
-                  <ArrowLeft />
-                  返回调整
-                </button>
-                <button disabled={locked} onClick={() => exit("done")}>
-                  重新校验
-                </button>
-              </>
-            )}
-            <span className="space" />
-            {interactive && (
-              <button
-                disabled={locked || failed}
-                className="primary"
-                onClick={() => exit("confirm")}
-              >
-                {m.flows.nodes.find((n) => n.id === node.out.confirm)?.type ===
-                "end"
-                  ? ws.editToken
-                    ? "保存为 V" + (ws.version + 1)
-                    : preview
-                      ? "完成试跑"
-                      : "保存角色"
-                  : "下一步"}
-                <ArrowRight />
-              </button>
-            )}
-          </div>
+          {page?.navigation?.placement !== "top" && actions}
         </section>
         <aside>
           <div className="row">

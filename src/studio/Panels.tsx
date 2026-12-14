@@ -10,7 +10,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import type { Page, Definition } from "../contracts";
-import { type Project, type Change, uid, nextVersion } from "./project";
+import {
+  type Project,
+  type Change,
+  uid,
+  nextVersion,
+  requireSpec,
+} from "./project";
+import { PageLayout } from "./PageLayout";
 import type { templateFields } from "../pdf";
 type Props = { p: Project; change: Change };
 type Def = Definition;
@@ -526,7 +533,7 @@ export function Pages({
             change((next) => {
               const pg = next.def.pages[i];
               if (e.target.checked) {
-                next.def.manifest.specVersion = "0.2.0";
+                requireSpec(next.def, "0.2.0");
                 pg.columns = 2;
               } else delete pg.columns;
             })
@@ -534,6 +541,13 @@ export function Pages({
         />
         相邻文本字段分两栏显示
       </label>
+      <PageLayout
+        key={page.id}
+        page={page}
+        change={change}
+        def={d}
+        labels={page.components.map((c) => label(d, c))}
+      />
       <small>
         窄屏自动改为单栏。拖动手柄可排序，拖到上方页面名称可跨页移动。字段定义与
         PDF 绑定会保留。
@@ -646,6 +660,26 @@ export function Pages({
                     </label>
                   )}
                 </div>
+                {page.columns === 2 && c.type === "input" && (
+                  <label className="studioCheck">
+                    <input
+                      type="checkbox"
+                      aria-label={label(d, c) + "独占一行"}
+                      checked={!!c.wide}
+                      onChange={(e) =>
+                        change((next) => {
+                          const item = next.def.pages[i].components[j];
+                          if (item.type !== "input") return;
+                          if (e.target.checked) {
+                            requireSpec(next.def, "0.2.1");
+                            item.wide = true;
+                          } else delete item.wide;
+                        })
+                      }
+                    />
+                    独占一行
+                  </label>
+                )}
                 <label className="studioCheck">
                   <input
                     type="checkbox"

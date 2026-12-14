@@ -60,3 +60,24 @@ it("rejects unrecognized package resources and invalid project structures, catch
     "Missing",
   );
 });
+it("round-trips page controls, keeps spec upgrades and rejects unknown placements", async () => {
+  const p = await fromMod(template, true);
+  const page = p.def.pages[0];
+  page.columns = 2;
+  page.navigation = { placement: "top", align: "center", next: "选择身份" };
+  const field = page.components[1];
+  if (field.type !== "input") throw Error("Unexpected template");
+  field.wide = true;
+  p.def.manifest.specVersion = "0.2.0";
+  await expect(compile(p)).rejects.toThrow("specVersion");
+  p.def.manifest.specVersion = "0.2.1";
+  addPage(p, "profile", "guide", "notice");
+  expect(p.def.manifest.specVersion).toBe("0.2.1");
+  const { bytes } = await compile(unpackProject(packProject(p)));
+  expect((await fromMod(bytes)).def.pages[0]).toEqual(page);
+  page.navigation.next = " ";
+  await expect(compile(p)).rejects.toThrow("MOD_SCHEMA");
+  page.navigation.next = "进入下一步";
+  Object.assign(page.navigation, { placement: "overlay" });
+  await expect(compile(p)).rejects.toThrow("MOD_SCHEMA");
+});

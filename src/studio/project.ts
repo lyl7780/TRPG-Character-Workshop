@@ -11,6 +11,10 @@ export type Project = {
   layout: Record<string, Point>;
 };
 export type Change = (apply: (project: Project) => void) => void;
+export function requireSpec(d: Definition, version: "0.2.0" | "0.2.1") {
+  if (d.manifest.specVersion === "0.1.0" || version === "0.2.1")
+    d.manifest.specVersion = version;
+}
 export const kind = {
   page: "展示页面",
   notice: "流程说明",
@@ -110,7 +114,7 @@ export function addPage(
   const dest = d.flows.nodes.find((n) => n.id === target);
   const out = { back: after, confirm: target };
   if (kind === "notice") {
-    d.manifest.specVersion = "0.2.0";
+    requireSpec(d, "0.2.0");
     d.flows.nodes.push({
       id,
       type: "notice",
