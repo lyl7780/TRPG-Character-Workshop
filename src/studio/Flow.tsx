@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   AppWindow,
   BookOpen,
@@ -9,6 +9,9 @@ import {
   Minus,
   LayoutGrid,
   Link2,
+  Unlink,
+  ChevronDown,
+  X,
   Trash2,
   MousePointer2,
   SquareDashedMousePointer,
@@ -19,6 +22,8 @@ import {
   type Point,
   type Node,
   ports,
+  acceptsLink,
+  outlets,
   kind,
   arrange,
   connect,
@@ -30,6 +35,8 @@ import {
   title,
   uid,
 } from "./project";
+import { GraphLinks, width, height, type Link } from "./GraphLinks";
+import { poolRules } from "../mechanics";
 const symbols = {
   page: AppWindow,
   notice: BookOpen,
@@ -37,107 +44,6 @@ const symbols = {
   repair: RotateCw,
   end: Check,
 };
-const width = 184,
-  height = 88;
-
-function wire(a: Point, b: Point, k: string) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y;
-  const x = a.x + width / 2,
-    y = a.y + height / 2,
-    X = x + dx,
-    Y = y + dy;
-  const returning = ["back", "edit", "cancel"].includes(k);
-  const color =
-    k === "pass"
-      ? "#80d6ba"
-      : k === "fail"
-        ? "#e6b868"
-        : returning
-          ? "#899db9"
-          : "#85bbef";
-  let points: number[][], label: number[];
-  if (returning && Math.abs(dy) < 80) {
-    const top = Math.min(a.y, b.y) - 36;
-    points = [
-      [x, a.y],
-      [x, top],
-      [X, top],
-      [X, b.y],
-    ];
-    label = [(x + X) / 2, top];
-  } else if (returning && Math.abs(dx) < 90) {
-    const right = Math.max(a.x, b.x) + width + 40;
-    points = [
-      [a.x + width, y],
-      [right, y],
-      [right, Y],
-      [b.x + width, Y],
-    ];
-    label = [right, (y + Y) / 2];
-  } else if (Math.abs(dy) > 110) {
-    const sign = Math.sign(dy);
-    const off = k === "fail" ? -32 : k === "done" ? 32 : k === "edit" ? -46 : 0;
-    const mid = (y + Y) / 2 + (k === "edit" ? 18 : 0);
-    points = [
-      [x + off, y + (sign * height) / 2],
-      [x + off, mid],
-      [X + off, mid],
-      [X + off, Y - (sign * height) / 2],
-    ];
-    label = [(x + X) / 2 + off, mid];
-  } else {
-    const sign = Math.sign(dx) || 1;
-    const mid = (x + X) / 2;
-    points = [
-      [x + (sign * width) / 2, y],
-      [mid, y],
-      [mid, Y],
-      [X - (sign * width) / 2, Y],
-    ];
-    label = [mid, (y + Y) / 2];
-  }
-  const [u, v] = points[3],
-    [m, n] = points[2];
-  const angle = (Math.atan2(v - n, u - m) * 180) / Math.PI;
-  return (
-    <g>
-      <polyline
-        points={points.map((p) => p.join(",")).join(" ")}
-        stroke={color}
-        strokeWidth="1.8"
-        strokeDasharray={returning ? "5 5" : undefined}
-        fill="none"
-      />
-      <circle
-        cx={points[0][0]}
-        cy={points[0][1]}
-        r="4"
-        fill="#131922"
-        stroke={color}
-        strokeWidth="2"
-      />
-      <path
-        d="M 0 0 L -10 -5 L -10 5 Z"
-        fill={color}
-        transform={`translate(${u},${v}) rotate(${angle})`}
-      />
-      <text
-        x={label[0]}
-        y={label[1] + 5}
-        textAnchor="middle"
-        fill={color}
-        fontSize="14"
-        stroke="#11161f"
-        strokeWidth="9"
-        paintOrder="stroke"
-      >
-        {ports[k]}
-      </text>
-    </g>
-  );
-}
-
 export function Flow({
   p,
   change,
@@ -158,7 +64,31 @@ export function Flow({
   const frame = useRef<HTMLDivElement>(null);
   const [scale, zoom] = useState(0);
   const [base, setBase] = useState(1);
-  const [link, setLink] = useState<{ source: string; port: string }>();
+  const [link, setLink] = useState<Link>();
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu && !link) return;
+    function dismiss(e: PointerEvent) {
+      if (!picker.current?.contains(e.target as Element)) toggle(false);
+    }
+    function cancel(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (menu) {
+        toggle(false);
+        picker.current?.querySelector("button")?.focus();
+      } else setLink(undefined);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", cancel);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", cancel);
+    };
+  }, [menu, link]);
+  useEffect(() => {
+    setLink(undefined);
+    toggle(false);
+  }, [d]);
   const [temp, preview] = useState<{ id: string; pos: Point }>();
   const drag = useRef<{
     id: string;
@@ -193,7 +123,17 @@ export function Flow({
       : null;
   const Symbol = active ? symbols[active.type] : AppWindow;
   function attach(id: string, port: string, target: string) {
-    change((p) => connect(p.def, id, port, target));
+    const from = nodes.find((n) => n.id === id);
+    if (!from || from.type === "end") return;
+    if (
+      target &&
+      !nodes.some(
+        (n) => n.id === target && id !== target && acceptsLink(port, n.type),
+      )
+    )
+      return;
+    if (((from.out as Record<string, string>)[port] ?? "") !== target)
+      change((p) => connect(p.def, id, port, target));
     setLink(undefined);
   }
   function choose(id: string) {
@@ -205,14 +145,12 @@ export function Flow({
     setLink(undefined);
   }
   const dragClick = useRef(false);
-  const outputs =
-    !active || active.type === "end" ? [] : Object.keys(active.out);
-  if (
-    (active?.type === "page" || active?.type === "notice") &&
-    !active.out.back &&
-    !active.out.edit
-  )
-    outputs.push("back");
+  const outputs = active ? outlets(active) : [];
+  const currentTarget =
+    active &&
+    active.type !== "end" &&
+    link &&
+    (active.out as Record<string, string>)[link.port];
   function insert(kind: "page" | "notice") {
     const id = uid("step");
     change((p) => addPage(p, active.id, id, kind));
@@ -232,19 +170,21 @@ export function Flow({
     zoom(0);
     requestAnimationFrame(() =>
       frame.current
-        ?.querySelector('[aria-pressed="true"]')
+        ?.querySelector('.graphNode[aria-pressed="true"]')
         ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
     );
   }
   const palette = (
-    <div className="nodePalette">
+    <div className="nodePalette" role="group" aria-label="节点类型">
       {(Object.keys(kind) as Node["type"][]).map((type) => {
         const Icon = symbols[type];
         return (
           <button
             key={type}
             onClick={() => createNode(type)}
-            disabled={nodes.length >= 120}
+            disabled={
+              nodes.length >= 120 || (!!link && !acceptsLink(link.port, type))
+            }
           >
             <Icon />
             {kind[type]}
@@ -257,7 +197,13 @@ export function Flow({
     <div className="flowEditor">
       <div className="graphArea">
         <div className="graphBar">
-          {nodes.length ? (
+          <div
+            ref={picker}
+            className="nodePicker"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
+            }}
+          >
             <button
               className="addNode"
               aria-expanded={menu}
@@ -266,12 +212,13 @@ export function Flow({
             >
               <Plus />
               添加节点
+              <ChevronDown />
             </button>
-          ) : (
-            <b>空白画布</b>
-          )}
+            {menu && palette}
+          </div>
           <span className="space" />
           <button
+            disabled={!nodes.length}
             onClick={() => {
               change((p) => {
                 p.layout = arrange(p.def);
@@ -298,17 +245,18 @@ export function Flow({
             <Plus />
           </button>
         </div>
-        {menu && !!nodes.length && palette}
-        {link && (
-          <button className="connectHint" onClick={() => setLink(undefined)}>
-            选择或添加节点连接「{ports[link.port]}」 · 取消
-          </button>
-        )}
-        <div className="graphScroll" ref={frame}>
+        <div
+          className="graphScroll"
+          ref={frame}
+          onPointerDown={(e) => {
+            if (!(e.target as Element).closest("[data-node]"))
+              setLink(undefined);
+          }}
+        >
           {!nodes.length ? (
-            <div className="emptyCanvas">
+            <div className="emptyCanvas" inert={menu}>
               <h2>添加第一个节点</h2>
-              <p>从任意类型开始。第一个展示页面会自动设为入口。</p>
+              <p>第一个展示页面会自动设为入口。拖动节点边缘的圆点即可连线。</p>
               {palette}
             </div>
           ) : (
@@ -323,40 +271,43 @@ export function Flow({
               >
                 <div
                   className="graphPaper"
-                  style={{
-                    width: w,
-                    height: h,
-                    transform: "scale(" + factor + ")",
-                  }}
+                  style={
+                    {
+                      width: w,
+                      height: h,
+                      "--hit": Math.min(42, Math.max(28, 26 / factor)) + "px",
+                      transform: "scale(" + factor + ")",
+                    } as CSSProperties
+                  }
                 >
-                  <svg width={w} height={h} aria-hidden="true">
-                    {nodes.map(
-                      (n) =>
-                        n.type !== "end" &&
-                        Object.entries(n.out).map(
-                          ([k, id]) =>
-                            positions[n.id] &&
-                            positions[id] && (
-                              <g key={n.id + k}>
-                                {wire(positions[n.id], positions[id], k)}
-                              </g>
-                            ),
-                        ),
-                    )}
-                  </svg>
+                  <GraphLinks
+                    def={d}
+                    positions={positions}
+                    w={w}
+                    h={h}
+                    link={link}
+                    select={select}
+                    setLink={setLink}
+                    attach={attach}
+                  />
                   {nodes.map((n) => {
                     const Icon = symbols[n.type],
                       pos = positions[n.id] ?? { x: 0, y: 0 };
                     return (
                       <button
                         key={n.id}
+                        data-node={n.id}
                         aria-label={"节点 " + title(d, n)}
                         aria-pressed={n.id === active.id}
                         style={{ left: pos.x, top: pos.y, width, height }}
                         className={
                           "graphNode " +
                           n.type +
-                          (link && link.source !== n.id ? " candidate" : "")
+                          (link && link.source !== n.id
+                            ? acceptsLink(link.port, n.type)
+                              ? " candidate"
+                              : " unavailable"
+                            : "")
                         }
                         onClick={(e) => {
                           if (!dragClick.current || e.detail === 0)
@@ -390,7 +341,10 @@ export function Flow({
                             );
                           a.pos = {
                             x: clamp(a.start.x + (e.clientX - a.x) / factor),
-                            y: clamp(a.start.y + (e.clientY - a.y) / factor),
+                            y: Math.max(
+                              52,
+                              clamp(a.start.y + (e.clientY - a.y) / factor),
+                            ),
                           };
                           preview({ id: n.id, pos: a.pos });
                           dragClick.current = true;
@@ -429,16 +383,45 @@ export function Flow({
           )}
         </div>
         <div className="graphGuide">
-          <i />
-          前进
-          <i />
-          通过
-          <i />
-          未通过
-          <i />
-          返回
-          <span className="space" />
-          拖动节点调整位置
+          {link ? (
+            <div className="connectHint">
+              <Link2 />
+              <b>{ports[link.port]}</b>
+              <span>
+                {["back", "edit", "cancel"].includes(link.port)
+                  ? "选择页面或说明"
+                  : link.port === "fail"
+                    ? "选择页面或修复节点"
+                    : link.port === "done"
+                      ? "选择校验节点"
+                      : "选择或添加目标节点"}
+              </span>
+              <div className="space" />
+              {currentTarget && (
+                <button onClick={() => attach(link.source, link.port, "")}>
+                  <Unlink />
+                  断开连线
+                </button>
+              )}
+              <button onClick={() => setLink(undefined)}>
+                <X />
+                取消
+              </button>
+            </div>
+          ) : (
+            <>
+              <i />
+              前进
+              <i />
+              通过
+              <i />
+              未通过
+              <i />
+              返回
+              <span className="space" />
+              <span>拖动圆点连线，点击圆点可断开</span>
+            </>
+          )}
         </div>
       </div>
       <div className="inspector">
@@ -541,12 +524,14 @@ export function Flow({
                       {f.label}已填写
                     </small>
                   ))}
-                {d.rules.validation.spendAll && (
-                  <small>
-                    <Check />
-                    {d.rules.pool.label}已用完
-                  </small>
-                )}
+                {poolRules(d.rules)
+                  .filter((pool) => pool.spendAll && pool.budget)
+                  .map((pool) => (
+                    <small key={pool.id}>
+                      <Check />
+                      {pool.label}已用完
+                    </small>
+                  ))}
               </>
             )}
             {active.type === "end" && (
@@ -555,7 +540,7 @@ export function Flow({
             {outputs.length > 0 && (
               <>
                 <h4>流程出口</h4>
-                <small>选择目标，或点连线图标后点画布上的节点。</small>
+                <small>拖动画布上的圆点连线，或在这里选择目标。</small>
               </>
             )}
             {outputs.map((port) => {
@@ -573,7 +558,10 @@ export function Flow({
                         {["back", "edit"].includes(port) ? "无" : "未连接"}
                       </option>
                       {nodes
-                        .filter((n) => n.id !== active.id)
+                        .filter(
+                          (n) =>
+                            n.id !== active.id && acceptsLink(port, n.type),
+                        )
                         .map((n) => (
                           <option key={n.id} value={n.id}>
                             {title(d, n)}

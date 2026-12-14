@@ -10,6 +10,18 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import { RollHistory } from "./RollPanel";
+import {
+  rollRules,
+  poolRules,
+  effectiveRoll,
+  account,
+  sourceName,
+  eligible,
+  balance,
+  originalDice,
+  replayRoll,
+} from "./mechanics";
 import type { Draft } from "./engine";
 import { type Workspace, revisions } from "./storage";
 import { changes, type Revision } from "./revisions";
@@ -136,7 +148,7 @@ function HistoryPanel({
           {chosen.draft.snapshot.fields.map((f, i) => (
             <div key={i}>
               <dt>{f.label}</dt>
-              <dd>{f.value || "—"}</dd>
+              <dd>{f.value === "" ? "—" : (f.value ?? "—")}</dd>
             </div>
           ))}
           {chosen.draft.snapshot.skills.map((x) => (
@@ -194,14 +206,16 @@ export function Character({
   const [exporting, setExporting] = useState(false);
   const [tab, setTab] = useState("角色总览");
   const [selected, setSelected] = useState(0);
-  const { fields, skills, remaining } = d.snapshot;
+  const { fields, skills } = d.snapshot;
   const skill = skills[selected];
   const choice = m.tables.choices.find(
     (c) => c.id === d.inputs[m.rules.choice],
   );
-  const stat = m.model.fields.find((f) => f.id === m.rules.roll.target);
-  const pool = m.rules.pool;
-  const [roll] = d.rolls;
+  const stats = rollRules(m.rules).filter((r) =>
+    m.model.fields.some((f) => f.id === r.target),
+  );
+  const pools = poolRules(m.rules);
+  const roll = stats.length ? effectiveRoll(stats[0], d.rolls) : undefined;
   const name = fields[0].value || "未命名角色";
   return (
     <div className="characterPage">
@@ -259,7 +273,7 @@ export function Character({
       </div>
       {tab === "角色总览" && (
         <div className={skill ? "roleGrid" : ""}>
-          {!stat && (
+          {!stats.length && (
             <section>
               <h2>角色资料</h2>
               <dl>
@@ -272,22 +286,58 @@ export function Character({
               </dl>
             </section>
           )}
-          {stat && (
+          {stats.length === 1 && (
             <section className="rollBox">
               <div className="row">
-                <h2>{stat.label}</h2>
+                <h2>
+                  {m.model.fields.find((f) => f.id === stats[0].target)?.label}
+                </h2>
                 <span className="space" />
-                <small>{m.rules.roll.expression}</small>
+                <small>{stats[0].expression}</small>
               </div>
               <div className="resultCircle">
                 <strong>{roll?.total ?? "—"}</strong>
                 <small>{roll ? "已确认" : "未投掷"}</small>
               </div>
               <div className="dieList">
-                {roll?.faces.map((x, i) => (
-                  <b key={i}>{x}</b>
-                ))}
+                {roll &&
+                  replayRoll(stats[0], roll)
+                    .groups.flatMap((g) => g.dice)
+                    .map((die, i) => (
+                      <b key={i}>
+                        {die.kept ? die.face : <del>{die.face}</del>}
+                      </b>
+                    ))}
               </div>
+              <small>掷骰记录 · {d.rolls.length} 次</small>
+              <RollHistory rule={stats[0]} records={d.rolls} />
+            </section>
+          )}
+          {stats.length > 1 && (
+            <section className="rollOverview">
+              <h2>掷骰结果</h2>
+              {stats.map((r) => {
+                const records = d.rolls.filter((v) => v.id === r.id);
+                const chosen = effectiveRoll(r, records);
+                return (
+                  <div key={r.id} className="statRecord">
+                    <div className="row">
+                      <b>
+                        {m.model.fields.find((f) => f.id === r.target)?.label}
+                      </b>
+                      <span className="space" />
+                      <strong>{chosen?.total ?? "—"}</strong>
+                    </div>
+                    <small>
+                      {r.expression}
+                      {chosen &&
+                        originalDice.test(r.expression) &&
+                        " · " + chosen.faces.join(" + ")}
+                    </small>
+                    <RollHistory rule={r} records={records} />
+                  </div>
+                );
+              })}
               <small>掷骰记录 · {d.rolls.length} 次</small>
             </section>
           )}
@@ -297,9 +347,14 @@ export function Character({
                 <div className="row">
                   <h2>技能</h2>
                   <span className="space" />
-                  <small>
-                    {pool.label} {pool.budget - remaining} / {pool.budget}
-                  </small>
+                  <div>
+                    {pools.map((pool) => (
+                      <small key={pool.id}>
+                        {pool.label} {pool.budget - balance(m.rules, d, pool)} /{" "}
+                        {pool.budget}
+                      </small>
+                    ))}
+                  </div>
                 </div>
                 {skills.map((s, i) => (
                   <button
@@ -331,12 +386,12 @@ export function Character({
                   {skill.sources.map((source, i) => (
                     <div key={i}>
                       <dt>
+                        {sourceName(m, source.source)} ·{" "}
                         {m.tables.choices.some((c) => c.id === source.source)
-                          ? m.tables.choices.find((c) => c.id === source.source)
-                              ?.name + " · 身份修正"
-                          : m.rules.modifiers?.find(
-                              (r) => r.id === source.source,
-                            )?.label + " · 条件加值"}
+                          ? "身份修正"
+                          : stats.some((r) => r.skill && r.id === source.source)
+                            ? "骰点"
+                            : "条件加值"}
                       </dt>
                       <dd>
                         {source.add > 0 ? "+" : ""}
@@ -344,10 +399,14 @@ export function Character({
                       </dd>
                     </div>
                   ))}
-                  <div>
-                    <dt>{pool.label}投入</dt>
-                    <dd>+{skill.spent}</dd>
-                  </div>
+                  {pools
+                    .filter((pool) => eligible(pool, skill.id))
+                    .map((pool) => (
+                      <div key={pool.id}>
+                        <dt>{pool.label}投入</dt>
+                        <dd>+{account(m.rules, d, pool.id)[skill.id] ?? 0}</dd>
+                      </div>
+                    ))}
                   <div>
                     <dt>最终值</dt>
                     <dd>{skill.total}</dd>

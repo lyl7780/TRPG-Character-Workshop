@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { type Change, type Project, uid, requireSpec } from "./project";
+import { poolRules, limitFor, rollRules } from "../mechanics";
 import { type Modifier, compileModifier } from "../formula";
 
 type Props = { p: Project; change: Change };
@@ -14,7 +15,12 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
   const identity =
     rule.identity ??
     (tables.choices.find((c) => c.id === testId) ?? tables.choices[0])?.id;
-  const points = Math.min(spent, rules.pool.budget);
+  const pools = poolRules(rules);
+  const pool = pools.find((p) => p.id === rule.pool) ?? pools[0];
+  const rolls = rollRules(rules);
+  const source = rolls.find((v) => v.target === rule.rollTarget) ?? rules.roll;
+  const maximum = limitFor(pool, rule.target);
+  const points = Math.min(spent, maximum);
   const bonus = rules.effects
     .filter((e) => e.source === identity && e.target === rule.target)
     .reduce((n, e) => n + e.add, 0);
@@ -23,6 +29,9 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
       const item = next.def.rules.modifiers![index];
       Object.assign(item, fields);
       if (!item.identity) delete item.identity;
+      if (!item.pool) delete item.pool;
+      if (!item.rollTarget) delete item.rollTarget;
+      if (item.pool || item.rollTarget) requireSpec(next.def, "0.2.3");
     });
   }
   function result() {
@@ -33,7 +42,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
           roll,
           base: skill.base,
           spent: points,
-          remaining: rules.pool.budget - points,
+          remaining: pool.budget - points,
           bonus,
         },
         identity,
@@ -103,6 +112,55 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
           </select>
         </label>
       </div>
+      {(rolls.length > 1 || pools.length > 1) && (
+        <div className="formPair">
+          {rolls.length > 1 && (
+            <label>
+              公式中的 roll
+              <select
+                value={source.target}
+                onChange={(e) =>
+                  patch({
+                    rollTarget:
+                      e.target.value === rules.roll.target
+                        ? undefined
+                        : e.target.value,
+                  })
+                }
+              >
+                {rolls.map((r) => (
+                  <option key={r.id} value={r.target}>
+                    {p.def.model.fields.find((f) => f.id === r.target)?.label} ·{" "}
+                    {r.expression}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {pools.length > 1 && (
+            <label>
+              公式中的 spent 和 remaining
+              <select
+                value={pool.id}
+                onChange={(e) =>
+                  patch({
+                    pool:
+                      e.target.value === rules.pool.id
+                        ? undefined
+                        : e.target.value,
+                  })
+                }
+              >
+                {pools.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <div className="formPair">
         <label>
           触发条件
@@ -164,21 +222,18 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
               type="number"
               value={points}
               min={0}
-              max={rules.pool.budget}
+              max={maximum}
               onChange={(e) =>
                 setSpent(
-                  Math.max(
-                    0,
-                    Math.min(rules.pool.budget, Math.round(+e.target.value)),
-                  ),
+                  Math.max(0, Math.min(maximum, Math.round(+e.target.value))),
                 )
               }
             />
           </label>
         </div>
         <small>
-          基础 {skill?.base}　身份加值 {bonus}　剩余{" "}
-          {rules.pool.budget - points}　仅试算此条，其他技能按零投入计算。
+          基础 {skill?.base}　身份加值 {bonus}　剩余 {pool.budget - points}
+          　仅试算当前身份、所选池和本条公式。
         </small>
       </div>
     </div>
@@ -216,8 +271,8 @@ export function Modifiers({ p, change }: Props) {
       {!!items.length && (
         <div className="formulaHelp">
           <small>
-            roll 骰点（未掷为 0）　base 技能基础　spent 本技能投入　bonus
-            身份加值　remaining 全池剩余
+            roll 骰点（未掷为 0）　base 技能基础　spent
+            本技能在所选池的投入　bonus 身份加值　remaining 所选池剩余
           </small>
           <details>
             <summary>查看条件与公式写法</summary>

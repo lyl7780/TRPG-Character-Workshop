@@ -1,3 +1,4 @@
+import { diceRange, poolProblem, poolRules, rollRules } from "../mechanics";
 import Ajv from "ajv";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { type Definition, parse, schemas } from "../contracts";
@@ -11,9 +12,12 @@ export type Project = {
   layout: Record<string, Point>;
 };
 export type Change = (apply: (project: Project) => void) => void;
-export function requireSpec(d: Definition, version: "0.2.0" | "0.2.1") {
-  if (d.manifest.specVersion === "0.2.2") return;
-  if (d.manifest.specVersion === "0.1.0" || version === "0.2.1")
+export function requireSpec(
+  d: Definition,
+  version: Definition["manifest"]["specVersion"],
+) {
+  const versions = ["0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.2.3"];
+  if (versions.indexOf(d.manifest.specVersion) < versions.indexOf(version))
     d.manifest.specVersion = version;
 }
 export const kind = {
@@ -32,6 +36,24 @@ export const ports: Record<string, string> = {
   done: "复查",
   cancel: "返回调整",
 };
+export function outlets(node: Node) {
+  if (node.type === "end") return [];
+  const keys = Object.keys(node.out);
+  if (
+    (node.type === "page" || node.type === "notice") &&
+    !node.out.back &&
+    !node.out.edit
+  )
+    keys.push("back");
+  return keys;
+}
+export function acceptsLink(port: string, type: Node["type"]) {
+  if (["back", "edit", "cancel"].includes(port))
+    return type === "page" || type === "notice";
+  if (port === "fail") return type === "repair" || type === "page";
+  if (port === "done") return type === "validate";
+  return type !== "repair";
+}
 export const title = (def: Definition, n: Node) =>
   n.type === "page"
     ? def.pages.find((p) => p.id === n.page)?.title || n.id
@@ -268,21 +290,31 @@ export function checkProject(d: Definition) {
     return "包标识应以字母开头，只使用英文、数字、点、横线或下划线";
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(d.manifest.version))
     return "请填写三段版本号，例如 1.0.0";
-  if (!/^[1-9]\d?d([2-9]|[1-9]\d{1,2})$/.test(d.rules.roll.expression))
-    return "骰点公式需为 NdM，例如 3d6";
+  for (const r of rollRules(d.rules)) {
+    try {
+      diceRange(r.expression);
+    } catch (e) {
+      const label = d.model.fields.find((f) => f.id === r.target)?.label;
+      return (
+        (label ? "「" + label + "」" : "") +
+        "骰点公式有误 · " +
+        (e as Error).message
+      );
+    }
+  }
   if (!d.pages.length) return "在车卡流程中添加展示页面，作为车卡入口";
-  if (!d.model.fields.length) return "在页面布局中新建角色字段";
-  if (
-    d.model.fields.some((f) => f.type === "choice") &&
-    !d.tables.choices.length
-  )
-    return "请在规则数据中添加身份";
-  if (
-    !d.tables.skills.length &&
-    (d.rules.pool.budget ||
-      d.pages.some((p) => p.components.some((c) => c.type === "pool")))
-  )
-    return "请在规则数据中添加技能";
+  if (!d.model.fields.length)
+    return "请先在页面布局添加字段，例如用“文本输入”创建角色名";
+  for (const field of d.model.fields)
+    if (
+      field.type === "choice" &&
+      !d.tables.choices.some((c) => (c.group ?? d.rules.choice) === field.id)
+    )
+      return "请为「" + field.label + "」添加身份选项";
+  for (const pool of poolRules(d.rules)) {
+    const issue = poolProblem(d, pool);
+    if (issue) return issue;
+  }
   if (d.pdf.mode === "editable" && !d.pdf.bindings.length)
     return "请至少绑定一个 PDF 字段";
   for (const n of d.flows.nodes) {
@@ -331,12 +363,7 @@ export function checkProject(d: Definition) {
     if (!components.some((c) => c.type !== "summary" && c.bind === f.id))
       return "请在页面布局中放置「" + f.label + "」";
   }
-  if (
-    d.rules.pool.budget &&
-    d.rules.validation.spendAll &&
-    !components.some((c) => c.type === "pool")
-  )
-    return "必须分配点数时，请放置点数分配组件";
+
   for (const s of [...d.tables.skills, ...d.tables.choices]) {
     if (!s.name.trim() || !s.description.trim())
       return "请补全「" + (s.name || s.id) + "」的名称和说明";
@@ -392,6 +419,8 @@ shape.rules.properties.roll.properties.expression = {
   type: "string",
   maxLength: 64,
 };
+shape.rules.properties.extraRolls.items.properties.expression =
+  shape.rules.properties.roll.properties.expression;
 shape.pages.items.properties.components.minItems = 0;
 shape.pages.minItems = 0;
 shape.model.properties.fields.minItems = 0;

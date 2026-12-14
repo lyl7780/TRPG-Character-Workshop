@@ -1,0 +1,91 @@
+import { useState } from "react";
+import { Minus, Plus } from "lucide-react";
+
+export function PointsInput({
+  name,
+  value,
+  max,
+  apply,
+  locked = false,
+  failed = false,
+}: {
+  name: string;
+  value: number;
+  max: number;
+  apply: (n: number) => void;
+  locked?: boolean;
+  failed?: boolean;
+}) {
+  // Let a player replace several digits while IndexedDB is committing a prior edit.
+  const [text, setText] = useState<string>();
+  const invalid =
+    text !== undefined &&
+    text !== "" &&
+    (!/^\d+$/.test(text) || Number(text) > max);
+  return (
+    <div className="pointsInput">
+      <div>
+        <button
+          className="icon"
+          aria-label={"减少" + name}
+          disabled={locked || failed || value === 0}
+          onClick={() => apply(value - 1)}
+        >
+          <Minus />
+        </button>
+        <input
+          type="number"
+          min={0}
+          max={max}
+          step={1}
+          inputMode="numeric"
+          aria-label={"给" + name + "分配点数"}
+          value={text ?? String(value)}
+          aria-invalid={invalid}
+          disabled={failed}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => {
+            const raw = e.currentTarget.value;
+            setText(raw);
+            if (e.currentTarget.validity.badInput) return;
+            if (raw !== "" && !/^\d+$/.test(raw)) return;
+            const n = Number(raw);
+            if (n <= max && (n !== value || locked)) apply(n);
+          }}
+          onBlur={() => setText(undefined)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+          }}
+        />
+        <button
+          className="icon"
+          aria-label={"增加" + name}
+          disabled={locked || failed || value >= max}
+          onClick={() => apply(value + 1)}
+        >
+          <Plus />
+        </button>
+        <button
+          aria-label={"给" + name + "分配至上限"}
+          title={"分配至 " + max + " 点"}
+          disabled={locked || failed || value === max}
+          onClick={() => apply(max)}
+        >
+          最大
+        </button>
+        <button
+          aria-label={"清零" + name + "的投入"}
+          disabled={locked || failed || !value}
+          onClick={() => apply(0)}
+        >
+          清零
+        </button>
+      </div>
+      {invalid && (
+        <small role="alert">
+          请填 0 至 {max} 的整数，已保留 {value} 点
+        </small>
+      )}
+    </div>
+  );
+}

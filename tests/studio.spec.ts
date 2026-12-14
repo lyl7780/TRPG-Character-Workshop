@@ -495,3 +495,394 @@ test("Blank canvas supports independent nodes, free wiring and a text-only playe
   await btn(p, "完成试跑").click();
   await expect(btn(p, "测试导出 PDF")).toBeVisible();
 });
+
+test("Canvas menu overlays the paper and ports support drag, click, cancel and undo", async ({
+  page: p,
+}) => {
+  await p.goto("/#/studio");
+  await btn(p, "新建空白工程").click();
+  await btn(p, "展示页面").click();
+  const first = btn(p, "节点 页面 1");
+  const before = await first.boundingBox();
+  await btn(p, "添加节点").click();
+  await expect(btn(p, "流程说明")).toBeVisible();
+  expect(await first.boundingBox()).toEqual(before);
+  await p.screenshot({ path: "output/studio/node-picker.png" });
+  await p.keyboard.press("Escape");
+  await expect(btn(p, "流程说明")).toHaveCount(0);
+  await btn(p, "添加节点").click();
+  await btn(p, "展示页面").click();
+  const second = btn(p, "节点 页面 2");
+  await btn(p, "放大画布").click();
+  const confirm = btn(p, "从「页面 1」的确认出口连线");
+  const back = btn(p, "从「页面 2」的返回出口连线");
+  await confirm.dragTo(second);
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(confirm).toHaveClass(/connected/);
+  await expect(p.getByLabel("确认目标")).not.toHaveValue("");
+  const target = await p.getByLabel("确认目标").inputValue();
+  await back.click();
+  await first.click();
+  await expect(back).toHaveClass(/connected/);
+  await confirm.click();
+  await btn(p, "断开连线").click();
+  await expect(p.getByLabel("确认目标")).toHaveValue("");
+  await btn(p, "撤销").click();
+  await expect(p.getByLabel("确认目标")).toHaveValue(target);
+  await confirm.click();
+  await p.keyboard.press("Escape");
+  await expect(confirm).toHaveAttribute("aria-pressed", "false");
+  await expect(p.getByLabel("确认目标")).toHaveValue(target);
+  await confirm.click();
+  await p.locator(".graphPaper").click({ position: { x: 15, y: 15 } });
+  await expect(confirm).toHaveAttribute("aria-pressed", "false");
+  await expect(first).toHaveCSS("left", "54px");
+  await btn(p, "添加节点").click();
+  await btn(p, "创建完成").click();
+  const end = btn(p, "节点 创建完成");
+  await back.dragTo(end);
+  await expect(back).toHaveClass(/connected/);
+  await expect(p.getByLabel("返回目标")).not.toHaveValue("");
+  await confirm.dragTo(end);
+  await expect(p.getByLabel("确认目标")).not.toHaveValue(target);
+  await expect(p.getByLabel("确认目标")).not.toHaveValue("");
+  await btn(p, "撤销").click();
+  await expect(p.getByLabel("确认目标")).toHaveValue(target);
+  await btn(p, "从「页面 2」的确认出口连线").click();
+  await end.click();
+  await expect(p.locator(".saveState")).toHaveText("已保存");
+  await p.reload();
+  await expect(confirm).toHaveClass(/connected/);
+  await second.click();
+  await panel(p, "页面布局");
+  await expect(p.getByLabel("页面标题")).toHaveValue("页面 2");
+  await btn(p, "页面 1").click();
+  await panel(p, "车卡流程");
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await p.setViewportSize({ width: 360, height: 800 });
+  await btn(p, "添加节点").click();
+  await expect(btn(p, "流程说明")).toBeInViewport();
+  await p.screenshot({ path: "output/studio/ports-mobile.png" });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+});
+test("Blank Studio configures points in place, builds multiple roll and pool cards and exports their effective values", async ({
+  page: p,
+  browser,
+}, info) => {
+  await p.goto("/#/studio");
+  await btn(p, "新建空白工程").click();
+  await btn(p, "展示页面").click();
+  await p.getByLabel("页面标题").fill("角色生成");
+  await btn(p, "从「角色生成」的确认出口连线").click();
+  await btn(p, "添加节点").click();
+  await btn(p, "创建完成").click();
+  await panel(p, "页面布局");
+  await btn(p, "新建文本字段").click();
+  await btn(p, "点数分配").click();
+  const pools = p.locator('[data-control="pool"]');
+  const first = pools.first();
+  const budget = first.getByLabel("可分配点数");
+  await budget.fill("40");
+  await first.getByLabel("点数池名称").fill("职业点");
+  for (const name of ["观察", "洞察"]) {
+    await first.getByLabel("新技能名称").fill(name);
+    await first.getByRole("button", { name: "添加技能" }).click();
+  }
+  await first.getByLabel("观察投入上限").fill("30");
+  await first.getByLabel("允许分配给洞察").uncheck();
+  await expect(btn(p, "试跑")).toBeDisabled();
+  await expect(first.getByRole("alert")).toContainText("30");
+  await first.getByLabel("允许分配给洞察").check();
+  await first.getByRole("button", { name: "试分配" }).click();
+  await first.getByLabel("给观察分配点数").fill("20");
+  await expect(first).toContainText("剩余 20 / 40");
+  await first.getByRole("button", { name: "给洞察分配至上限" }).click();
+  await expect(first).toContainText("剩余 0 / 40");
+  await first.getByRole("button", { name: "清零洞察的投入" }).click();
+  await expect(first).toContainText("剩余 20 / 40");
+  await first.evaluate((e) => e.scrollIntoView({ block: "start" }));
+  await p.screenshot({ path: "output/studio/pool-settings.png" });
+  await first.getByRole("button", { name: "收起试分配" }).click();
+  await btn(p, "点数分配").click();
+  await expect(pools).toHaveCount(2);
+  await pools.last().getByLabel("点数池名称").fill("兴趣点");
+  await pools.last().getByLabel("可分配点数").fill("8");
+  await pools.last().getByLabel("允许分配给洞察").uncheck();
+  const rolls = p.locator('[data-control="roll"]');
+  await btn(p, "掷骰").dragTo(first);
+  await expect(rolls).toHaveCount(1);
+  await expect(p.locator(".componentCard").nth(1)).toHaveAttribute(
+    "data-control",
+    "roll",
+  );
+  await rolls.first().getByLabel("字段名称").fill("力量");
+  await rolls.first().getByLabel("骰点公式").fill("4d6kh3");
+  await expect(rolls.first().getByLabel("允许重掷次数")).toHaveValue("1");
+  await rolls
+    .first()
+    .getByLabel("结果加到技能")
+    .selectOption({ label: "观察" });
+  await btn(p, "掷骰").dragTo(first);
+  await expect(rolls).toHaveCount(2);
+  await rolls.last().getByLabel("字段名称").fill("敏捷");
+  await rolls.last().getByLabel("骰点公式").fill("2d6+6");
+  await rolls.last().getByLabel("重掷取值").selectOption("highest");
+  await rolls.last().getByLabel("允许重掷次数").fill("2");
+  await expect(p.locator(".controlTypes button")).toHaveCount(5);
+  await expect(btn(p, "试跑")).toBeEnabled();
+  await panel(p, "计算与条件");
+  await expect(p.getByLabel("可分配点数").first()).toHaveValue("40");
+  await p.getByLabel("可分配点数").last().fill("9");
+  await expect(p.getByLabel("骰点公式").last()).toHaveValue("2d6+6");
+  await panel(p, "PDF 映射");
+  await p
+    .getByLabel("添加 PDF 模板")
+    .setInputFiles("examples/starlight/pdf/standard.pdf");
+  for (const [field, match] of Object.entries({
+    "Hero.Name": "角色名",
+    "Hero.Inspiration": "力量",
+    "Hero.Story": "敏捷",
+    "Skill.Observe": "观察",
+    "Skill.Note": "洞察",
+  })) {
+    const box = p.getByLabel("绑定 " + field);
+    const id = await box
+      .locator("option")
+      .filter({ hasText: match })
+      .getAttribute("value");
+    await box.selectOption(id!);
+  }
+  await expect(p.locator(".saveState")).toHaveText("已保存");
+  await p.reload();
+  await panel(p, "页面布局");
+  await expect(pools.last().getByLabel("可分配点数")).toHaveValue("9");
+  await expect(pools.first().getByLabel("观察投入上限")).toHaveValue("30");
+  await expect(rolls.first().getByLabel("骰点公式")).toHaveValue("4d6kh3");
+  await expect(rolls.last().getByLabel("重掷取值")).toHaveValue("highest");
+  await p.setViewportSize({ width: 360, height: 800 });
+  await first.getByRole("button", { name: "试分配" }).click();
+  await expect(first).toContainText("剩余 40 / 40");
+  await first.evaluate((e) => e.scrollIntoView({ block: "start" }));
+  await p.screenshot({ path: "output/studio/pool-settings-mobile.png" });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  expect(
+    await p
+      .locator(".panelBody")
+      .evaluate((e) => e.scrollWidth - e.clientWidth),
+  ).toBe(0);
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await btn(p, "试跑").click();
+  await p.getByLabel("角色名").fill("月白");
+  await btn(p, "一键掷骰").click();
+  await expect(p.getByText("掷骰记录 · 2 次")).toBeVisible();
+  await expect(p.getByLabel("给观察分配点数").first()).toHaveValue("0");
+  await btn(p, "返回编辑器").click();
+  const file = info.outputPath("multiple.trpgmod");
+  const backup = info.outputPath("multiple.trpgproject");
+  await download(p, "备份工程", backup);
+  await download(p, "导出 MOD", file);
+  const mod = await loadMod(readFileSync(file));
+  expect(mod.rules.extraPools).toHaveLength(1);
+  expect(mod.rules.extraRolls).toHaveLength(1);
+  expect(unpackProject(readFileSync(backup)).def.rules).toEqual(mod.rules);
+
+  const fresh = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  await fresh.addInitScript(() => {
+    const source = crypto.getRandomValues.bind(crypto);
+    const faces = [6, 2, 5, 3, 6, 6, 1, 1, 1, 1, 1, 2];
+    Object.defineProperty(crypto, "getRandomValues", {
+      value: (arr: Uint32Array) => {
+        if (arr instanceof Uint32Array && arr.length === 1 && faces.length) {
+          arr[0] = faces.shift()! - 1;
+          return arr;
+        }
+        return source(arr);
+      },
+    });
+  });
+  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await expect(btn(fresh, "导入规则包")).toBeEnabled();
+  await fresh.getByLabel("规则包文件").setInputFiles(file);
+  await btn(fresh, "确认安装").click();
+  await btn(fresh, "开始车卡").click();
+  await fresh.getByLabel("角色名").fill("月白");
+  const strength = fresh.getByRole("group", { name: "力量", exact: true });
+  const dex = fresh.getByRole("group", { name: "敏捷", exact: true });
+  await strength.getByRole("button", { name: "掷骰" }).click();
+  await btn(fresh, "一键掷骰").click();
+  await expect(strength.locator(".row strong").last()).toHaveText("14");
+  await expect(dex.locator(".row strong").last()).toHaveText("18");
+  await strength.getByRole("button", { name: "重掷" }).click();
+  await btn(fresh, "取消").click();
+  await expect(fresh.getByText("掷骰记录 · 2 次")).toBeVisible();
+  await strength.getByRole("button", { name: "重掷" }).click();
+  await btn(fresh, "确认重掷").click();
+  await expect(strength).toContainText("重掷次数已用完");
+  await expect(strength.locator(".row strong").last()).toHaveText("3");
+  await dex.getByRole("button", { name: "重掷" }).click();
+  await btn(fresh, "确认重掷").click();
+  await expect(dex).toContainText("可重掷 1 次");
+  await expect(dex.locator(".row strong").last()).toHaveText("18");
+  await strength.locator(".rollHistory summary").click();
+  await expect(strength.locator("del")).toHaveCount(2);
+  await fresh.screenshot({ path: "output/studio/roll-history.png" });
+  const career = fresh.getByRole("group", { name: "职业点", exact: true });
+  const interest = fresh.getByRole("group", { name: "兴趣点", exact: true });
+  await career.getByLabel("给观察分配点数").fill("35");
+  await expect(career.getByRole("alert")).toContainText("0 至 30");
+  await career.getByLabel("给观察分配点数").fill("28");
+  await expect(career).toContainText("12 / 40");
+  await career.getByRole("button", { name: "给洞察分配至上限" }).click();
+  await expect(career).toContainText("0 / 40");
+  await expect(interest.getByLabel("给洞察分配点数")).toHaveCount(0);
+  await btn(fresh, "保存角色").click();
+  await expect(fresh.getByRole("alert")).toContainText("兴趣点");
+  await interest.getByLabel("给观察分配点数").fill("9");
+  await expect(interest).toContainText("0 / 9");
+  await expect(interest).toContainText("＝ 40");
+  await fresh.reload();
+  await expect(fresh.getByText("掷骰记录 · 4 次")).toBeVisible();
+  await expect(career.getByLabel("给观察分配点数")).toHaveValue("28");
+  await expect(interest.getByLabel("给观察分配点数")).toHaveValue("9");
+  await fresh.setViewportSize({ width: 360, height: 800 });
+  await career.evaluate((e) => e.scrollIntoView({ block: "start" }));
+  await fresh.screenshot({ path: "output/studio/multiple-mobile.png" });
+  expect(await fresh.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await fresh.setViewportSize({ width: 1280, height: 900 });
+  await btn(fresh, "保存角色").click();
+  await expect(fresh.locator(".rollOverview")).toContainText("掷骰记录 · 4 次");
+  await expect(fresh.locator(".breakdown")).toContainText("力量 · 骰点");
+  await fresh.screenshot({ path: "output/studio/multiple-summary.png" });
+  await btn(fresh, "导出可填 PDF").click();
+  const out = "output/studio/multiple.pdf";
+  await download(fresh, "下载 PDF", out);
+  const form = (await PDFDocument.load(readFileSync(out))).getForm();
+  expect(form.getTextField("Hero.Inspiration").getText()).toBe("3");
+  expect(form.getTextField("Hero.Story").getText()).toBe("18");
+  expect(form.getTextField("Skill.Observe").getText()).toBe("40");
+  expect(form.getTextField("Skill.Note").getText()).toBe("12");
+  await btn(fresh, "编辑角色").click();
+  await expect(dex).toContainText("正式角色已锁定");
+  await expect(btn(fresh, "重掷")).toHaveCount(0);
+  await career.getByRole("button", { name: "减少观察" }).click();
+  await career.getByRole("button", { name: "增加洞察" }).click();
+  await expect(fresh.locator(".diff")).toContainText("观察 · 职业点投入");
+  await expect(interest).toContainText("＝ 39");
+  await btn(fresh, "保存为 V2").click();
+  await expect(fresh.locator(".rollOverview")).toContainText("掷骰记录 · 4 次");
+  await btn(fresh, "版本历史").click();
+  await expect(fresh.locator(".diff")).toContainText("洞察 · 职业点投入");
+  await expect(fresh.locator(".diff")).not.toContainText("兴趣点投入");
+  await fresh.close();
+});
+test("Reusable library supports linked data across pages, batch skills and independent choice groups", async ({
+  page: p,
+}, info) => {
+  await start(p);
+  await panel(p, "页面布局");
+  await btn(p, "基本资料").click();
+  await btn(p, "批量添加掷骰").click();
+  const batch = p.getByRole("dialog", { name: "批量添加掷骰" });
+  await batch.getByRole("button", { name: "全选技能" }).click();
+  await batch.getByLabel("骰点公式").fill("4d6kh3");
+  await batch.getByLabel("允许重掷次数").fill("2");
+  await batch.getByLabel("重掷时保留最高结果").check();
+  await p.screenshot({ path: "output/studio/batch-rolls.png" });
+  await btn(p, "添加 2 项掷骰").click();
+  const count = p.locator('[data-control="roll"]');
+  await expect(count).toHaveCount(3);
+  await btn(p, "撤销").click();
+  await expect(count).toHaveCount(1);
+  await btn(p, "重做").click();
+  await expect(count).toHaveCount(3);
+  await btn(p, "批量添加掷骰").click();
+  await batch
+    .getByRole("textbox", { name: "属性名称" })
+    .fill("力量、敏捷、体质、力量");
+  await expect(batch.getByRole("alert")).toContainText("重复");
+  await batch
+    .getByRole("textbox", { name: "属性名称" })
+    .fill("力量、敏捷、体质、智力、感知、魅力");
+  await batch.getByLabel("骰点公式").fill("4d6kh3");
+  await btn(p, "添加 6 项掷骰").click();
+  await expect(count).toHaveCount(9);
+  await btn(p, "移除魅力").click();
+  await expect(count).toHaveCount(8);
+  await btn(p, "放到本页").click();
+  await expect(count).toHaveCount(9);
+  await btn(p, "选择身份").click();
+  const reuse = p.getByLabel("复用已有数据");
+  await reuse.selectOption({ label: "力量 · 掷骰" });
+  await btn(p, "复用到本页").click();
+  await expect(count).toHaveCount(1);
+  await expect(
+    reuse.locator("option").filter({ hasText: "力量" }),
+  ).toBeDisabled();
+  await btn(p, "身份选择").click();
+  const groups = p.locator('[data-control="choice"]');
+  await expect(groups).toHaveCount(2);
+  await groups.last().getByLabel("字段名称").fill("职业");
+  await groups.last().getByLabel("新选项名称").fill("歌者");
+  await groups.last().getByRole("button", { name: "添加选项" }).click();
+  await panel(p, "规则数据");
+  await p.getByRole("button", { name: /身份表/ }).click();
+  await p.getByLabel("选择字段").selectOption({ label: "职业" });
+  await expect(p.getByLabel("身份名称")).toHaveValue("歌者");
+  await panel(p, "计算与条件");
+  await btn(p, "添加条件加值").click();
+  await p.getByLabel("公式中的 roll").selectOption({ label: "敏捷 · 4d6kh3" });
+  await p.getByLabel("触发条件").fill("roll >= 3");
+  await p.getByLabel("加值公式").fill("1");
+  await panel(p, "PDF 映射");
+  const observer = p.getByLabel("绑定 Hero.Observer");
+  const option = await observer
+    .locator("option")
+    .filter({ hasText: "职业 · 歌者" })
+    .getAttribute("value");
+  await observer.selectOption(option!);
+  const file = info.outputPath("batch.trpgmod");
+  await download(p, "导出 MOD", file);
+  const m = await loadMod(readFileSync(file));
+  const first = m.rules.extraRolls![0];
+  expect(first).toMatchObject({
+    skill: m.tables.skills[0].id,
+    rerolls: 2,
+    keep: "highest",
+    expression: "4d6kh3",
+  });
+  expect(m.rules.extraRolls).toHaveLength(8);
+  expect(m.pdf.bindings.find((v) => v.type === "checkbox")!.source).toBe(
+    m.model.fields.find((f) => f.label === "职业")!.id,
+  );
+  expect(m.rules.modifiers![0].rollTarget).toBe(
+    m.model.fields.find((f) => f.label === "敏捷")!.id,
+  );
+  await btn(p, "试跑").click();
+  await p.getByLabel("姓名").fill("苏遥");
+  await btn(p, "一键掷骰").click();
+  await expect(p.getByText("掷骰记录 · 9 次")).toBeVisible();
+  const strength = p.getByRole("group", { name: "力量", exact: true });
+  const result = await strength.locator(".row strong").last().innerText();
+  await btn(p, "下一步").click();
+  await expect(strength.locator(".row strong").last()).toHaveText(result);
+  await expect(btn(p, "一键掷骰")).toHaveCount(0);
+  const primary = p.getByRole("button", { name: /观星员/ }),
+    second = p.getByRole("button", { name: /歌者/ });
+  await primary.click();
+  await second.click();
+  await expect(primary).toHaveAttribute("aria-pressed", "true");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await strength.getByRole("button", { name: "重掷" }).click();
+  await btn(p, "确认重掷").click();
+  await btn(p, "上一步").click();
+  await expect(strength).toContainText("次数已用完");
+  await expect(p.getByText("掷骰记录 · 10 次")).toBeVisible();
+});

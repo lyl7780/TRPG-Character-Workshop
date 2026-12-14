@@ -1,41 +1,14 @@
 import { useEffect, useState } from "react";
 import { Modifiers } from "./Modifiers";
-import {
-  ArrowUp,
-  ArrowDown,
-  Plus,
-  Trash2,
-  GripVertical,
-  Upload,
-  ChevronRight,
-} from "lucide-react";
-import type { Page, Definition } from "../contracts";
-import {
-  type Project,
-  type Change,
-  uid,
-  nextVersion,
-  requireSpec,
-} from "./project";
-import { PageLayout } from "./PageLayout";
+import { Plus, Trash2, Upload, ChevronRight } from "lucide-react";
+import { choiceGroup, rollRules, poolRules } from "../mechanics";
+import { PoolSettings, RollSettings } from "./RuleSettings";
+import { choiceRow, removeSkillReferences, skillRow } from "./components";
+export { Pages } from "./Pages";
+import { type Project, type Change, nextVersion, requireSpec } from "./project";
+
 import type { templateFields } from "../pdf";
 type Props = { p: Project; change: Change };
-type Def = Definition;
-type Component = Page["components"][number];
-const controlNames = {
-  input: "文本输入",
-  choice: "身份选择",
-  pool: "点数分配",
-  summary: "角色摘要",
-  roll: "掷骰",
-};
-const label = (d: Def, c: Component) =>
-  c.type === "summary"
-    ? controlNames.summary
-    : c.type === "pool"
-      ? d.rules.pool.label
-      : d.model.fields.find((f) => f.id === c.bind)?.label || c.bind;
-const binding = (c: Component) => (c.type === "summary" ? "summary" : c.bind);
 function numberValue(v: string, min = 0, max = 10000) {
   return Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
 }
@@ -146,28 +119,20 @@ export function Data({ p, change }: Props) {
   const [key, table] = useState<"skills" | "choices">("skills");
   const skill = key === "skills";
   const d = p.def;
+  const [group, selectGroup] = useState("");
+  const groups = d.model.fields.filter((f) => f.type === "choice");
+  const selected = groups.find((g) => g.id === group)?.id ?? d.rules.choice;
   return (
     <div className="studioForm">
       <div className="row">
         <h2>规则数据</h2>
         <span className="space" />
         <button
+          disabled={d.tables[key].length >= 120}
           onClick={() =>
-            change((p) => {
-              const id = uid(skill ? "skill" : "choice");
-              if (skill)
-                p.def.tables.skills.push({
-                  id,
-                  name: "新技能",
-                  base: 0,
-                  description: "技能说明",
-                });
-              else
-                p.def.tables.choices.push({
-                  id,
-                  name: "新身份",
-                  description: "身份说明",
-                });
+            change(({ def }) => {
+              if (skill) def.tables.skills.push(skillRow(def, "新技能"));
+              else def.tables.choices.push(choiceRow(def, selected, "新身份"));
             })
           }
         >
@@ -183,8 +148,29 @@ export function Data({ p, change }: Props) {
           身份表 · {d.tables.choices.length}
         </button>
       </div>
+      {!skill && groups.length > 1 && (
+        <label>
+          选择字段
+          <select
+            value={selected}
+            onChange={(e) => selectGroup(e.target.value)}
+          >
+            {groups.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {d.tables[key].map((row, i) => {
+        if (!skill && choiceGroup(d, row.id) !== selected) return null;
         const used =
+          (skill &&
+            (rollRules(d.rules).some((r) => r.skill === row.id) ||
+              poolRules(d.rules).some((v) =>
+                v.targets?.some((t) => t.skill === row.id),
+              ))) ||
           d.rules.modifiers?.some((e) =>
             skill ? e.target === row.id : e.identity === row.id,
           ) ||
@@ -205,19 +191,20 @@ export function Data({ p, change }: Props) {
                 aria-label={"删除" + row.name}
                 disabled={
                   d.tables[key].length === 1 &&
-                  d.manifest.specVersion !== "0.2.2"
+                  !["0.2.2", "0.2.3"].includes(d.manifest.specVersion)
                 }
                 onClick={() => {
                   if (
                     used &&
                     !window.confirm(
-                      "删除此项也会删除对应的加值和 PDF 绑定，继续吗？",
+                      "删除此项也会移除相关的加值、组件设置和 PDF 绑定，继续吗？",
                     )
                   )
                     return;
                   change((p) => {
                     const d = p.def;
                     d.tables[key].splice(i, 1);
+                    if (skill) removeSkillReferences(d, row.id);
                     if (d.rules.modifiers)
                       d.rules.modifiers = d.rules.modifiers.filter((e) =>
                         skill ? e.target !== row.id : e.identity !== row.id,
@@ -292,61 +279,23 @@ export function Rules({ p, change }: Props) {
   return (
     <div className="studioForm">
       <h2>计算与条件</h2>
-      <div className="formCard">
-        <label>
-          骰点公式
-          <input
-            value={r.roll.expression}
-            maxLength={32}
-            onChange={(e) =>
-              change((p) => {
-                p.def.rules.roll.expression = e.target.value;
-              })
-            }
-          />
-        </label>
-        <small>使用 NdM 格式，例如 3d6 表示投掷三枚六面骰并求和。</small>
-        <div className="formPair">
-          <label>
-            点数池名称
-            <input
-              value={r.pool.label}
-              maxLength={100}
-              onChange={(e) =>
-                change((p) => {
-                  p.def.rules.pool.label = e.target.value;
-                })
-              }
-            />
-          </label>
-          <label>
-            可分配点数
-            <input
-              type="number"
-              min="0"
-              max="10000"
-              value={r.pool.budget}
-              onChange={(e) =>
-                change((p) => {
-                  p.def.rules.pool.budget = numberValue(e.target.value);
-                })
-              }
-            />
-          </label>
+      <p>掷骰与点数池也可在页面组件中直接编辑，两处共用同一份设置。</p>
+      {rollRules(r).map((rule) => (
+        <div key={rule.id} className="formCard">
+          <b>
+            掷骰 ·{" "}
+            {p.def.model.fields.find((f) => f.id === rule.target)?.label ??
+              "默认设置"}
+          </b>
+          <RollSettings p={p} change={change} id={rule.target} />
         </div>
-        <label className="studioCheck">
-          <input
-            type="checkbox"
-            checked={r.validation.spendAll}
-            onChange={(e) =>
-              change((p) => {
-                p.def.rules.validation.spendAll = e.target.checked;
-              })
-            }
-          />
-          必须用完全部点数
-        </label>
-      </div>
+      ))}
+      {poolRules(r).map((pool) => (
+        <div key={pool.id} className="formCard">
+          <b>点数分配 · {pool.label}</b>
+          <PoolSettings p={p} change={change} id={pool.id} />
+        </div>
+      ))}
       <div className="row">
         <h3>身份加值</h3>
         <span className="space" />
@@ -366,7 +315,9 @@ export function Rules({ p, change }: Props) {
           添加加值
         </button>
       </div>
-      <p>技能总值 = 基础值 + 投入点数 + 身份加值 + 已触发的条件加值</p>
+      <p>
+        技能总值 = 基础值 + 各池投入 + 身份加值 + 绑定骰点 + 已触发的条件加值
+      </p>
       {r.effects.map((e, i) => (
         <div key={i} className="formCard effectLine">
           <label>
@@ -434,377 +385,6 @@ export function Rules({ p, change }: Props) {
         </div>
       ))}
       <Modifiers p={p} change={change} />
-    </div>
-  );
-}
-export function Pages({
-  p,
-  change,
-  id,
-  choose,
-}: Props & { id: string; choose: (id: string) => void }) {
-  const d = p.def;
-  const i = Math.max(
-    0,
-    d.pages.findIndex((x) => x.id === id),
-  );
-  const page = d.pages[i];
-  const [dragged, drag] = useState<number>();
-  const [available, setAvailable] = useState("");
-  const controls: Component[] = [
-    ...d.model.fields.map((f) => ({
-      type: f.type === "text" ? ("input" as const) : f.type,
-      bind: f.id,
-    })),
-    { type: "pool", bind: d.rules.pool.id },
-    { type: "summary" },
-  ];
-  if (!d.model.fields.some((f) => f.type === "roll"))
-    controls.push({ type: "roll", bind: d.rules.roll.target });
-  if (!d.model.fields.some((f) => f.type === "choice"))
-    controls.push({ type: "choice", bind: d.rules.choice });
-  const options = controls.filter(
-    (c) =>
-      !page.components.some(
-        (other) => other.type === c.type && binding(other) === binding(c),
-      ),
-  );
-  function accepts(pg: Page, index: number) {
-    const c = page.components[index];
-    return (
-      c &&
-      pg.id !== page.id &&
-      !pg.components.some(
-        (other) => other.type === c.type && binding(other) === binding(c),
-      )
-    );
-  }
-  function transfer(index: number, target: string) {
-    const pg = d.pages.find((pg) => pg.id === target);
-    if (!pg || !accepts(pg, index)) return;
-    change((next) => {
-      const [entry] = next.def.pages[i].components.splice(index, 1);
-      next.def.pages.find((v) => v.id === target)!.components.push(entry);
-    });
-    drag(undefined);
-    choose(target);
-  }
-  function move(from: number, to: number) {
-    if (from === to || !page.components[from] || !page.components[to]) return;
-    change((p) => {
-      const list = p.def.pages[i].components;
-      list.splice(to, 0, list.splice(from, 1)[0]);
-    });
-  }
-  return (
-    <div className="studioForm">
-      <h2>页面布局</h2>
-      <div className="panelTabs pageTabs">
-        {d.pages.map((pg) => (
-          <button
-            key={pg.id}
-            aria-pressed={pg.id === page.id}
-            className={
-              dragged !== undefined && accepts(pg, dragged) ? "dropPage" : ""
-            }
-            onDragOver={(e) => {
-              if (dragged !== undefined && accepts(pg, dragged))
-                e.preventDefault();
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (dragged !== undefined) transfer(dragged, pg.id);
-            }}
-            onClick={() => choose(pg.id)}
-          >
-            {pg.title || pg.id}
-          </button>
-        ))}
-      </div>
-      <label>
-        页面标题
-        <input
-          value={page.title}
-          maxLength={120}
-          onChange={(e) =>
-            change((p) => {
-              p.def.pages[i].title = e.target.value;
-            })
-          }
-        />
-      </label>
-      <label className="studioCheck">
-        <input
-          type="checkbox"
-          checked={page.columns === 2}
-          onChange={(e) =>
-            change((next) => {
-              const pg = next.def.pages[i];
-              if (e.target.checked) {
-                requireSpec(next.def, "0.2.0");
-                pg.columns = 2;
-              } else delete pg.columns;
-            })
-          }
-        />
-        相邻文本字段分两栏显示
-      </label>
-      <PageLayout
-        key={page.id}
-        page={page}
-        change={change}
-        def={d}
-        labels={page.components.map((c) => label(d, c))}
-      />
-      <small>
-        窄屏自动改为单栏。拖动手柄可排序，拖到上方页面名称可跨页移动。字段定义与
-        PDF 绑定会保留。
-      </small>
-      {page.components.map((c, j) => {
-        const f = d.model.fields.findIndex((x) => x.id === binding(c)),
-          field = d.model.fields[f];
-        return (
-          <div
-            className="formCard"
-            key={c.type + binding(c)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (dragged !== undefined) move(dragged, j);
-              drag(undefined);
-            }}
-          >
-            <div className="row">
-              <span
-                className="grip"
-                draggable
-                onDragEnd={() => drag(undefined)}
-                onDragStart={(e) => {
-                  drag(j);
-                  e.dataTransfer.setData(
-                    "application/x-tcw-component",
-                    String(j),
-                  );
-                }}
-              >
-                <GripVertical />
-              </span>
-              <b>{controlNames[c.type]}</b>
-              <small>{binding(c)}</small>
-              <span className="space" />
-              <select
-                className="movePage"
-                aria-label={"移动" + label(d, c) + "到页面"}
-                value=""
-                onChange={(e) => transfer(j, e.target.value)}
-              >
-                <option value="" disabled>
-                  移至页面…
-                </option>
-                {d.pages
-                  .filter((pg) => accepts(pg, j))
-                  .map((pg) => (
-                    <option key={pg.id} value={pg.id}>
-                      {pg.title || pg.id}
-                    </option>
-                  ))}
-              </select>
-              <button
-                aria-label={"上移" + label(d, c)}
-                disabled={!j}
-                onClick={() => move(j, j - 1)}
-              >
-                <ArrowUp />
-              </button>
-              <button
-                aria-label={"下移" + label(d, c)}
-                disabled={j === page.components.length - 1}
-                onClick={() => move(j, j + 1)}
-              >
-                <ArrowDown />
-              </button>
-              <button
-                aria-label={"移除" + label(d, c)}
-                onClick={() =>
-                  change((p) => {
-                    p.def.pages[i].components.splice(j, 1);
-                  })
-                }
-              >
-                <Trash2 />
-              </button>
-            </div>
-            {field && c.type !== "summary" && c.type !== "pool" && (
-              <>
-                <div className="formPair">
-                  <label>
-                    字段名称
-                    <input
-                      maxLength={100}
-                      value={field.label}
-                      onChange={(e) =>
-                        change((p) => {
-                          p.def.model.fields[f].label = e.target.value;
-                        })
-                      }
-                    />
-                  </label>
-                  {field.type === "text" && (
-                    <label>
-                      字符上限
-                      <input
-                        type="number"
-                        value={field.limit}
-                        min="1"
-                        max="500"
-                        onChange={(e) =>
-                          change((p) => {
-                            const a = p.def.model.fields[f];
-                            if (a.type === "text")
-                              a.limit = numberValue(e.target.value, 1, 500);
-                          })
-                        }
-                      />
-                    </label>
-                  )}
-                </div>
-                {page.columns === 2 && c.type === "input" && (
-                  <label className="studioCheck">
-                    <input
-                      type="checkbox"
-                      aria-label={label(d, c) + "独占一行"}
-                      checked={!!c.wide}
-                      onChange={(e) =>
-                        change((next) => {
-                          const item = next.def.pages[i].components[j];
-                          if (item.type !== "input") return;
-                          if (e.target.checked) {
-                            requireSpec(next.def, "0.2.1");
-                            item.wide = true;
-                          } else delete item.wide;
-                        })
-                      }
-                    />
-                    独占一行
-                  </label>
-                )}
-                <label className="studioCheck">
-                  <input
-                    type="checkbox"
-                    checked={field.required}
-                    onChange={(e) =>
-                      change((p) => {
-                        p.def.model.fields[f].required = e.target.checked;
-                      })
-                    }
-                  />
-                  必填
-                </label>
-              </>
-            )}
-          </div>
-        );
-      })}
-      <div className="portRow">
-        <label>
-          可用组件
-          <select
-            value={available}
-            onChange={(e) => setAvailable(e.target.value)}
-          >
-            <option value="">选择组件或字段</option>
-            {options.map((c) => (
-              <option key={c.type + binding(c)} value={c.type + binding(c)}>
-                {controlNames[c.type]}
-                {d.model.fields.some((f) => f.id === binding(c)) ||
-                c.type === "pool"
-                  ? " · " + label(d, c)
-                  : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          disabled={!options.some((c) => c.type + binding(c) === available)}
-          onClick={() => {
-            const item = options.find(
-              (c) => c.type + binding(c) === available,
-            )!;
-            change((p) => {
-              if (
-                (item.type === "choice" || item.type === "roll") &&
-                !p.def.model.fields.some((f) => f.id === item.bind)
-              )
-                p.def.model.fields.push({
-                  id: item.bind,
-                  type: item.type,
-                  required: true,
-                  label: item.type === "choice" ? "身份" : "属性",
-                });
-              p.def.pages[i].components.push(item);
-            });
-            setAvailable("");
-          }}
-        >
-          <Plus />
-          添加组件
-        </button>
-      </div>
-      <button
-        onClick={() =>
-          change((p) => {
-            const id = uid("field");
-            const firstText = !p.def.model.fields.some(
-              (f) => f.type === "text",
-            );
-            p.def.model.fields.splice(
-              firstText ? 0 : p.def.model.fields.length,
-              0,
-              {
-                id,
-                type: "text",
-                label: firstText ? "角色名" : "新字段",
-                required: firstText,
-                limit: 50,
-              },
-            );
-            p.def.pages[i].components.push({ type: "input", bind: id });
-          })
-        }
-      >
-        <Plus />
-        新建文本字段
-      </button>
-      {d.model.fields
-        .filter(
-          (f) =>
-            !d.pages.some((pg) =>
-              pg.components.some(
-                (c) => c.type !== "summary" && c.bind === f.id,
-              ),
-            ),
-        )
-        .map((f) => (
-          <div className="row" key={f.id}>
-            未放置 · {f.label}
-            {(f.type === "text" || d.manifest.specVersion === "0.2.2") && (
-              <button
-                onClick={() =>
-                  change((p) => {
-                    p.def.model.fields = p.def.model.fields.filter(
-                      (x) => x.id !== f.id,
-                    );
-                    p.def.pdf.bindings = p.def.pdf.bindings.filter(
-                      (x) => x.source !== f.id,
-                    );
-                  })
-                }
-              >
-                删除字段及映射
-              </button>
-            )}
-          </div>
-        ))}
     </div>
   );
 }
@@ -955,7 +535,7 @@ export function Mapping({ p, change }: Props) {
                         bindings.push({
                           ...common,
                           type: "checkbox",
-                          source: d.rules.choice,
+                          source: choiceGroup(d, id),
                           equals: id,
                         });
                       else
@@ -969,8 +549,7 @@ export function Mapping({ p, change }: Props) {
                           source: id,
                         });
                     }
-                    if (bindings.length > 120)
-                      p.def.manifest.specVersion = "0.2.2";
+                    if (bindings.length > 120) requireSpec(p.def, "0.2.2");
                     p.def.pdf.bindings = bindings;
                   })
                 }
@@ -978,6 +557,11 @@ export function Mapping({ p, change }: Props) {
                 <option value="">不写入</option>
                 {list.map((s) => (
                   <option key={s.id} value={s.id}>
+                    {f.checkbox &&
+                      d.model.fields.filter((v) => v.type === "choice").length >
+                        1 &&
+                      d.model.fields.find((v) => v.id === choiceGroup(d, s.id))
+                        ?.label + " · "}
                     {s.name} · {s.id}
                   </option>
                 ))}

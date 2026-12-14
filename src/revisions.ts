@@ -38,7 +38,17 @@ export function changes(before: Draft, after: Draft): Change[] {
   );
   for (const skill of next.skills) {
     const prior = old.skills.find((s) => s.id === skill.id);
-    compare(skill.name + " · 投入", prior?.spent, skill.spent);
+    if (next.pools) {
+      next.pools.forEach((p, i) => {
+        const amount = (draft: Draft) =>
+          (i === 0 ? draft.ledger : draft.allocations?.[p.id])?.[skill.id] ?? 0;
+        compare(
+          skill.name + " · " + p.label + "投入",
+          amount(before),
+          amount(after),
+        );
+      });
+    } else compare(skill.name + " · 投入", prior?.spent, skill.spent);
     compare(skill.name + " · 最终值", prior?.total, skill.total);
   }
   return rows;

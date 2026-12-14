@@ -1,13 +1,28 @@
 import type { Mod, Lock } from "./contracts";
 import { compileModifier } from "./formula";
 import { checkRequest, checkSave } from "./contracts";
-import { evaluateDice, type Roller } from "./dice";
+import type { Roller } from "./dice";
+import {
+  account,
+  balance,
+  choiceGroup,
+  drawRoll,
+  effectiveRoll,
+  eligible,
+  limitFor,
+  poolRules,
+  replayRoll,
+  rollRules,
+  type Accounts,
+  type RollRecord,
+} from "./mechanics";
 export type Action =
   | {
       action: "input.set" | "choice.set";
       payload: { target: string; value: string };
     }
-  | { action: "roll"; payload: { target: string } }
+  | { action: "roll" | "reroll"; payload: { target: string } }
+  | { action: "roll.page"; payload: Record<string, never> }
   | { action: "edit.jump"; payload: { target: string } }
   | {
       action: "allocation.set";
@@ -20,41 +35,75 @@ export type Request = Action & {
   expectedRevision: number;
 };
 type Receipt = { revision: number; node: string };
-export type Draft = {
+export type Draft = Accounts & {
   draftId: string;
   revision: number;
   lock: Lock;
   node: string;
   path: string[];
   inputs: Record<string, string>;
-  ledger: Record<string, number>;
-  rolls: { id: string; faces: number[]; total: number }[];
+  rolls: RollRecord[];
   receipts: Record<string, { signature: string; result: Receipt }>;
   snapshot: ReturnType<typeof project>;
 };
-export function project(m: Mod, d: Pick<Draft, "inputs" | "ledger" | "rolls">) {
-  const { pool, choice, effects, roll } = m.rules;
+export function project(
+  m: Mod,
+  d: Pick<Draft, "inputs" | "ledger" | "allocations" | "rolls">,
+) {
+  const rules = m.rules,
+    rolls = rollRules(rules),
+    pools = poolRules(rules);
   const values: Record<string, string | number> = { ...d.inputs };
-  if (d.rolls.length) values[roll.target] = d.rolls[0].total;
-  const remaining =
-    pool.budget -
-    m.tables.skills.reduce((sum, s) => sum + (d.ledger[s.id] ?? 0), 0);
+  const results = new Map<string, number>();
+  for (const rule of rolls) {
+    const chosen = effectiveRoll(rule, d.rolls);
+    if (chosen) {
+      values[rule.target] = chosen.total;
+      results.set(rule.target, chosen.total);
+    }
+  }
+  const selected = new Set(
+    m.tables.choices
+      .filter((c) => d.inputs[c.group ?? rules.choice] === c.id)
+      .map((c) => c.id),
+  );
+  const balances = pools.map((p) => ({
+    id: p.id,
+    label: p.label,
+    remaining: balance(rules, d, p),
+  }));
+  const remaining = balances[0].remaining;
   const skills = m.tables.skills.map((s) => {
-    const spent = d.ledger[s.id] ?? 0;
-    const sources = effects.filter(
-      (e) => e.target === s.id && e.source === d.inputs[choice],
+    const spent = pools.reduce(
+      (sum, p) => sum + (account(rules, d, p.id)[s.id] ?? 0),
+      0,
     );
-    // Every modifier reads the same initial state, regardless of authoring order.
-    const context = {
-      base: s.base,
-      spent,
-      remaining,
-      roll: d.rolls[0]?.total ?? 0,
-      bonus: sources.reduce((n, e) => n + e.add, 0),
-    };
-    for (const rule of m.rules.modifiers ?? []) {
+    const sources = rules.effects.filter(
+      (e) => e.target === s.id && selected.has(e.source),
+    );
+    const bonus = sources.reduce((n, e) => n + e.add, 0);
+    for (const rule of rolls) {
+      const rolled = results.get(rule.target);
+      if (rule.skill === s.id && typeof rolled === "number")
+        sources.push({ source: rule.id, target: s.id, add: rolled });
+    }
+    // Each modifier reads its selected pool and roll independently of all other modifiers.
+    for (const rule of rules.modifiers ?? []) {
       if (rule.target !== s.id) continue;
-      const add = compileModifier(rule)(context, d.inputs[choice]);
+      const poolId = rule.pool ?? rules.pool.id;
+      const context = {
+        base: s.base,
+        bonus,
+        spent: account(rules, d, poolId)[s.id] ?? 0,
+        remaining: balances.find((p) => p.id === poolId)!.remaining,
+        roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
+      };
+      const add = compileModifier(rule)(
+        context,
+        rule.identity && selected.has(rule.identity)
+          ? rule.identity
+          : undefined,
+      );
       if (add !== undefined)
         sources.push({ source: rule.id, target: s.id, add });
     }
@@ -66,6 +115,7 @@ export function project(m: Mod, d: Pick<Draft, "inputs" | "ledger" | "rolls">) {
     values,
     skills,
     remaining,
+    ...(balances.length > 1 ? { pools: balances } : {}),
     fields: m.model.fields.map((f) => ({
       label: f.label,
       value:
@@ -101,10 +151,11 @@ export function problems(m: Mod, d: Draft) {
     if (f.required && !String(d.snapshot.values[f.id] ?? "").trim())
       errors.push("请完成「" + f.label + "」");
   }
-  if (m.rules.validation.spendAll && d.snapshot.remaining !== 0)
-    errors.push(
-      "请分配剩余的 " + d.snapshot.remaining + " 点" + m.rules.pool.label,
-    );
+  for (const pool of poolRules(m.rules)) {
+    const left = balance(m.rules, d, pool);
+    if (pool.spendAll && left !== 0)
+      errors.push("请分配剩余的 " + left + " 点" + pool.label);
+  }
   return errors;
 }
 function move(m: Mod, d: Draft, port: string) {
@@ -146,17 +197,48 @@ export function verifyDraft(m: Mod, d: Draft) {
     current(m, d).node.type === "validate"
   )
     throw Error("FLOW_WAIT_STALE");
-  if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
-    throw Error("SAVE_SNAPSHOT_INVALID");
-  const [count, sides] = m.rules.roll.expression.split("d").map(Number);
-  for (const roll of d.rolls)
+  const pools = poolRules(m.rules);
+  if (
+    d.allocations &&
+    (!m.rules.extraPools?.length ||
+      Object.keys(d.allocations).some(
+        (key) => !m.rules.extraPools!.some((p) => p.id === key),
+      ))
+  )
+    throw Error("SAVE_ALLOCATION_INVALID");
+  for (const pool of pools) {
+    const entries = account(m.rules, d, pool.id);
     if (
-      roll.id !== m.rules.roll.id ||
-      roll.faces.length !== count ||
-      roll.faces.some((v) => v > sides) ||
-      roll.total !== roll.faces.reduce((a, b) => a + b, 0)
+      balance(m.rules, d, pool) < 0 ||
+      Object.entries(entries).some(
+        ([key, amount]) =>
+          !m.tables.skills.some((s) => s.id === key) ||
+          !eligible(pool, key) ||
+          amount > limitFor(pool, key),
+      )
+    )
+      throw Error("SAVE_ALLOCATION_INVALID");
+  }
+  const rules = rollRules(m.rules);
+  const counts = new Map<string, number>();
+  for (const item of d.rolls) {
+    const rule = rules.find((r) => r.id === item.id);
+    const attempts = counts.get(item.id) ?? 0;
+    if (
+      !rule ||
+      attempts > (rule.rerolls ?? 0) ||
+      !m.model.fields.some((f) => f.type === "roll" && f.id === rule.target)
     )
       throw Error("SAVE_ROLL_INVALID");
+    try {
+      replayRoll(rule, item);
+    } catch {
+      throw Error("SAVE_ROLL_INVALID");
+    }
+    counts.set(item.id, attempts + 1);
+  }
+  if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
+    throw Error("SAVE_SNAPSHOT_INVALID");
 }
 // A jump selects a valid prefix of the current route, without replaying actions.
 export function editRoute(m: Mod) {
@@ -245,36 +327,56 @@ export function dispatch(
       const { target, value } = req.payload;
       if (
         !allows("choice", target) ||
-        !m.tables.choices.some((v) => v.id === value)
+        !m.tables.choices.some((v) => v.id === value) ||
+        choiceGroup(m, value) !== target
       )
         throw Error("CHOICE_INVALID");
       d.inputs[target] = value;
       break;
     }
-    case "roll": {
-      const r = m.rules.roll;
-      if (!allows("roll", req.payload.target) || d.rolls.length)
-        throw Error("ROLL_LOCKED");
-      const faces = evaluateDice(r.expression, roll).groups[0].dice.map(
-        (x) => x.face,
+    case "roll.page": {
+      const pending = rollRules(m.rules).filter(
+        (r) => allows("roll", r.target) && !d.rolls.some((v) => v.id === r.id),
       );
-      d.rolls.push({
-        id: r.id,
-        faces,
-        total: faces.reduce((a, b) => a + b, 0),
-      });
+      if (!pending.length) throw Error("ROLL_LOCKED");
+      for (const rule of pending) d.rolls.push(drawRoll(rule, roll));
+      break;
+    }
+    case "roll":
+    case "reroll": {
+      const target = req.payload.target;
+      const r = rollRules(m.rules).find((v) => v.target === target);
+      if (!r || !allows("roll", target)) throw Error("ROLL_LOCKED");
+      const count = d.rolls.filter((v) => v.id === r.id).length;
+      if (
+        req.action === "roll"
+          ? count > 0
+          : editing || !count || count > (r.rerolls ?? 0)
+      )
+        throw Error("ROLL_LOCKED");
+      d.rolls.push(drawRoll(r, roll));
       break;
     }
     case "allocation.set": {
       const { pool, target, amount } = req.payload;
+      const rule = poolRules(m.rules).find((p) => p.id === pool);
       if (
+        !rule ||
         !allows("pool", pool) ||
         !m.tables.skills.some((s) => s.id === target) ||
+        !eligible(rule, target) ||
         !Number.isSafeInteger(amount) ||
         amount < 0
       )
         throw Error("ALLOCATION_INVALID");
-      d.ledger[target] = amount;
+      const ledger =
+        pool === m.rules.pool.id
+          ? d.ledger
+          : ((d.allocations ??= {})[pool] ??= {});
+      if (amount > (ledger[target] ?? 0) + balance(m.rules, d, rule))
+        throw Error("POOL_INSUFFICIENT");
+      if (amount > limitFor(rule, target)) throw Error("ALLOCATION_LIMIT");
+      ledger[target] = amount;
       break;
     }
     case "exit":

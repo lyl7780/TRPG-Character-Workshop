@@ -1,4 +1,12 @@
 import { unzipSync } from "fflate";
+import {
+  rollRules,
+  poolRules,
+  originalDice,
+  diceRange,
+  choiceGroup,
+  poolProblem,
+} from "./mechanics";
 import { compileModifier } from "./formula";
 import { parse, type Mod, type Definition } from "./contracts";
 
@@ -56,7 +64,89 @@ export function validate(d: Definition) {
   tables.skills.forEach((s, i) =>
     ref("tables", "skills/" + i + "/id", !field(s.id)),
   );
-  const flexible = m.specVersion === "0.2.2";
+  const multi = m.specVersion === "0.2.3";
+  const flexible = multi || m.specVersion === "0.2.2";
+  const rolls = rollRules(r);
+  const pools = poolRules(r);
+  if (
+    r.extraRolls ||
+    r.extraPools ||
+    r.pool.targets ||
+    r.roll.rerolls !== undefined ||
+    r.roll.keep ||
+    r.roll.skill ||
+    !originalDice.test(r.roll.expression) ||
+    r.modifiers?.some((v) => v.rollTarget || v.pool) ||
+    tables.choices.some((c) => c.group)
+  )
+    ref("manifest", "specVersion", multi);
+  unique(
+    "rules",
+    "rolls/id/",
+    rolls.map((v) => v.id),
+  );
+  unique(
+    "rules",
+    "rolls/target/",
+    rolls.map((v) => v.target),
+  );
+  unique(
+    "rules",
+    "pools/id/",
+    pools.map((v) => v.id),
+  );
+  rolls.forEach((v, i) => {
+    const path = i ? "extraRolls/" + (i - 1) : "roll";
+    if (i || v.skill)
+      ref("rules", path + "/target", field(v.target)?.type === "roll");
+    if (v.skill) {
+      ref("rules", path + "/skill", skill(v.skill));
+      ref(
+        "rules",
+        path + "/id",
+        !choice(v.id) && !r.modifiers?.some((m) => m.id === v.id),
+      );
+    }
+    try {
+      diceRange(v.expression);
+    } catch (e) {
+      throw Error("骰点公式 · " + (e as Error).message);
+    }
+  });
+  pools.forEach((p, i) => {
+    const path = i ? "extraPools/" + (i - 1) : "pool";
+    unique("rules", path + "/targets/", p.targets?.map((t) => t.skill) ?? []);
+    p.targets?.forEach((t, j) =>
+      ref("rules", path + "/targets/" + j, skill(t.skill)),
+    );
+    if (multi) {
+      const issue = poolProblem(d, p);
+      if (issue) throw Error(issue);
+    }
+  });
+  tables.choices.forEach((c, i) => {
+    if (c.group)
+      ref(
+        "tables",
+        "choices/" + i + "/group",
+        field(c.group)?.type === "choice",
+      );
+  });
+  model.fields.forEach((v, i) => {
+    if (v.type === "choice")
+      ref(
+        "model",
+        "fields/" + i + "/id",
+        (multi || v.id === r.choice) &&
+          tables.choices.some((c) => (c.group ?? r.choice) === v.id),
+      );
+    if (v.type === "roll")
+      ref(
+        "model",
+        "fields/" + i + "/id",
+        rolls.some((t) => t.target === v.id),
+      );
+  });
   const hasRoll = field(r.roll.target)?.type === "roll",
     hasChoice = field(r.choice)?.type === "choice";
   ref(
@@ -113,6 +203,16 @@ export function validate(d: Definition) {
     ref("rules", path + "/target", skill(item.target));
     ref("rules", path + "/identity", !item.identity || choice(item.identity));
     ref("rules", path + "/label", item.label.trim());
+    ref(
+      "rules",
+      path + "/rollTarget",
+      !item.rollTarget || field(item.rollTarget)?.type === "roll",
+    );
+    ref(
+      "rules",
+      path + "/pool",
+      !item.pool || pools.some((p) => p.id === item.pool),
+    );
     try {
       compileModifier(item);
     } catch (e) {
@@ -127,14 +227,14 @@ export function validate(d: Definition) {
         "pages",
         i + "/components/" + j + "/bind",
         c.type === "pool"
-          ? c.bind === r.pool.id && tables.skills.length > 0
+          ? pools.some((v) => v.id === c.bind) && tables.skills.length > 0
           : c.type === "input"
             ? field(c.bind)?.type === "text"
             : c.type === "roll"
-              ? hasRoll && c.bind === r.roll.target
-              : hasChoice && c.bind === r.choice,
+              ? field(c.bind)?.type === "roll"
+              : field(c.bind)?.type === "choice",
       );
-      inputs.add(c.bind);
+      if (c.type !== "pool") inputs.add(c.bind);
     }),
   );
   model.fields.forEach((v, i) => ref("model", "fields/" + i, inputs.has(v.id)));
@@ -172,9 +272,11 @@ export function validate(d: Definition) {
       "pdf",
       "bindings/" + i + "/source",
       b.type === "checkbox"
-        ? hasChoice && b.source === r.choice && choice(b.equals)
+        ? field(b.source)?.type === "choice" &&
+            choiceGroup(d, b.equals) === b.source &&
+            choice(b.equals)
         : b.type === "integer"
-          ? skill(b.source) || (hasRoll && b.source === r.roll.target)
+          ? skill(b.source) || field(b.source)?.type === "roll"
           : field(b.source)?.type === "text",
     );
   });

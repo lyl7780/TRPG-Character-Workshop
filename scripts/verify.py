@@ -4,13 +4,13 @@ from pypdf import PdfReader
 import pypdf
 import sys
 
-def verify(path, name, story="", sharing=False, inspiration='12', observe='7', note='3'):
+def verify(path, name, story="", sharing=False, inspiration='12', observe='7', note='3', checked=True):
     filled = bool(name) or sharing
     reader = PdfReader(path)
     fields = reader.get_fields()
     expected = {
         'Hero.Name': name,
-        'Hero.Observer': '/Yes' if filled else '/Off',
+        'Hero.Observer': '/Yes' if filled and checked else '/Off',
         'Hero.Inspiration': inspiration if filled else '',
         'Hero.Story': story,
         'Skill.Observe': observe if filled else '',
@@ -69,3 +69,6 @@ if conditions.exists():
     stat = PdfReader(conditions).get_fields()['Hero.Inspiration']['/V']
     assert 3 <= int(stat) <= 18
     verify(conditions, '苏遥', inspiration=stat, observe='12', note='1')
+multiple = Path('output/studio/multiple.pdf')
+if multiple.exists():
+    verify(multiple, '月白', '18', inspiration='3', observe='40', note='12', checked=False)

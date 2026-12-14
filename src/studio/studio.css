@@ -372,13 +372,97 @@
   color: #88d9bc;
   border-radius: 6px;
 }
-.editor .connectHint {
-  flex: none;
-  margin: 6px 0;
-  align-self: center;
-  background: #393125;
+.editor .graphNode.unavailable {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.editor .graphNode.candidate:hover {
+  box-shadow: 0 0 24px #ebc2784a;
+  outline-color: var(--gold);
+}
+.editor .wireHandle {
+  --port-size: 14px;
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  width: var(--hit);
+  height: var(--hit);
+  min-height: 0;
+  justify-content: center;
+  padding: 0 !important;
+  touch-action: none;
+  cursor: crosshair;
+  background: transparent;
+  border: 0;
+  border-radius: 100%;
+  color: var(--port);
+}
+.wireHandle span {
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  width: var(--port-size);
+  height: var(--port-size);
+  background: var(--studioBg);
+  box-shadow: 0 0 0 2px var(--studioBg);
+  border: 1.8px solid var(--port);
+}
+.wireHandle span svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3px;
+}
+.editor .wireHandle.connected {
+  --port-size: 11px;
+}
+.editor .wireHandle.connected span {
+  background: var(--port);
+  border: 2px solid var(--studioBg);
+  outline: 1.5px solid var(--port);
+}
+.editor .wireHandle:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  z-index: 3;
+  --port-size: 20px;
+}
+.wireHandle:is(:hover, :focus-visible, [aria-pressed="true"]) span {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--port), transparent 76%);
+}
+.wireHandle b {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  background: #0e141d;
+  color: var(--port);
+  border-radius: 6px;
+  padding: 3px 9px;
+  pointer-events: none;
+  border: 1px solid var(--port);
+  font-size: 13px;
+}
+.wireHandle:is(:hover, :focus-visible, [aria-pressed="true"]) b {
+  display: block;
+}
+.graphGuide {
+  min-height: 44px;
+  padding-block: 4px;
+}
+.connectHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
   color: var(--gold);
 }
+.connectHint button {
+  padding: 5px 9px;
+  font-size: 13px;
+  gap: 5px;
+}
+.connectHint svg {
+  width: 16px;
+  height: 16px;
+}
+
 .inspector {
   background: var(--studioPanel);
   border-left: 1px solid var(--studioLine);
@@ -875,11 +959,60 @@
   }
 }
 .graphBar {
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.nodePicker {
+  position: relative;
+}
+.graphBar .addNode {
   gap: 6px;
 }
+.graphBar .addNode svg:last-child {
+  width: 14px;
+  height: 14px;
+}
+.graphBar .addNode[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.nodePicker .nodePalette {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: calc(100% + 8px);
+  display: grid;
+  width: 174px;
+  padding: 6px;
+  gap: 3px;
+  background: #1b2330;
+  border: 1px solid #3d4a5d;
+  box-shadow: 0 16px 40px #06091188;
+  border-radius: 10px;
+}
+.nodePicker .nodePalette button {
+  font-weight: 500;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  font-size: 14px;
+  gap: 10px;
+}
+.nodePicker .nodePalette button:hover:not(:disabled),
+.nodePicker .nodePalette button:focus-visible {
+  color: var(--gold);
+  background: #35302b;
+}
+.nodePicker .nodePalette button:not(:hover) svg {
+  color: var(--blue);
+}
+.nodePicker .nodePalette button:nth-child(n + 3) svg {
+  color: var(--gold);
+}
+.nodePicker .nodePalette button:last-child svg {
+  color: #86dac2;
+}
+
 .graphBar .addNode,
-.nodePalette button:hover {
+.emptyCanvas .nodePalette button:hover {
   background: #3a3023;
   border: 1px solid #82683f;
   color: var(--gold);
@@ -949,5 +1082,25 @@
   }
   .graphGuide {
     flex-wrap: wrap;
+  }
+  .graphBar button {
+    gap: 3px !important;
+    padding-inline: 4px !important;
+  }
+  .graphBar .addNode svg:last-child {
+    display: none;
+  }
+  .nodePicker .nodePalette button {
+    padding: 10px 12px !important;
+    gap: 10px !important;
+  }
+  .editor .wireHandle {
+    --port-size: 19px;
+  }
+  .editor .wireHandle.connected {
+    --port-size: 15px;
+  }
+  .graphGuide .connectHint span {
+    display: none;
   }
 }

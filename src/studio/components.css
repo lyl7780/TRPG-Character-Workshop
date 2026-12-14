@@ -1,0 +1,443 @@
+.pagesForm {
+  max-width: 1100px;
+}
+.pagesForm .pageTabs {
+  top: -16px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-inline: 8px;
+  box-shadow:
+    0 -16px 0 1px var(--studioBg),
+    0 8px 0 var(--studioBg);
+}
+.pageBuilder {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 20px;
+}
+.componentShelf {
+  background: var(--studioPanel);
+  border: 1px solid var(--studioLine);
+  border-radius: 11px;
+  padding: 16px;
+  position: sticky;
+  top: 58px;
+  max-height: calc(100dvh - 278px);
+  overflow: auto;
+}
+.componentShelf > small,
+.componentShelf .sharedBindings small {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.controlTypes {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0;
+}
+.controlTypes button,
+.sharedBindings button {
+  gap: 9px;
+  font-weight: 500;
+  font-size: 14px;
+  justify-content: flex-start;
+  padding: 10px;
+  background: #202937;
+  border-color: #344256;
+  color: #e5edf9;
+}
+.controlTypes button {
+  cursor: grab;
+}
+.controlTypes button svg:first-child,
+.sharedBindings button svg {
+  color: var(--blue);
+}
+.controlTypes button svg:last-child {
+  margin-left: auto;
+  color: var(--dim);
+  width: 15px;
+}
+.controlTypes button:hover svg {
+  color: var(--gold);
+}
+.sharedBindings {
+  border-top: 1px solid var(--studioLine);
+  margin-top: 16px;
+}
+.sharedBindings button {
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 10px;
+  color: var(--gold);
+}
+.editor .sharedBindings label {
+  margin-bottom: 8px;
+}
+.editor .sharedBindings select {
+  padding: 7px 5px;
+  font-size: 13px;
+}
+.componentTray {
+  min-width: 0;
+}
+.componentTray > small {
+  margin: 3px 0 13px;
+}
+.componentCard {
+  margin: 0 0 14px;
+  padding: 16px 19px;
+  outline: none;
+}
+.componentCard:focus,
+.componentCard:focus-within {
+  border-color: #62799a;
+}
+.componentCard:focus-visible {
+  outline: 1px solid var(--blue);
+}
+.cardToolbar {
+  margin: 0 0 15px;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--studioLine);
+  padding-bottom: 12px;
+}
+.cardToolbar b {
+  font-size: 15px;
+}
+.cardToolbar small {
+  font-family: Consolas, monospace;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.cardToolbar .grip {
+  padding: 1px 3px;
+}
+.cardToolbar button {
+  padding: 7px;
+  background: transparent;
+}
+.cardToolbar button:hover:not(:disabled) {
+  color: var(--gold);
+}
+.editor .cardToolbar select.movePage {
+  min-height: 34px;
+  max-width: 133px;
+  padding: 5px 7px;
+  font-size: 13px;
+}
+.componentDrop {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 10px;
+  color: var(--dim);
+  border: 1px dashed #425066;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.componentDrop svg {
+  width: 16px;
+  flex: none;
+}
+.creating .componentDrop,
+.creating .componentCard {
+  border-color: var(--gold);
+  border-style: dashed;
+}
+.unplaced {
+  margin-top: 20px;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  border-radius: 10px;
+  background: var(--studioPanel);
+}
+.unplaced button,
+.settingBlock .row button,
+.quickAdd button {
+  font-size: 13px;
+  padding: 7px 10px;
+  gap: 6px;
+  font-weight: 500;
+}
+.settingBlock {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.settingBlock > div {
+  min-width: 0;
+}
+.settingBlock small {
+  line-height: 1.6;
+}
+.settingBlock small[role="alert"] {
+  color: var(--gold);
+}
+.settingBlock .row,
+.previewItem {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.poolSettingsLine {
+  border-bottom: 1px solid var(--studioLine);
+  padding-bottom: 14px;
+}
+.editor .poolSettingsLine label,
+.editor .skillTargets label {
+  margin: 0;
+}
+.poolSettingsLine button[aria-pressed="true"] {
+  background: #382f24;
+  color: var(--gold);
+}
+.poolPreview {
+  background: #131b26;
+  padding: 14px 16px;
+  border-radius: 9px;
+  border: 1px solid #374963;
+}
+.poolPreview > .row b {
+  color: var(--gold);
+}
+.poolPreview > small {
+  margin-top: 5px;
+}
+.previewItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--studioLine);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.skillTargets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(246px, 100%), 1fr));
+  gap: 8px;
+}
+.skillTargets > div {
+  background: #131b26;
+  border: 1px solid var(--studioLine);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 7px;
+  padding: 8px 10px;
+  gap: 6px;
+}
+.skillTargets .studioCheck {
+  min-width: 0;
+}
+.skillTargets .studioCheck span {
+  white-space: normal;
+}
+.editor .skillTargets label:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.editor .skillTargets input[type="number"] {
+  margin: 0;
+  padding: 3px 5px;
+  min-height: 30px;
+  width: 77px;
+}
+.skillTargets input:disabled {
+  opacity: 0.4;
+}
+.quickAdd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.editor .quickAdd input {
+  margin: 0;
+  min-width: 0;
+}
+.quickAdd button {
+  min-height: 38px;
+}
+.optionList {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.optionList span {
+  border: 1px solid var(--studioLine);
+  background: #131b26;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 14px;
+}
+@media (max-width: 1100px) {
+  .editor .panelBody:has(.pagesForm) {
+    padding-inline: 3%;
+  }
+  .pageBuilder {
+    grid-template-columns: 178px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .componentShelf {
+    padding: 12px;
+  }
+  .cardToolbar small {
+    max-width: 95px;
+  }
+}
+@media (max-width: 880px), (max-height: 660px) {
+  .pageBuilder {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .componentShelf {
+    position: static;
+    max-height: none;
+  }
+  .controlTypes {
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  }
+  .sharedBindings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 9px;
+  }
+  .editor .sharedBindings label {
+    flex: 1;
+    min-width: 130px;
+    margin: 10px 0 0;
+  }
+  .sharedBindings button {
+    width: auto;
+    margin: 0;
+    min-height: 38px;
+  }
+  .sharedBindings small {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .editor .cardToolbar {
+    gap: 5px;
+  }
+  .editor .cardToolbar button {
+    padding: 4px;
+  }
+  .editor .cardToolbar select.movePage {
+    max-width: 100px;
+  }
+  .cardToolbar small {
+    display: none;
+  }
+  .componentCard {
+    padding: 12px;
+  }
+  .poolPreview {
+    padding: 10px;
+  }
+  .pageTabs {
+    margin-block: 10px;
+  }
+  .pagesForm .formPair {
+    gap: 12px;
+  }
+  .settingBlock .row {
+    gap: 6px;
+  }
+  .editor .poolSettingsLine label {
+    font-size: 13px;
+  }
+  .editor .controlTypes button {
+    padding: 10px;
+  }
+}
+.componentShelf > .batchAdd {
+  justify-content: center;
+  color: var(--gold);
+  width: 100%;
+  gap: 8px;
+  font-size: 14px;
+  padding: 9px 4px;
+}
+.rollBatch {
+  color: inherit;
+  width: min(94vw, 595px);
+  background: var(--studioPanel);
+  border: 1px solid #47566d;
+  padding: 24px;
+  border-radius: 15px;
+  box-shadow: 0 16px 60px #0008;
+  max-height: 88dvh;
+  overflow: auto;
+}
+.rollBatch::backdrop {
+  background: #050a12ba;
+  backdrop-filter: blur(3px);
+}
+.rollBatch .formPair {
+  margin: 20px 0 10px;
+}
+.rollBatch > .row button,
+.rollBatch .panelTabs button {
+  padding: 8px 13px;
+  font-size: 14px;
+}
+.rollBatch > small {
+  line-height: 1.6;
+  margin: 9px 0;
+}
+.rollBatch > small[role="alert"] {
+  color: var(--gold);
+}
+.batchSkills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  max-height: 28dvh;
+  overflow: auto;
+  gap: 7px;
+}
+.editor .batchSkills label {
+  min-width: 0;
+  border-radius: 8px;
+  background: #121923;
+  padding: 9px 12px;
+  margin: 0;
+  white-space: normal;
+}
+.batchSkills input {
+  flex: none;
+}
+.batchActions {
+  border-top: 1px solid var(--studioLine);
+  margin-top: 16px;
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.batchActions small {
+  max-width: 42%;
+}
+@media (max-width: 580px) {
+  .rollBatch {
+    padding: 16px;
+  }
+  .batchActions small {
+    max-width: 100%;
+    width: 100%;
+  }
+  .batchSkills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

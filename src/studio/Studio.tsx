@@ -49,6 +49,7 @@ import { Rules, Data, Info, Pages, Mapping } from "./Panels";
 import { Playtest } from "./Playtest";
 import { startWithForm, blankProject } from "./start";
 import "./studio.css";
+import "./components.css";
 
 const to = (id = "") => {
   location.hash = "/studio" + (id ? "/" + id : "");
@@ -253,6 +254,18 @@ function Editor({
   );
   const [selected, select] = useState(p.def.flows.start);
   const [page, choose] = useState(p.def.pages[0]?.id ?? "");
+  function switchPanel(next: Tab) {
+    if (tab === "车卡流程" && next === "页面布局") {
+      const node = p.def.flows.nodes.find((v) => v.id === selected);
+      if (node?.type === "page") choose(node.page);
+    } else if (tab === "页面布局" && next === "车卡流程") {
+      const node = p.def.flows.nodes.find(
+        (v) => v.type === "page" && v.page === page,
+      );
+      if (node) select(node.id);
+    }
+    open(next);
+  }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [failure, fail] = useState("");
@@ -443,7 +456,7 @@ function Editor({
               title={t}
               aria-label={t}
               aria-pressed={tab === t}
-              onClick={() => open(t)}
+              onClick={() => switchPanel(t)}
             >
               <Icon />
               <span>{t}</span>
@@ -481,7 +494,7 @@ function Editor({
                 <button
                   key={t}
                   aria-pressed={t === tab}
-                  onClick={() => open(t)}
+                  onClick={() => switchPanel(t)}
                 >
                   <Icon />
                   {t}

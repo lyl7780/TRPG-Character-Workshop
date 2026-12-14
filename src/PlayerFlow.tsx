@@ -1,15 +1,10 @@
 import type { ReactNode } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Dices,
-  Minus,
-  Plus,
-  BookOpen,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Dices, BookOpen } from "lucide-react";
 import { type Action, current, problems, editRoute } from "./engine";
 import type { Workspace } from "./storage";
+import { Allocation } from "./Allocation";
+import { RollPanel } from "./RollPanel";
+import { rollRules, poolRules } from "./mechanics";
 import { Diff } from "./Character";
 export function Summary({ ws }: { ws: Workspace }) {
   const { snapshot: s } = ws.draft;
@@ -47,13 +42,16 @@ export function PlayerFlow({
   preview?: boolean;
 }) {
   const { mod: m, draft: d } = ws;
-  const { node, page } = current(m, d),
-    s = d.snapshot;
+  const { node, page } = current(m, d);
   const steps = editRoute(m);
   const index = steps.findIndex((p) => p.id === node.id);
   const interactive = node.type === "page" || node.type === "notice";
   const exit = (port: string) => send({ action: "exit", payload: { port } });
-  const pool = m.rules.pool;
+  const pools = poolRules(m.rules);
+  const rolls = rollRules(m.rules).filter((r) =>
+    page?.components.some((c) => c.type === "roll" && c.bind === r.target),
+  );
+  const unrolled = rolls.filter((r) => !d.rolls.some((v) => v.id === r.id));
   const actions = (
     <div
       className="actions row"
@@ -142,6 +140,20 @@ export function PlayerFlow({
           </h2>
           {page?.navigation?.placement === "top" && actions}
           {node.type === "notice" && <p className="stepNotice">{node.body}</p>}
+          {rolls.length > 1 && unrolled.length > 0 && (
+            <div className="batchRoll row">
+              <button
+                disabled={locked || failed}
+                onClick={() => send({ action: "roll.page", payload: {} })}
+              >
+                <Dices />
+                一键掷骰
+              </button>
+              <small>
+                仅投掷本页尚未掷过的 {unrolled.length} 项，已掷结果保留。
+              </small>
+            </div>
+          )}
           <div className={page?.columns === 2 ? "pageColumns" : "pageStack"}>
             {page?.components.map((c, i) => {
               if (c.type === "summary") return <Summary key={i} ws={ws} />;
@@ -179,115 +191,63 @@ export function PlayerFlow({
                 }
                 case "choice":
                   return (
-                    <div key={i}>
-                      {m.tables.choices.map((v) => (
-                        <button
-                          key={v.id}
-                          disabled={locked}
-                          aria-pressed={d.inputs[target] === v.id}
-                          className="option"
-                          onClick={() =>
-                            send({
-                              action: "choice.set",
-                              payload: { target, value: v.id },
-                            })
-                          }
-                        >
-                          {v.name}
-                          <span>{v.description}</span>
-                        </button>
-                      ))}
+                    <div
+                      key={target}
+                      role="group"
+                      aria-label={f?.label}
+                      className="choicePanel"
+                    >
+                      {(m.model.fields.filter((v) => v.type === "choice")
+                        .length > 1 ||
+                        page.title !== f?.label) && <h3>{f?.label}</h3>}
+                      {m.tables.choices
+                        .filter((v) => (v.group ?? m.rules.choice) === target)
+                        .map((v) => (
+                          <button
+                            key={v.id}
+                            disabled={locked}
+                            aria-pressed={d.inputs[target] === v.id}
+                            className="option"
+                            onClick={() =>
+                              send({
+                                action: "choice.set",
+                                payload: { target, value: v.id },
+                              })
+                            }
+                          >
+                            {v.name}
+                            <span>{v.description}</span>
+                          </button>
+                        ))}
                     </div>
                   );
-                case "roll":
+                case "roll": {
+                  const rule = rolls.find((r) => r.target === target)!;
                   return (
-                    <div className="roll row" key={i}>
-                      <Dices />
-                      <strong>{f?.label}</strong>
-                      <small>{m.rules.roll.expression}</small>
-                      <span className="space" />
-                      {d.rolls.length ? (
-                        <strong>
-                          {d.rolls[0].faces.join(" + ")} = {d.rolls[0].total}
-                        </strong>
-                      ) : (
-                        <button
-                          disabled={locked}
-                          onClick={() =>
-                            send({ action: "roll", payload: { target } })
-                          }
-                        >
-                          掷骰
-                        </button>
-                      )}
-                    </div>
+                    <RollPanel
+                      key={node.id + ":" + target}
+                      rule={rule}
+                      label={f!.label}
+                      skill={
+                        m.tables.skills.find((s) => s.id === rule.skill)?.name
+                      }
+                      records={d.rolls.filter((v) => v.id === rule.id)}
+                      locked={locked || failed}
+                      editing={!!ws.editToken}
+                      send={send}
+                    />
                   );
+                }
                 case "pool":
                   return (
-                    <div key={i}>
-                      <div className="roll row">
-                        剩余{pool.label}
-                        <span className="space" />
-                        <strong>
-                          {s.remaining} / {pool.budget}
-                        </strong>
-                      </div>
-                      {s.skills.map((x) => {
-                        function adjust(n: number) {
-                          send({
-                            action: "allocation.set",
-                            payload: {
-                              pool: pool.id,
-                              target: x.id,
-                              amount: x.spent + n,
-                            },
-                          });
-                        }
-                        return (
-                          <div className="skill" key={x.id}>
-                            <div className="row">
-                              <strong>{x.name}</strong>
-                              <span className="space" />
-                              <button
-                                className="icon"
-                                aria-label={"减少" + x.name}
-                                disabled={locked || !x.spent}
-                                onClick={() => adjust(-1)}
-                              >
-                                <Minus />
-                              </button>
-                              {x.spent}
-                              <button
-                                className="icon"
-                                aria-label={"增加" + x.name}
-                                disabled={locked || !s.remaining}
-                                onClick={() => adjust(1)}
-                              >
-                                <Plus />
-                              </button>
-                            </div>
-                            <p>{x.description}</p>
-                            <small>
-                              基础 {x.base} ＋ 投入 {x.spent}
-                              {x.sources.map((e, j) => (
-                                <span key={j}>
-                                  {" "}
-                                  ＋{" "}
-                                  {m.tables.choices.find(
-                                    (v) => v.id === e.source,
-                                  )?.name ??
-                                    m.rules.modifiers?.find(
-                                      (r) => r.id === e.source,
-                                    )?.label}{" "}
-                                  {e.add}
-                                </span>
-                              ))}{" "}
-                              ＝ {x.total}
-                            </small>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <Allocation
+                      key={node.id + ":pool:" + target}
+                      ws={ws}
+                      pool={pools.find((p) => p.id === target)!}
+                      locked={locked}
+                      failed={failed}
+                      send={send}
+                    />
                   );
               }
             })}

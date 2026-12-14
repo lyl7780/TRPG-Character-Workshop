@@ -2,6 +2,7 @@ import { zipSync, unzipSync, strToU8 } from "fflate";
 import { checkSave, type Mod } from "./contracts";
 import { type Draft, verifyDraft, current, problems } from "./engine";
 import { loadMod } from "./loader";
+import { choiceGroup } from "./mechanics";
 import type { Revision, Stamp } from "./revisions";
 
 const rulesPath = "mods/base.trpgmod";
@@ -20,7 +21,7 @@ export function packCharacter(
   packageBytes?: Uint8Array,
   history?: ArchiveHistory,
 ) {
-  const files = packageBytes ? [...required, rulesPath] : required;
+  const files = packageBytes ? [...required, rulesPath] : [...required];
   if (history) files.push(historyPath);
   const entries: Record<string, Uint8Array> = {
     "manifest.json": json({
@@ -35,6 +36,7 @@ export function packCharacter(
     "character.json": json({
       inputs: d.inputs,
       ledger: d.ledger,
+      allocations: d.allocations,
       rolls: d.rolls,
     }),
     "dependencies.json": json([d.lock]),
@@ -123,7 +125,7 @@ export function unpackCharacter(data: Uint8Array) {
   const deps = read("dependencies.json");
   if (!Array.isArray(deps) || deps.length !== 1)
     throw Error("不支持该角色的规则组合");
-  const { inputs, ledger, rolls } = read("character.json");
+  const { inputs, ledger, allocations, rolls } = read("character.json");
   const { node, path, revision } = read("state/flow.json");
   const draft: Draft = {
     draftId: m.characterId,
@@ -132,6 +134,7 @@ export function unpackCharacter(data: Uint8Array) {
     path,
     inputs,
     ledger,
+    ...(allocations !== undefined ? { allocations } : {}),
     rolls,
     lock: deps[0],
     snapshot: read("snapshot/summary.json"),
@@ -169,12 +172,11 @@ export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
     const f = mod.model.fields.find((x) => x.id === key);
     if (f?.type === "text") return value.length > f.limit;
     return (
-      f?.type !== "choice" || !mod.tables.choices.some((c) => c.id === value)
+      f?.type !== "choice" ||
+      !mod.tables.choices.some((c) => c.id === value) ||
+      choiceGroup(mod, value) !== key
     );
   });
-  const invalidLedger = Object.keys(d.ledger).some(
-    (key) => !mod.tables.skills.some((s) => s.id === key),
-  );
   const nodes = new Map(mod.flows.nodes.map((n) => [n.id, n]));
   const invalidPath = d.path.some((id, i) => {
     if (!i) return false;
@@ -186,7 +188,6 @@ export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
   if (
     invalidPath ||
     invalidInput ||
-    invalidLedger ||
     isEnd !== final ||
     (final && problems(mod, d).length)
   )

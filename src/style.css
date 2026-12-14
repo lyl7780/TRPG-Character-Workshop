@@ -273,6 +273,65 @@ textarea {
   margin: 6px 0;
   font-size: 14px;
 }
+.pointsInput > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.pointsInput button,
+.editor .pointsInput button {
+  font-size: 13px;
+  padding: 6px 9px;
+  min-height: 35px;
+  font-weight: 500;
+}
+.pointsInput button.icon,
+.editor .pointsInput button.icon {
+  justify-content: center;
+  padding: 0;
+  width: 35px;
+  height: 35px;
+}
+.pointsInput input[type="number"],
+.editor .pointsInput input[type="number"] {
+  width: 64px;
+  min-height: 35px;
+  margin: 0;
+  border-radius: 6px;
+  text-align: center;
+  padding: 5px 3px;
+  font-size: 16px;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+.pointsInput input::-webkit-outer-spin-button,
+.pointsInput input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.pointsInput input[aria-invalid="true"] {
+  border-color: #e69273;
+}
+.pointsInput small[role="alert"] {
+  font-size: 13px;
+  color: #ffb392;
+  margin-top: 6px;
+}
+.skill > .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .pointsInput > div {
+    gap: 4px;
+  }
+  .pointsInput button {
+    padding-inline: 6px;
+  }
+  .pointsInput .icon {
+    width: 32px;
+  }
+}
 .actions {
   margin-top: 26px;
   padding-top: 22px;
@@ -453,4 +512,144 @@ footer svg {
 .actions[data-align] svg,
 .layoutActions svg {
   flex-shrink: 0;
+}
+.batchRoll {
+  margin: 0 0 16px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.batchRoll button {
+  color: var(--gold);
+}
+.rollPanel {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+  align-content: center;
+}
+.rollPanel .row,
+.allocation .row,
+.rollBox .row {
+  flex-wrap: wrap;
+}
+.rollPanel strong,
+.rollPanel small,
+.allocation .row,
+.rollBox .row,
+.statRecord {
+  overflow-wrap: anywhere;
+}
+.rollPanel button,
+.batchRoll button,
+.rerollPrompt button {
+  font-size: 14px;
+  padding: 8px 13px;
+  gap: 6px;
+}
+.rollPanel button svg {
+  width: 16px;
+  height: 16px;
+}
+.rerollPrompt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.rerollPrompt span {
+  flex: 1;
+  min-width: min(185px, 100%);
+}
+.rollHistory {
+  font-size: 13px;
+  color: var(--dim);
+  grid-column: 1/-1;
+}
+.rollHistory summary {
+  cursor: pointer;
+}
+.rollHistory > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid #344359;
+  margin-top: 10px;
+  padding-top: 9px;
+  flex-wrap: wrap;
+}
+.rollHistory > div > span b {
+  color: #95d9c0;
+}
+.rollHistory > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.faceGroup {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.faceGroup > * {
+  background: #111922;
+  color: #dae9fa;
+  border-radius: 4px;
+  min-width: 23px;
+  text-align: center;
+  padding: 2px 5px;
+}
+.faceGroup del {
+  color: #8492a4;
+}
+.rollHistory strong {
+  font-size: 16px;
+}
+.rollBox .rollHistory {
+  margin-top: 16px;
+}
+.statRecord {
+  margin-bottom: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--edge);
+}
+.statRecord .rollHistory,
+.statRecord small {
+  margin-top: 6px;
+}
+.roleGrid > * {
+  min-width: 0;
+}
+.choicePanel h3 {
+  font-size: 16px;
+  margin: 18px 0 12px;
+}
+.allocation + .allocation {
+  padding-top: 8px;
+  margin-top: 24px;
+  border-top: 1px solid var(--edge);
+}
+.allocation .skill small {
+  gap: 5px;
+}
+.allocation .skill p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 580px) {
+  .allocation .pointsInput {
+    width: 100%;
+  }
+  .rollPanel .row {
+    gap: 9px;
+  }
+  .rollPanel .row strong {
+    max-width: 100%;
+  }
+  .rollPanel .row small {
+    flex-shrink: 1;
+    min-width: 0;
+  }
 }

@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { Dices, RotateCcw } from "lucide-react";
+import {
+  effectiveRoll,
+  originalDice,
+  replayRoll,
+  type RollRecord,
+  type RollRule,
+} from "./mechanics";
+import type { Action } from "./engine";
+
+export function RollHistory({
+  rule,
+  records,
+}: {
+  rule: RollRule;
+  records: RollRecord[];
+}) {
+  if (!records.length || (!rule.rerolls && originalDice.test(rule.expression)))
+    return null;
+  const chosen = effectiveRoll(rule, records);
+  return (
+    <details className="rollHistory">
+      <summary>查看掷骰明细 · {records.length} 次</summary>
+      {records.map((v, i) => {
+        const groups = replayRoll(rule, v).groups;
+        return (
+          <div key={i}>
+            <span>
+              {i ? "重掷 " + i : "首掷"}
+              {v === chosen && <b> · 采用</b>}
+            </span>
+            <div>
+              {groups.map((g, j) => (
+                <span key={j} className="faceGroup">
+                  {g.dice.map((die, k) =>
+                    die.kept ? (
+                      <b key={k}>{die.face}</b>
+                    ) : (
+                      <del key={k} title="未计入">
+                        {die.face}
+                      </del>
+                    ),
+                  )}
+                </span>
+              ))}
+            </div>
+            <strong>{v.total}</strong>
+          </div>
+        );
+      })}
+    </details>
+  );
+}
+
+export function RollPanel({
+  rule,
+  label,
+  skill,
+  records,
+  locked,
+  editing,
+  send,
+}: {
+  rule: RollRule;
+  label: string;
+  skill?: string;
+  records: RollRecord[];
+  locked: boolean;
+  editing: boolean;
+  send: (a: Action) => void;
+}) {
+  const [confirming, ask] = useState(false);
+  const result = effectiveRoll(rule, records);
+  const left = (rule.rerolls ?? 0) + 1 - records.length;
+  const payload = { target: rule.target };
+  const canRetry = !!result && !editing && left > 0;
+  return (
+    <div className="roll rollPanel" role="group" aria-label={label}>
+      <div className="row">
+        <Dices />
+        <strong>{label}</strong>
+        <small>{rule.expression}</small>
+        <span className="space" />
+        {result ? (
+          <strong aria-live="polite">
+            {originalDice.test(rule.expression) &&
+              result.faces.join(" + ") + " = "}
+            {result.total}
+          </strong>
+        ) : (
+          <button
+            disabled={locked}
+            onClick={() => send({ action: "roll", payload })}
+          >
+            掷骰
+          </button>
+        )}
+        {canRetry && !confirming && (
+          <button disabled={locked} onClick={() => ask(true)}>
+            <RotateCcw />
+            重掷
+          </button>
+        )}
+      </div>
+      <small>
+        {skill && <span>结果计入「{skill}」</span>}
+        {rule.rerolls
+          ? editing && result
+            ? "正式角色已锁定"
+            : (rule.keep === "highest" ? "保留最高结果" : "使用最新结果") +
+              " · " +
+              (left > 0
+                ? "可重掷 " + Math.min(left, rule.rerolls) + " 次"
+                : "重掷次数已用完")
+          : result
+            ? "骰点已锁定"
+            : "首掷后锁定"}
+      </small>
+      {canRetry && confirming && (
+        <div
+          className="rerollPrompt"
+          role="group"
+          aria-label={"确认重掷" + label}
+        >
+          <span>
+            {rule.keep === "highest"
+              ? "消耗 1 次，保留较高结果。"
+              : "消耗 1 次，新结果将替代当前值。"}
+          </span>
+          <button disabled={locked} onClick={() => ask(false)}>
+            取消
+          </button>
+          <button
+            className="primary"
+            disabled={locked}
+            onClick={() => {
+              ask(false);
+              send({ action: "reroll", payload });
+            }}
+          >
+            确认重掷
+          </button>
+        </div>
+      )}
+      <RollHistory rule={rule} records={records} />
+    </div>
+  );
+}
