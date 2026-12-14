@@ -1,0 +1,40 @@
+{
+  "id": "sheet.standard",
+  "mode": "editable",
+  "template": "pdf/standard.pdf",
+  "bindings": [
+    {
+      "field": "Hero.Name",
+      "source": "name",
+      "type": "text"
+    },
+    {
+      "field": "Hero.Inspiration",
+      "source": "inspiration",
+      "type": "integer"
+    },
+    {
+      "field": "Hero.Observer",
+      "source": "identity",
+      "equals": "identity.observer",
+      "type": "checkbox"
+    },
+    {
+      "field": "Skill.Observe",
+      "source": "skill.observe",
+      "type": "integer",
+      "readOnly": true
+    },
+    {
+      "field": "Skill.Note",
+      "source": "skill.note",
+      "type": "integer",
+      "readOnly": true
+    },
+    {
+      "field": "Hero.Story",
+      "source": "story",
+      "type": "text"
+    }
+  ]
+}

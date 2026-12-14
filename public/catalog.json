@@ -1,0 +1,11 @@
+[
+  {
+    "id": "org.tcw.starlight",
+    "name": "星灯档案",
+    "version": "1.0.0",
+    "description": "在山巅天文台，追踪消失的星光。",
+    "digest": "e7b04e78ea725916fad2d59e3d2fe0e7242cee7d924dc2fca273d33bb8dbc5d4",
+    "file": "starlight.trpgmod",
+    "cover": "cover.svg"
+  }
+]

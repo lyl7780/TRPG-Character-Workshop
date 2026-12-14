@@ -1,0 +1,49 @@
+[
+  {
+    "id": "page.profile",
+    "title": "基本资料",
+    "components": [
+      {
+        "type": "input",
+        "bind": "name"
+      },
+      {
+        "type": "input",
+        "bind": "story"
+      },
+      {
+        "type": "roll",
+        "bind": "inspiration"
+      }
+    ]
+  },
+  {
+    "id": "page.identity",
+    "title": "选择身份",
+    "components": [
+      {
+        "type": "choice",
+        "bind": "identity"
+      }
+    ]
+  },
+  {
+    "id": "page.study",
+    "title": "分配研习点",
+    "components": [
+      {
+        "type": "pool",
+        "bind": "study"
+      }
+    ]
+  },
+  {
+    "id": "page.review",
+    "title": "核对角色",
+    "components": [
+      {
+        "type": "summary"
+      }
+    ]
+  }
+]

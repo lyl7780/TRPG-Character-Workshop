@@ -1,0 +1,339 @@
+import Ajv from "ajv";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { type Definition, parse, schemas } from "../contracts";
+import { loadMod, readArchive, validate } from "../loader";
+
+export type Node = Definition["flows"]["nodes"][number];
+export type Point = { x: number; y: number };
+export type Project = {
+  def: Definition;
+  template: Uint8Array;
+  layout: Record<string, Point>;
+};
+export type Change = (apply: (project: Project) => void) => void;
+export const kind = {
+  page: "展示页面",
+  notice: "流程说明",
+  validate: "完成校验",
+  repair: "修复问题",
+  end: "创建完成",
+};
+export const ports: Record<string, string> = {
+  confirm: "确认",
+  back: "返回",
+  edit: "修改",
+  pass: "通过",
+  fail: "未通过",
+  done: "复查",
+  cancel: "返回调整",
+};
+export const title = (def: Definition, n: Node) =>
+  n.type === "page"
+    ? def.pages.find((p) => p.id === n.page)?.title || n.id
+    : n.type === "notice"
+      ? n.title || n.id
+      : kind[n.type];
+export const uid = (prefix: string) =>
+  prefix + "." + crypto.randomUUID().slice(0, 8);
+export function nextVersion(s: string) {
+  const match = /^(\d+\.\d+\.)(\d+)$/.exec(s);
+  return match ? match[1] + (BigInt(match[2]) + 1n) : "1.0.0";
+}
+export function mainPath(def: Definition) {
+  const path: Node[] = [];
+  let id = def.flows.start;
+  const visited = new Set<string>();
+  while (!visited.has(id)) {
+    visited.add(id);
+    const n = def.flows.nodes.find((n) => n.id === id);
+    if (!n) break;
+    path.push(n);
+    if (n.type === "page" || n.type === "notice") id = n.out.confirm;
+    else if (n.type === "validate") id = n.out.pass;
+    else break;
+  }
+  return path;
+}
+
+export function arrange(def: Definition) {
+  const path = mainPath(def);
+  const nodes = [...path, ...def.flows.nodes.filter((n) => !path.includes(n))];
+  return Object.fromEntries(
+    nodes.map((n, i) => {
+      const row = Math.floor(i / 3);
+      const reverse =
+        row % 2 === 1 ||
+        (i === path.length &&
+          i % 3 === 0 &&
+          n.type === "repair" &&
+          nodes.length === i + 1);
+      const col = reverse ? 2 - (i % 3) : i % 3;
+      return [n.id, { x: 54 + col * 272, y: 102 + row * 192 }];
+    }),
+  );
+}
+export function connect(
+  def: Definition,
+  id: string,
+  port: string,
+  target: string,
+) {
+  const node = def.flows.nodes.find((n) => n.id === id);
+  if (!node || node.type === "end") return;
+  const out = node.out as Record<string, string>;
+  if (port === "back" || port === "edit") {
+    if (node.type !== "page" && node.type !== "notice") return;
+    delete out.back;
+    delete out.edit;
+    if (!target) return;
+  } else if (!Object.hasOwn(out, port)) return;
+  out[port] = target;
+  const order = mainPath(def).flatMap((n) =>
+    n.type === "page" ? [n.page] : [],
+  );
+  const rank = (id: string) =>
+    order.includes(id) ? order.indexOf(id) : Infinity;
+  def.pages.sort((a, b) => rank(a.id) - rank(b.id));
+}
+
+export function addPage(
+  p: Project,
+  after: string,
+  id: string,
+  kind: "page" | "notice" = "page",
+) {
+  const { def: d } = p;
+  const before = d.flows.nodes.find((n) => n.id === after);
+  if (before?.type !== "page" && before?.type !== "notice")
+    throw Error("请先选择页面或说明节点");
+  const target = before.out.confirm;
+  const dest = d.flows.nodes.find((n) => n.id === target);
+  const out = { back: after, confirm: target };
+  if (kind === "notice") {
+    d.manifest.specVersion = "0.2.0";
+    d.flows.nodes.push({
+      id,
+      type: "notice",
+      title: "流程说明",
+      body: "请在此填写下一步的规则说明。",
+      out,
+    });
+  } else {
+    const page = uid("page");
+    d.pages.push({
+      id: page,
+      title: "新页面",
+      components: [{ type: "summary" }],
+    });
+    d.flows.nodes.push({ id, type: "page", page, out });
+  }
+  connect(d, after, "confirm", id);
+  if (
+    (dest?.type === "page" || dest?.type === "notice") &&
+    dest.out.back === after
+  )
+    dest.out.back = id;
+  p.layout = arrange(d);
+}
+export function removePage(p: Project, id: string) {
+  const { def: d } = p;
+  const n = d.flows.nodes.find((n) => n.id === id);
+  if (!n || (n.type !== "page" && n.type !== "notice") || id === d.flows.start)
+    return;
+  const target = n.out.confirm;
+  const previous = n.out.back || n.out.edit || d.flows.start;
+  d.flows.nodes = d.flows.nodes.filter((node) => node.id !== id);
+  for (const node of d.flows.nodes) {
+    if (node.type === "end") continue;
+    for (const [key, dest] of Object.entries(node.out))
+      if (dest === id)
+        (node.out as Record<string, string>)[key] = [
+          "edit",
+          "back",
+          "cancel",
+        ].includes(key)
+          ? previous
+          : target;
+  }
+  if (
+    n.type === "page" &&
+    !d.flows.nodes.some((x) => x.type === "page" && x.page === n.page)
+  )
+    d.pages = d.pages.filter((x) => x.id !== n.page);
+  delete p.layout[id];
+}
+
+function checkFiles(def: Definition) {
+  const files = [
+    "manifest.json",
+    ...Object.values(def.manifest.files),
+    def.pdf.template,
+  ];
+  if (new Set(files).size !== files.length) throw Error("工程文件路径重复");
+  return files;
+}
+export function checkProject(d: Definition) {
+  if (!d.manifest.name.trim()) return "请填写规则包名称";
+  if (!d.manifest.description.trim() || !d.manifest.license.trim())
+    return "请在工程信息中填写简介与许可";
+  if (!d.rules.pool.label.trim()) return "请在计算与条件中填写点数池名称";
+  if (!/^[a-zA-Z][\w.-]{0,79}$/.test(d.manifest.id))
+    return "包标识应以字母开头，只使用英文、数字、点、横线或下划线";
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(d.manifest.version))
+    return "请填写三段版本号，例如 1.0.0";
+  if (!/^[1-9]\d?d([2-9]|[1-9]\d{1,2})$/.test(d.rules.roll.expression))
+    return "骰点公式需为 NdM，例如 3d6";
+  if (!d.pdf.bindings.length) return "请至少绑定一个 PDF 字段";
+  const path = mainPath(d);
+  if (path.at(-1)?.type !== "end")
+    return "主流程未到达结束节点，请检查确认和通过连线";
+  for (const n of d.flows.nodes) {
+    if (n.type === "notice" && (!n.title.trim() || !n.body.trim()))
+      return "请填写流程说明的标题和正文";
+    if ((n.type === "page" || n.type === "notice") && !path.includes(n))
+      return "主流程缺少页面「" + title(d, n) + "」";
+    if (n.type === "end") continue;
+    if ((n.type === "page" || n.type === "notice") && n.out.back && n.out.edit)
+      return "「" + title(d, n) + "」同时包含两个回退出口，请只保留一个";
+    for (const [key, to] of Object.entries(n.out)) {
+      if (to === n.id) return "「" + title(d, n) + "」不能连接到自身";
+      if (!to) return "「" + title(d, n) + "」的" + ports[key] + "出口未连接";
+      const target = d.flows.nodes.find((v) => v.id === to);
+      if (!target) return "「" + title(d, n) + "」有失效的出口";
+      if (
+        ["back", "edit", "cancel"].includes(key) &&
+        target.type !== "page" &&
+        target.type !== "notice"
+      )
+        return "「" + title(d, n) + "」的返回出口应指向页面或说明";
+      if (key === "fail" && target.type !== "page" && target.type !== "repair")
+        return "未通过校验时，请连接到修复节点或可调整的页面";
+      if (key === "done" && target.type !== "validate")
+        return "修复后的复查出口应指向校验节点";
+    }
+  }
+  for (const p of d.pages) {
+    if (!p.title.trim() || !p.components.length)
+      return "页面「" + (p.title || p.id) + "」需要标题和组件";
+    if (!path.some((n) => n.type === "page" && n.page === p.id))
+      return "页面「" + p.title + "」未连接到主流程";
+  }
+  const components = d.pages.flatMap((p) => p.components);
+  for (const f of d.model.fields) {
+    if (!f.label.trim()) return "请填写字段名称 · " + f.id;
+    if (!components.some((c) => c.type !== "summary" && c.bind === f.id))
+      return "请在页面布局中放置「" + f.label + "」";
+  }
+  if (
+    d.rules.pool.budget &&
+    d.rules.validation.spendAll &&
+    !components.some((c) => c.type === "pool")
+  )
+    return "必须分配点数时，请放置点数分配组件";
+  for (const s of [...d.tables.skills, ...d.tables.choices]) {
+    if (!s.name.trim() || !s.description.trim())
+      return "请补全「" + (s.name || s.id) + "」的名称和说明";
+  }
+  try {
+    for (const k of Object.keys(schemas) as (keyof Definition)[])
+      parse(k, k, d[k]);
+    checkFiles(d);
+    validate(d);
+  } catch (e) {
+    return "定义或引用有误 · " + (e as Error).message;
+  }
+  return "";
+}
+
+export async function compile(p: Project) {
+  const d = p.def;
+  const issue = checkProject(d);
+  if (issue) throw Error(issue);
+  const files: Record<string, Uint8Array> = {
+    "manifest.json": strToU8(JSON.stringify(d.manifest, null, 2)),
+  };
+  for (const [k, file] of Object.entries(d.manifest.files))
+    files[file] = strToU8(JSON.stringify(d[k as keyof Definition], null, 2));
+  files[d.pdf.template] = p.template;
+  const bytes = zipSync(files, { mtime: new Date(2026, 0, 1), level: 6 });
+  const mod = await loadMod(bytes);
+  return { mod, bytes };
+}
+
+export async function fromMod(
+  data: Uint8Array,
+  asStarter = false,
+): Promise<Project> {
+  const { lock, template, ...def } = await loadMod(data);
+  const names = checkFiles(def);
+  if (Object.keys(readArchive(data)).some((k) => !names.includes(k)))
+    throw Error("此包有当前编辑器无法保存的额外文件，已停止导入。");
+  if (asStarter) {
+    def.manifest.id = uid("local.mod");
+    def.manifest.name = "我的规则";
+    def.manifest.version = "1.0.0";
+  } else def.manifest.version = nextVersion(lock.version);
+  return { def, template, layout: arrange(def) };
+}
+
+// An unfinished project may have empty labels and temporarily invalid formulas.
+// Keep structural checks, typed node/port definitions and archive paths intact.
+const shape = JSON.parse(JSON.stringify(schemas));
+shape.manifest.properties.id = { type: "string", maxLength: 100 };
+shape.manifest.properties.version = { type: "string", maxLength: 64 };
+shape.rules.properties.roll.properties.expression = {
+  type: "string",
+  maxLength: 64,
+};
+shape.pages.items.properties.components.minItems = 0;
+shape.pdf.properties.bindings.minItems = 0;
+const validDraft = new Ajv({ ownProperties: true }).compile(
+  JSON.parse(
+    JSON.stringify(
+      {
+        type: "object",
+        properties: shape,
+        required: Object.keys(shape),
+        additionalProperties: false,
+      },
+      (key, v) => (key === "minLength" ? undefined : v),
+    ),
+  ),
+);
+export function packProject(p: Project) {
+  const { def, layout, template } = p;
+  if (!validDraft(def))
+    throw Error("工程内容超出编辑器可读取的范围。请撤销最近修改后再备份。");
+  const bytes = zipSync({
+    "project.json": strToU8(
+      JSON.stringify({ format: "tcw.project/1", def, layout }),
+    ),
+    "template.pdf": template,
+  });
+  readArchive(bytes);
+  return bytes;
+}
+export function unpackProject(data: Uint8Array): Project {
+  const files = readArchive(data);
+  const template = files["template.pdf"];
+  const input = JSON.parse(strFromU8(files["project.json"]));
+  if (
+    input?.format !== "tcw.project/1" ||
+    !validDraft(input.def) ||
+    !template ||
+    strFromU8(template.slice(0, 5)) !== "%PDF-" ||
+    Object.keys(files).length !== 2
+  )
+    throw Error("工程不完整或格式不支持");
+  const def: Definition = input.def;
+  const layout = arrange(def);
+  for (const n of def.flows.nodes) {
+    const pos = input.layout?.[n.id];
+    if (
+      pos &&
+      [pos.x, pos.y].every((a) => Number.isFinite(a) && a >= 0 && a <= 12000)
+    )
+      layout[n.id] = { x: pos.x, y: pos.y };
+  }
+  return { def, layout, template };
+}

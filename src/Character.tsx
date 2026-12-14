@@ -1,0 +1,367 @@
+import { useState, useEffect } from "react";
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronRight,
+  Download,
+  History,
+  Layers3,
+  Pencil,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import type { Draft } from "./engine";
+import { type Workspace, revisions } from "./storage";
+import { changes, type Revision } from "./revisions";
+import "./character.css";
+import { ExportDialog } from "./ExportDialog";
+
+// The stored edit token survives reload. The browser lock only lives as long
+// as this editor is open, so another tab can still inspect the formal head.
+export function useEditLock(token?: string) {
+  const [lock, setLock] = useState<{
+    token: string;
+    status: "held" | "other";
+  }>();
+  useEffect(() => {
+    if (!token) return;
+    if (!navigator.locks) {
+      setLock({ token, status: "other" });
+      return;
+    }
+    let disposed = false;
+    let release: () => void;
+    const wait = new Promise<void>((resolve) => (release = resolve));
+    void navigator.locks
+      .request("tcw-edit-" + token, { ifAvailable: true }, async (lock) => {
+        if (disposed) return;
+        setLock({ token, status: lock ? "held" : "other" });
+        if (lock) await wait;
+      })
+      .catch(() => {
+        if (!disposed) setLock({ token, status: "other" });
+      });
+    return () => {
+      disposed = true;
+      release();
+    };
+  }, [token]);
+  if (!token) return "none";
+  return lock?.token === token ? lock.status : "loading";
+}
+
+export function Diff({ before, after }: { before: Draft; after: Draft }) {
+  const rows = changes(before, after);
+  if (!rows.length) return <p>角色数据相同。</p>;
+  return (
+    <div className="diff">
+      {rows.map((x, i) => (
+        <div key={i}>
+          <small>{x.label}</small>
+          <span>{x.before === "" ? "未填写" : x.before}</span>
+          <ChevronRight size={17} />
+          <b>{x.after === "" ? "未填写" : x.after}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+function HistoryPanel({
+  ws,
+  restore,
+  disabled,
+}: {
+  ws: Workspace;
+  restore: (n: number) => void;
+  disabled: boolean;
+}) {
+  const [list, setList] = useState<Revision[]>([]);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState(Math.max(1, ws.version - 1));
+  useEffect(() => {
+    let stale = false;
+    revisions(ws)
+      .then((items) => {
+        if (!stale) setList(items);
+      })
+      .catch(() => {
+        if (!stale) setError("角色状态已更新，请刷新后再查看历史。");
+      });
+    return () => {
+      stale = true;
+    };
+  }, [ws]);
+  const chosen = list[selected - 1];
+  if (error) return <p role="alert">{error}</p>;
+  if (!chosen) return <p>正在读取版本…</p>;
+  const isHead = selected === ws.version;
+  return (
+    <div className="historyGrid">
+      <section>
+        <h2>版本历史</h2>
+        {list
+          .map((r, i) => (
+            <button
+              className="versionRow"
+              key={i}
+              aria-pressed={selected === i + 1}
+              onClick={() => setSelected(i + 1)}
+            >
+              <b>V{i + 1}</b>
+              <span>
+                {r.restoredFrom
+                  ? "恢复自 V" + r.restoredFrom
+                  : i
+                    ? "编辑提交"
+                    : "初始版本"}
+                {i + 1 === ws.version ? " · 当前" : ""}
+                <small>
+                  {r.at ? new Date(r.at).toLocaleString("zh-CN") : "早期存档"}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+          ))
+          .reverse()}
+      </section>
+      <section>
+        <h2>
+          {isHead
+            ? "当前版本 V" + selected
+            : "从当前 V" + ws.version + " 恢复到 V" + selected + " 的变化"}
+        </h2>
+        {!isHead && <Diff before={ws.draft} after={chosen.draft} />}
+        <h3>V{selected} 的角色数据</h3>
+        <dl>
+          {chosen.draft.snapshot.fields.map((f, i) => (
+            <div key={i}>
+              <dt>{f.label}</dt>
+              <dd>{f.value || "—"}</dd>
+            </div>
+          ))}
+          {chosen.draft.snapshot.skills.map((x) => (
+            <div key={x.id}>
+              <dt>{x.name}</dt>
+              <dd>{x.total}</dd>
+            </div>
+          ))}
+        </dl>
+        {!isHead && (
+          <>
+            <p>恢复会创建 V{ws.version + 1}，所有已有版本都会保留。</p>
+            <button
+              className="primary"
+              disabled={disabled}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "将 V" +
+                      selected +
+                      " 的数据恢复为新版本 V" +
+                      (ws.version + 1) +
+                      "？",
+                  )
+                )
+                  restore(selected);
+              }}
+            >
+              <RotateCcw />
+              恢复为 V{ws.version + 1}
+            </button>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+type Props = {
+  ws: Workspace;
+  disabled: boolean;
+  back: () => void;
+  edit: () => void;
+  restore: (n: number) => void;
+  readOnly?: boolean;
+};
+export function Character({
+  ws,
+  disabled,
+  back,
+  edit,
+  restore,
+  readOnly,
+}: Props) {
+  const { mod: m, draft: d, version } = ws;
+  const [exporting, setExporting] = useState(false);
+  const [tab, setTab] = useState("角色总览");
+  const [selected, setSelected] = useState(0);
+  const { fields, skills, remaining } = d.snapshot;
+  const skill = skills[selected];
+  const choice = m.tables.choices.find(
+    (c) => c.id === d.inputs[m.rules.choice],
+  );
+  const stat = m.model.fields.find((f) => f.id === m.rules.roll.target)!;
+  const pool = m.rules.pool;
+  const [roll] = d.rolls;
+  const name = fields[0].value || "未命名角色";
+  return (
+    <div className="characterPage">
+      <div className="roleTop">
+        <button aria-label="返回工作区" disabled={disabled} onClick={back}>
+          <ArrowLeft />
+          工作区
+        </button>
+        <span className="space" />
+        {!readOnly && (
+          <button disabled={disabled} onClick={edit}>
+            <Pencil />
+            编辑角色
+          </button>
+        )}
+        <button
+          className="primary"
+          disabled={disabled}
+          onClick={() => setExporting(true)}
+        >
+          <Download />
+          导出可填 PDF
+        </button>
+      </div>
+      {exporting && <ExportDialog ws={ws} close={() => setExporting(false)} />}
+      {readOnly && (
+        <p role="status">
+          {navigator.locks
+            ? "另一窗口正在编辑。这里显示正式版本。关闭编辑窗口后，刷新此页可以继续编辑。"
+            : "此浏览器无法锁定编辑草稿。请使用支持 Web Locks 的浏览器打开本机或 HTTPS 站点。"}
+        </p>
+      )}
+      <article className="roleCover">
+        <strong>
+          <Sparkles size={18} />
+          {m.manifest.name}
+        </strong>
+        <div className="row">
+          <h1>{name}</h1>
+          <span>正式版 V{version}</span>
+        </div>
+        <small>
+          {choice?.name} · 规则 v{m.lock.version}
+        </small>
+      </article>
+      <div className="roleTabs">
+        {["角色总览", "角色资料", "版本历史"].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            {t === "版本历史" && <History />}
+            {t}
+          </button>
+        ))}
+      </div>
+      {tab === "角色总览" && (
+        <div className="roleGrid">
+          <section className="rollBox">
+            <div className="row">
+              <h2>{stat.label}</h2>
+              <span className="space" />
+              <small>{m.rules.roll.expression}</small>
+            </div>
+            <div className="resultCircle">
+              <strong>{roll?.total ?? "—"}</strong>
+              <small>{roll ? "已确认" : "未投掷"}</small>
+            </div>
+            <div className="dieList">
+              {roll?.faces.map((x, i) => (
+                <b key={i}>{x}</b>
+              ))}
+            </div>
+            <small>掷骰记录 · {d.rolls.length} 次</small>
+          </section>
+          <section>
+            <div className="row">
+              <h2>技能</h2>
+              <span className="space" />
+              <small>
+                {pool.label} {pool.budget - remaining} / {pool.budget}
+              </small>
+            </div>
+            {skills.map((s, i) => (
+              <button
+                key={s.id}
+                className="skillChoice"
+                aria-pressed={i === selected}
+                onClick={() => setSelected(i)}
+              >
+                <BookOpen />
+                <span>
+                  {s.name}
+                  <small>{s.description}</small>
+                </span>
+                <strong>{s.total}</strong>
+                <ChevronRight />
+              </button>
+            ))}
+          </section>
+          <section aria-live="polite" className="breakdown">
+            <h2>
+              <Layers3 size={19} />
+              {skill.name}的数值来源
+            </h2>
+            <dl>
+              <div>
+                <dt>技能基础值</dt>
+                <dd>{skill.base}</dd>
+              </div>
+              {skill.sources.map((source, i) => (
+                <div key={i}>
+                  <dt>
+                    {m.tables.choices.some((c) => c.id === source.source)
+                      ? m.tables.choices.find((c) => c.id === source.source)
+                          ?.name + " · 身份修正"
+                      : m.rules.modifiers?.find((r) => r.id === source.source)
+                          ?.label + " · 条件加值"}
+                  </dt>
+                  <dd>
+                    {source.add > 0 ? "+" : ""}
+                    {source.add}
+                  </dd>
+                </div>
+              ))}
+              <div>
+                <dt>{pool.label}投入</dt>
+                <dd>+{skill.spent}</dd>
+              </div>
+              <div>
+                <dt>最终值</dt>
+                <dd>{skill.total}</dd>
+              </div>
+            </dl>
+            <small>{skill.id}</small>
+          </section>
+        </div>
+      )}
+      {tab === "角色资料" && (
+        <section>
+          <h2>角色资料</h2>
+          <dl>
+            {fields.map((f, i) => (
+              <div key={i}>
+                <dt>{f.label}</dt>
+                <dd>{f.value ?? "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          <h3>锁定规则</h3>
+          <small>
+            {m.lock.id} · v{m.lock.version}
+          </small>
+          <small>SHA-256　{m.lock.digest}</small>
+        </section>
+      )}
+      {tab === "版本历史" && (
+        <HistoryPanel
+          ws={ws}
+          disabled={disabled || !!readOnly}
+          restore={restore}
+        />
+      )}
+    </div>
+  );
+}

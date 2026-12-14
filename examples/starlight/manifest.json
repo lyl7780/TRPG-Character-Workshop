@@ -1,0 +1,26 @@
+{
+  "kind": "base",
+  "id": "org.tcw.starlight",
+  "name": "星灯档案",
+  "version": "1.0.0",
+  "specVersion": "0.1.0",
+  "defaultLocale": "zh-CN",
+  "license": "Apache-2.0",
+  "description": "在山巅天文台，追踪消失的星光。",
+  "requires": [],
+  "entries": [
+    {
+      "id": "create",
+      "type": "create",
+      "flow": "flow.create"
+    }
+  ],
+  "files": {
+    "model": "schema/character.json",
+    "tables": "data/index.json",
+    "rules": "rules/index.json",
+    "flows": "flows/index.json",
+    "pages": "pages/index.json",
+    "pdf": "pdf/index.json"
+  }
+}

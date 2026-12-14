@@ -1,0 +1,494 @@
+import Dexie, { type Table } from "dexie";
+import {
+  type Draft,
+  type Request,
+  create,
+  dispatch,
+  editRoute,
+  current,
+  verifyDraft,
+} from "./engine";
+import type { Mod } from "./contracts";
+import { loadMod } from "./loader";
+import { randomFace, evaluateDice, type DiceRecord } from "./dice";
+import {
+  type Backup,
+  verifyBackup,
+  packCharacter,
+  verifyCharacter,
+} from "./backup";
+
+import {
+  appendRevision,
+  editDraft,
+  revisionList,
+  type Timeline,
+  type Revision,
+} from "./revisions";
+type Journal = Timeline & { editToken?: string };
+export type Workspace = {
+  mod: Mod;
+  draft: Draft;
+  version: number;
+  editToken?: string;
+  base?: Draft;
+};
+export type Location = "current" | "archive" | "trash";
+type Organizer = {
+  location: Location;
+  favorite: boolean;
+  alias?: string;
+  tags?: string[];
+};
+const defaults: Organizer = { location: "current", favorite: false };
+
+export type Entry = Mod["lock"] & {
+  name: string;
+  description: string;
+  license: string;
+  steps: { node: string; label: string }[];
+};
+export type Card = Organizer & {
+  draft: Draft;
+  final: boolean;
+  version: number;
+  touched: number;
+};
+export type ToolRoll = DiceRecord & { id?: number; at: number };
+const db = new Dexie("tcw-m0") as Dexie & {
+  journals: Table<Journal, string>;
+  organizer: Table<Organizer, string>;
+  packages: Table<Uint8Array, string>;
+  drafts: Table<Draft, string>;
+  versions: Table<Draft, string>;
+  active: Table<string, string>;
+  catalog: Table<Entry, string>;
+  recent: Table<number, string>;
+  dice: Table<ToolRoll, number>;
+};
+db.version(1).stores({
+  packages: "",
+  drafts: "draftId",
+  versions: "draftId",
+  active: "",
+});
+db.version(2).stores({
+  catalog: "digest,[id+version]",
+  recent: "",
+  dice: "++id",
+});
+
+db.version(3).stores({ journals: "", organizer: "" });
+function numberOf(head: Draft | undefined, j?: Journal) {
+  return head ? (j?.past.length ?? 0) + 1 : 0;
+}
+
+export async function organize(id: string, change: Partial<Organizer>) {
+  await db.transaction("rw", db.organizer, db.active, async () => {
+    const old = (await db.organizer.get(id)) ?? defaults;
+    await db.organizer.put({ ...old, ...change }, id);
+    if (
+      change.location &&
+      change.location !== "current" &&
+      (await db.active.get("last")) === id
+    )
+      await db.active.delete("last");
+  });
+}
+
+function entry(m: Mod): Entry {
+  const { name, description, license } = m.manifest;
+  const steps = editRoute(m).map(({ id, title }) => ({
+    node: id,
+    label: title,
+  }));
+  return { ...m.lock, name, description, license, steps };
+}
+export async function library() {
+  const known = new Set(await db.catalog.toCollection().primaryKeys());
+  const warnings: string[] = [];
+  // Older databases have the actual locked packages but no searchable index.
+  for (const key of await db.packages.toCollection().primaryKeys()) {
+    if (known.has(key)) continue;
+    try {
+      const mod = await installed(key);
+      await db.transaction("rw", db.packages, db.catalog, async () => {
+        if (await db.packages.get(key)) await db.catalog.put(entry(mod));
+      });
+    } catch {
+      warnings.push("无法读取原规则包 " + key.slice(0, 12) + "，已保留存档。");
+    }
+  }
+  return db.transaction(
+    "r",
+    [db.catalog, db.drafts, db.versions, db.recent, db.journals, db.organizer],
+    async () => {
+      const drafts = await db.drafts.toArray();
+      const heads = new Map(
+        (await db.versions.toArray()).map((d) => [d.draftId, d]),
+      );
+      const ids = [
+        ...new Set([...drafts.map((d) => d.draftId), ...heads.keys()]),
+      ];
+      const pending = new Map(drafts.map((d) => [d.draftId, d]));
+      const journals = await db.journals.bulkGet(ids);
+      const labels = await db.organizer.bulkGet(ids);
+      const cards: Card[] = ids.map((id, i) => {
+        const head = heads.get(id);
+        return {
+          ...(labels[i] ?? defaults),
+          draft: pending.get(id) ?? head!,
+          final: !pending.has(id),
+          version: numberOf(head, journals[i]),
+          touched: 0,
+        };
+      });
+      const times = await db.recent.bulkGet(cards.map((c) => c.draft.draftId));
+      cards.forEach((card, i) => (card.touched = times[i] ?? 0));
+      const entries = await db.catalog.toArray();
+      entries.sort(
+        (a, b) =>
+          a.id.localeCompare(b.id) ||
+          b.version.localeCompare(a.version, "en", { numeric: true }),
+      );
+      return {
+        entries,
+        cards: cards.sort((a, b) => b.touched - a.touched),
+        warnings,
+      };
+    },
+  );
+}
+export async function installed(digest: string) {
+  const data = await db.packages.get(digest);
+  if (!data) throw Error("MOD_LOCK");
+  const mod = await loadMod(data);
+  if (mod.lock.digest !== digest) throw Error("MOD_LOCK");
+  return mod;
+}
+async function storePackage(mod: Mod, data: Uint8Array) {
+  const item = entry(mod);
+  const matches = await db.catalog
+    .where("[id+version]")
+    .equals([item.id, item.version])
+    .toArray();
+  if (
+    matches.some((x) => x.digest !== item.digest) &&
+    !matches.some((x) => x.digest === item.digest)
+  )
+    throw Error("同一 ID 和版本已有不同内容。请使用新的版本号，原规则已保留。");
+  await db.packages.put(data, item.digest);
+  await db.catalog.put(item);
+}
+export async function install(data: Uint8Array) {
+  const mod = await loadMod(data);
+  await db.transaction("rw", db.packages, db.catalog, () =>
+    storePackage(mod, data),
+  );
+  return mod.lock;
+}
+export async function removePackage(digest: string) {
+  await db.transaction(
+    "rw",
+    db.catalog,
+    db.packages,
+    db.drafts,
+    db.versions,
+    async () => {
+      for (const table of [db.drafts, db.versions]) {
+        if (await table.filter((d) => d.lock.digest === digest).first())
+          throw Error("有角色正在使用此版本，请保留规则包。");
+      }
+      await db.catalog.delete(digest);
+      await db.packages.delete(digest);
+    },
+  );
+}
+export async function leave() {
+  await db.active.delete("last");
+}
+
+export async function restore(id?: string): Promise<Workspace | undefined> {
+  const key = id ?? (await db.active.get("last"));
+  if (!key) return;
+  const { pending, head, journal } = await db.transaction(
+    "r",
+    db.drafts,
+    db.versions,
+    db.journals,
+    db.organizer,
+    async () => {
+      if ((await db.organizer.get(key))?.location === "trash")
+        throw Error("角色已移入回收站，请先还原。");
+      return {
+        pending: await db.drafts.get(key),
+        head: await db.versions.get(key),
+        journal: await db.journals.get(key),
+      };
+    },
+  );
+  const draft = pending ?? head;
+  if (!draft) throw Error("SAVE_MISSING");
+  const mod = await installed(draft.lock.digest);
+  if (pending) verifyCharacter(mod, pending, false);
+  if (head) verifyCharacter(mod, head, true);
+  if (!!journal?.editToken !== !!(pending && head))
+    throw Error("编辑草稿与正式版本不匹配");
+  await db.transaction("rw", db.active, db.recent, async () => {
+    await db.active.put(key, "last");
+    await db.recent.put(Date.now(), key);
+  });
+  return {
+    mod,
+    draft,
+    version: numberOf(head, journal),
+    editToken: journal?.editToken,
+    base: pending ? head : undefined,
+  };
+}
+export async function start(digest: string): Promise<Workspace> {
+  const mod = await installed(digest);
+  const draft = create(mod, crypto.randomUUID());
+  await db.transaction(
+    "rw",
+    [db.packages, db.drafts, db.active, db.recent],
+    async () => {
+      if (!(await db.packages.get(digest))) throw Error("MOD_LOCK");
+      await db.drafts.add(draft);
+      await db.active.put(draft.draftId, "last");
+      await db.recent.put(Date.now(), draft.draftId);
+    },
+  );
+  return { mod, draft, version: 0 };
+}
+export async function backup(id: string, includeRules: boolean) {
+  return db.transaction(
+    "r",
+    db.drafts,
+    db.versions,
+    db.journals,
+    db.packages,
+    async () => {
+      const pending = await db.drafts.get(id);
+      const head = await db.versions.get(id);
+      const d = pending ?? head;
+      if (!d) throw Error("SAVE_MISSING");
+      const bytes = includeRules
+        ? await db.packages.get(d.lock.digest)
+        : undefined;
+      if (includeRules && !bytes) throw Error("MOD_LOCK");
+      const j = await db.journals.get(id);
+      const ancestors =
+        includeRules && head
+          ? pending
+            ? revisionList(head, j)
+            : (j?.past ?? [])
+          : [];
+      return packCharacter(
+        d,
+        !pending,
+        bytes,
+        ancestors.length
+          ? { ancestors, stamp: pending ? undefined : j?.head }
+          : undefined,
+      );
+    },
+  );
+}
+
+async function insertCopy(
+  d: Draft,
+  final: boolean,
+  records: Revision[] = [],
+  stamp?: Timeline["head"],
+) {
+  const id = crypto.randomUUID();
+  const copy = (src: Draft): Draft => ({ ...src, draftId: id, receipts: {} });
+  const draft = copy(d);
+  const past = records.map((r) => ({ ...r, draft: copy(r.draft) }));
+  const head = final
+    ? { draft, ...stamp, at: stamp?.at ?? Date.now() }
+    : past.pop();
+  if (!final) await db.drafts.add(draft);
+  if (head) {
+    await db.versions.add(head.draft);
+    const { at, restoredFrom } = head;
+    await db.journals.add(
+      {
+        past,
+        head: { at, restoredFrom },
+        editToken: final ? undefined : crypto.randomUUID(),
+      },
+      id,
+    );
+  }
+  await db.recent.put(Date.now(), id);
+  return id;
+}
+export async function duplicate(id: string) {
+  return db.transaction("rw", characterTables, async () => {
+    const pending = await db.drafts.get(id);
+    const src = pending ?? (await db.versions.get(id));
+    if (!src) throw Error("SAVE_MISSING");
+    const label = String(src.snapshot.fields[0]?.value || "未命名角色");
+    const used = new Set((await db.organizer.toArray()).map((o) => o.alias));
+    let n = 1;
+    const prefix = label.slice(0, 28) + " · 副本 ";
+    while (used.has(prefix + n)) n++;
+    const newId = await insertCopy(src, !pending);
+    await db.organizer.add({ ...defaults, alias: prefix + n }, newId);
+    return newId;
+  });
+}
+export async function importCopy(data: Backup) {
+  const key = data.draft.lock.digest;
+  const bytes = data.bytes ?? (await db.packages.get(key));
+  const mod = bytes ? await verifyBackup(data, bytes) : undefined;
+  await db.transaction(
+    "rw",
+    [db.packages, db.catalog, db.drafts, db.versions, db.journals, db.recent],
+    async () => {
+      if (data.bytes && mod) await storePackage(mod, data.bytes);
+      if (!data.bytes && bytes && !(await db.catalog.get(key)))
+        throw Error("MOD_LOCK");
+      await insertCopy(
+        data.draft,
+        data.final,
+        data.history?.ancestors,
+        data.history?.stamp,
+      );
+    },
+  );
+}
+export async function history() {
+  return db.dice.orderBy("id").reverse().limit(50).toArray();
+}
+export async function rollTool(expression: string) {
+  const record = evaluateDice(expression);
+  await db.transaction("rw", db.dice, async () => {
+    await db.dice.add({ ...record, at: Date.now() });
+    const old = await db.dice.orderBy("id").reverse().offset(50).primaryKeys();
+    if (old.length) await db.dice.bulkDelete(old);
+  });
+  return history();
+}
+// Every change of the formal head checks the version and edit session inside
+// the same transaction as the history append and draft removal.
+const characterTables = [
+  db.drafts,
+  db.versions,
+  db.journals,
+  db.recent,
+  db.organizer,
+];
+async function loadState(ws: Workspace) {
+  const id = ws.draft.draftId;
+  if ((await db.organizer.get(id))?.location === "trash")
+    throw Error("角色已移入回收站，请先还原。");
+  const head = await db.versions.get(id);
+  const journal = await db.journals.get(id);
+  const draft = await db.drafts.get(id);
+  if (
+    ws.version !== numberOf(head, journal) ||
+    ws.editToken !== journal?.editToken
+  )
+    throw Error("SAVE_REV_CONFLICT");
+  return { id, head, journal, draft };
+}
+export async function beginEdit(ws: Workspace): Promise<Workspace> {
+  return db.transaction("rw", characterTables, async () => {
+    const { id, head, journal, draft } = await loadState(ws);
+    if (!head || draft) throw Error("SAVE_REV_CONFLICT");
+    verifyCharacter(ws.mod, head, true);
+    const editToken = crypto.randomUUID();
+    const copy = editDraft(ws.mod, head);
+    await db.drafts.add(copy);
+    await db.journals.put({ past: [], ...journal, editToken }, id);
+    return { ...ws, draft: copy, base: head, editToken };
+  });
+}
+export async function cancelEdit(ws: Workspace): Promise<Workspace> {
+  return db.transaction("rw", characterTables, async () => {
+    const { id, head, journal, draft } = await loadState(ws);
+    if (!head || !journal?.editToken || draft?.revision !== ws.draft.revision)
+      throw Error("SAVE_REV_CONFLICT");
+    await db.drafts.delete(id);
+    await db.journals.put({ ...journal, editToken: undefined }, id);
+    return { mod: ws.mod, draft: head, version: ws.version };
+  });
+}
+export async function revisions(ws: Workspace) {
+  return db.transaction("r", characterTables, async () => {
+    const { head, journal } = await loadState(ws);
+    if (!head) throw Error("SAVE_MISSING");
+    return revisionList(head, journal);
+  });
+}
+export async function restoreRevision(
+  ws: Workspace,
+  number: number,
+): Promise<Workspace> {
+  return db.transaction("rw", characterTables, async () => {
+    const { id, head, journal, draft } = await loadState(ws);
+    const source = journal?.past[number - 1]?.draft;
+    if (!head || !source || draft) throw Error("SAVE_REV_CONFLICT");
+    verifyCharacter(ws.mod, source, true);
+    const copy = { ...source, receipts: {}, revision: head.revision + 1 };
+    await db.journals.put(
+      appendRevision(head, journal, Date.now(), number),
+      id,
+    );
+    await db.versions.put(copy);
+    await db.recent.put(Date.now(), id);
+    return { mod: ws.mod, draft: copy, version: ws.version + 1 };
+  });
+}
+export async function commit(
+  ws: Workspace,
+  request: Request,
+): Promise<Workspace> {
+  return db.transaction("rw", characterTables, async () => {
+    const { mod } = ws;
+    // A retried final confirmation may arrive after the draft was removed.
+    // Only reuse a matching receipt on the immediately following formal head.
+    if (request.draftId !== ws.draft.draftId) throw Error("SAVE_REV_CONFLICT");
+    if (request.action === "exit") {
+      const saved = await db.versions.get(request.draftId);
+      if (saved && Object.hasOwn(saved.receipts, request.actionId)) {
+        const version = numberOf(saved, await db.journals.get(request.draftId));
+        if (
+          version === ws.version + 1 &&
+          saved.receipts[request.actionId].result.revision === saved.revision
+        ) {
+          dispatch(mod, saved, request, randomFace);
+          return { mod, draft: saved, version };
+        }
+      }
+    }
+    const { id, head, journal, draft: prior } = await loadState(ws);
+    if (!prior || id !== request.draftId) throw Error("SAVE_REV_CONFLICT");
+    verifyDraft(mod, prior);
+    const { draft } = dispatch(
+      mod,
+      prior,
+      request,
+      randomFace,
+      Boolean(head && journal?.editToken),
+    );
+    if (draft === prior) return { ...ws, draft };
+    const at = Date.now();
+    await db.recent.put(at, id);
+    if (current(mod, draft).node.type !== "end") {
+      await db.drafts.put(draft);
+      return { ...ws, draft };
+    }
+    verifyCharacter(mod, draft, true);
+    await db.journals.put(
+      head ? appendRevision(head, journal, at) : { past: [], head: { at } },
+      id,
+    );
+    await db.versions.put(draft);
+    await db.drafts.delete(id);
+    return { mod, draft, version: ws.version + 1 };
+  });
+}

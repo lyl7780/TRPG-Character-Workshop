@@ -1,0 +1,581 @@
+.workshop {
+  min-height: 100vh;
+  overflow-wrap: anywhere;
+}
+.workshop button,
+.workshop .hero,
+.workshop .person {
+  scroll-margin-bottom: 100px;
+}
+
+.workshop header > div {
+  max-width: 1280px;
+  width: 94%;
+}
+.workshop [role="navigation"],
+.headRow,
+.shelf,
+.controls,
+.search,
+.presets,
+.faces,
+.toggles,
+.backupActions,
+.kicker,
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.workshop [role="navigation"] {
+  margin-left: 38px;
+  align-self: stretch;
+  gap: 20px;
+}
+.workshop [role="navigation"] button,
+.workshop .link {
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  font-weight: 500;
+  padding: 0 6px;
+}
+.workshop [role="navigation"] button {
+  height: 100%;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 3px 10px 0;
+  font-size: 16px;
+}
+.workshop [role="navigation"] svg {
+  display: none;
+}
+.workshop [role="navigation"] button[aria-current],
+.workshop [role="navigation"] button:hover,
+.workshop .link:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.workshop [role="navigation"] button[aria-current] {
+  font-weight: bold;
+}
+.headRow {
+  margin: 34px 0 24px;
+}
+.headRow h1 {
+  font-size: 32px;
+}
+.hero {
+  background: #172336 url("/observatory.svg") center/cover no-repeat;
+  border: 1px solid #394658;
+  border-radius: 16px;
+  min-height: 275px;
+  padding: 30px 42px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+}
+.kicker {
+  font-weight: bold;
+  color: var(--gold);
+  gap: 9px;
+}
+.hero h2 {
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.3;
+  margin: 16px 0 0;
+  max-width: 55%;
+}
+.hero p {
+  margin: 10px 0 22px;
+  color: #d2dae6;
+  max-width: 56%;
+}
+.hero progress {
+  accent-color: var(--gold);
+  width: min(360px, 70%);
+  height: 8px;
+  margin: 0 0 22px;
+  border: none;
+  border-radius: 6px;
+  background: #303e52;
+  overflow: hidden;
+}
+.hero progress::-webkit-progress-bar {
+  background: #303e52;
+}
+.hero progress::-webkit-progress-value {
+  background: var(--gold);
+  border-radius: 6px;
+}
+.hero .row {
+  flex-wrap: wrap;
+}
+.shelf {
+  margin: 30px 0 15px;
+}
+.tileGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.person,
+.ruleTile,
+.shortcut,
+.empty {
+  background: #1b2230;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  gap: 14px;
+  color: #aebacf;
+  border-style: dashed;
+  background: #171c26;
+}
+.empty svg {
+  flex: none;
+}
+.person:hover,
+.ruleTile:hover {
+  border-color: #756340;
+}
+.character {
+  width: 100%;
+  align-items: stretch;
+  text-align: left;
+  padding: 0;
+  min-height: 142px;
+  gap: 0;
+  background: transparent;
+  border: none;
+  justify-content: flex-start;
+  position: relative;
+}
+.character:focus-visible {
+  outline-offset: -3px;
+}
+.portrait {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32%;
+  background: #283a51 url("/cover.svg") 23% center/cover no-repeat;
+}
+.portrait svg {
+  display: none;
+}
+.hue1 {
+  filter: hue-rotate(60deg);
+  background-position: 75% center;
+}
+.hue2 {
+  filter: hue-rotate(-35deg);
+  background-position: 46% center;
+}
+.characterBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 14px;
+}
+.characterBody b {
+  padding-right: 42px;
+  font-size: 20px;
+}
+.characterBody small:last-child {
+  margin-top: auto;
+}
+.badge {
+  position: absolute;
+  right: 12px;
+  top: 22px;
+  font-size: 12px;
+  color: var(--gold);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #3c3428;
+}
+.backupBtn {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--edge);
+  color: #c5d2e2;
+}
+.backupBtn:hover {
+  color: var(--gold);
+}
+.shortcut {
+  padding: 18px;
+  gap: 12px;
+  font-size: 16px;
+  min-height: 74px;
+  text-align: left;
+}
+.shortcut svg:first-child {
+  color: #f0c789;
+  background: #473929;
+  padding: 8px;
+  border-radius: 9px;
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.shortcut:nth-child(even) svg:first-child {
+  color: #84cad0;
+  background: #1b3a46;
+}
+.ruleTile,
+.ruleBody {
+  display: flex;
+  flex-direction: column;
+}
+.ruleTile img,
+.genericArt {
+  width: 100%;
+  aspect-ratio: 15/7;
+  display: block;
+  object-fit: cover;
+}
+.genericArt {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 70% 80%, #4f6982, #243344 65%);
+  color: #f1d192;
+}
+.ruleBody {
+  padding: 18px 20px;
+  flex: 1;
+}
+.ruleBody > small {
+  margin-top: auto;
+}
+.ruleBody p {
+  margin: 8px 0 18px;
+}
+.ruleBody .row:last-child {
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.search {
+  position: relative;
+  width: min(400px, 100%);
+}
+.search svg {
+  position: absolute;
+  left: 14px;
+  color: var(--dim);
+  width: 18px;
+}
+.search input:not([hidden]) {
+  padding-left: 44px;
+  margin: 0;
+}
+.controls {
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.toggles {
+  gap: 8px;
+}
+.toggles button[aria-pressed="true"],
+.presets button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.workshop dialog {
+  padding: 26px;
+  width: min(92%, 520px);
+  border-radius: 14px;
+  border: 1px solid #465366;
+  background: #1b2230;
+  color: inherit;
+  max-height: 88dvh;
+}
+.workshop dialog::backdrop {
+  background: #050912ae;
+  backdrop-filter: blur(4px);
+}
+.workshop dialog h3 {
+  margin-bottom: 8px;
+}
+.workshop dialog small {
+  display: block;
+}
+.backupActions {
+  align-items: stretch;
+  flex-direction: column;
+}
+.notice {
+  color: #88d3b6;
+}
+.diceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.diceGrid label {
+  margin: 0 0 8px;
+}
+.diceGrid input:not([hidden]) {
+  margin: 0;
+  font:
+    20px/1.4 Consolas,
+    monospace;
+  min-width: 0;
+}
+.diceGrid form button {
+  flex: none;
+}
+.presets,
+.faces {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.presets button {
+  min-width: 48px;
+  font:
+    16px Consolas,
+    monospace;
+  padding: 8px 12px;
+}
+.diceResult {
+  padding: 22px 14px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at top, #26384d, #141c29);
+  margin: 24px 0 14px;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+}
+.diceResult output {
+  font-size: 52px;
+  font-weight: bold;
+  line-height: 1.25;
+  max-width: 100%;
+}
+.faces {
+  color: var(--dim);
+  justify-content: center;
+}
+.faces b {
+  font-size: 18px;
+  color: white;
+  display: grid;
+  place-items: center;
+  border: 1px solid #626f85;
+  border-radius: 8px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 6px;
+}
+.faces .drop {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.diceGrid details {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+}
+.diceGrid summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.diceGrid summary b {
+  float: right;
+  color: var(--gold);
+}
+.diceGrid details p {
+  font-size: 14px;
+}
+.diceGrid aside {
+  max-height: 650px;
+  overflow: auto;
+}
+@media (max-width: 990px) {
+  .tileGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workshop [role="navigation"] {
+    margin-left: 8px;
+    gap: 10px;
+  }
+  .hero {
+    background-position: 65% center;
+  }
+}
+@media (max-width: 780px) {
+  .workshop {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .workshop [role="navigation"] {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    justify-content: space-around;
+    z-index: 5;
+    background: #181d26;
+    margin: 0;
+    gap: 0;
+    border-top: 1px solid var(--edge);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .workshop [role="navigation"] button {
+    font-size: 12px;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 0 6px;
+    flex: 1;
+  }
+  .workshop [role="navigation"] svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+  }
+  .headRow {
+    margin: 22px 0 16px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .headRow button {
+    font-size: 13px;
+    padding: 8px;
+    gap: 5px;
+  }
+  .headRow h1 {
+    font-size: 21px;
+  }
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-size: auto 83%;
+    background-position: 82% top;
+    padding: 22px 18px;
+    min-height: 226px;
+    justify-content: flex-end;
+  }
+  .hero:before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(0deg, #172336 19%, #172336e8 39%, #17233611 90%),
+      linear-gradient(90deg, #172336ce, transparent 90%);
+  }
+  .hero h2,
+  .hero p {
+    max-width: 100%;
+  }
+  .hero h2 {
+    font-size: 23px;
+    margin-top: 24px;
+  }
+  .hero p {
+    font-size: 14px;
+    margin: 6px 0 14px;
+  }
+  .hero progress {
+    height: 5px;
+    margin-bottom: 16px;
+  }
+  .hero .row {
+    gap: 8px;
+  }
+  .hero button {
+    padding: 9px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .shelf {
+    margin: 22px 0 10px;
+  }
+  .tileGrid,
+  .diceGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .empty {
+    font-size: 14px;
+    padding: 20px;
+  }
+  .character {
+    min-height: 118px;
+  }
+  .portrait {
+    width: 27%;
+  }
+  .characterBody {
+    padding: 14px;
+  }
+  .badge {
+    top: 15px;
+  }
+  .shortcut {
+    min-height: 64px;
+    padding: 12px 16px;
+  }
+  .workshop dialog {
+    padding: 18px;
+  }
+  .diceResult output {
+    font-size: 38px;
+  }
+}
+.storageHelp {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.storageHelp summary {
+  cursor: pointer;
+}
+.storageHelp[open] summary {
+  color: var(--gold);
+}
+.storageHelp p {
+  margin: 8px 0;
+  max-width: 62em;
+}
+.workshop footer:has(.storageHelp) {
+  align-items: baseline;
+}
+.workshop footer:has(.storageHelp) svg {
+  align-self: flex-start;
+  flex: none;
+}
+.workshop .studioEntry {
+  color: var(--gold);
+  border-color: #655138;
+  background: #302921;
+  min-height: 36px;
+  padding: 5px 12px;
+}
+@media (max-width: 780px) {
+  .workshop .studioEntry {
+    padding: 4px 8px;
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (min-width: 781px) and (max-width: 870px) {
+  .workshop [role="navigation"] button {
+    padding-inline: 5px;
+  }
+}

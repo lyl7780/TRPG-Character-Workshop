@@ -1,0 +1,63 @@
+import { type Draft, create } from "./engine";
+import type { Mod } from "./contracts";
+
+export type Stamp = { at: number; restoredFrom?: number };
+export type Revision = Stamp & { draft: Draft };
+export type Timeline = { past: Revision[]; head?: Stamp };
+export type Change = {
+  label: string;
+  before: string | number;
+  after: string | number;
+};
+
+export function editDraft(mod: Mod, head: Draft): Draft {
+  const fresh = create(mod, head.draftId);
+  return {
+    ...structuredClone(head),
+    node: fresh.node,
+    path: fresh.path,
+    receipts: {},
+    revision: head.revision + 1,
+  };
+}
+
+export function changes(before: Draft, after: Draft): Change[] {
+  const old = before.snapshot,
+    next = after.snapshot;
+  const rows: Change[] = [];
+  function compare(
+    label: string,
+    a: string | number | undefined,
+    b: string | number | undefined,
+  ) {
+    if ((a ?? "") !== (b ?? ""))
+      rows.push({ label, before: a ?? "", after: b ?? "" });
+  }
+  next.fields.forEach((field, i) =>
+    compare(field.label, old.fields[i]?.value, field.value),
+  );
+  for (const skill of next.skills) {
+    const prior = old.skills.find((s) => s.id === skill.id);
+    compare(skill.name + " · 投入", prior?.spent, skill.spent);
+    compare(skill.name + " · 最终值", prior?.total, skill.total);
+  }
+  return rows;
+}
+
+export function revisionList(head: Draft, timeline?: Timeline): Revision[] {
+  return [...(timeline?.past ?? []), { at: 0, ...timeline?.head, draft: head }];
+}
+export function appendRevision(
+  head: Draft,
+  prior: Timeline | undefined,
+  at: number,
+  restoredFrom?: number,
+): Timeline {
+  const past = revisionList(head, prior);
+  // Only the live head needs its retry receipts.
+  past[past.length - 1] = {
+    ...past[past.length - 1],
+    draft: { ...head, receipts: {} },
+  };
+  return { past, head: restoredFrom ? { at, restoredFrom } : { at } };
+}

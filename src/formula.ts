@@ -1,0 +1,203 @@
+import type { Definition } from "./contracts";
+
+export type Modifier = NonNullable<Definition["rules"]["modifiers"]>[number];
+// Maximum absolute values under the MOD schema, including all identity effects.
+const bounds = {
+  roll: 99 * 999,
+  base: 10000,
+  spent: 10000,
+  remaining: 10000,
+  bonus: 240 * 10000,
+};
+export type Inputs = Record<keyof typeof bounds, number>;
+type Numeric = {
+  kind: "number";
+  limit: number;
+  integer: boolean;
+  read: (v: Inputs) => number;
+};
+type Condition = { kind: "condition"; read: (v: Inputs) => boolean };
+type Expr = Numeric | Condition;
+
+const precedence = new Map([
+  ["or", 1],
+  ["||", 1],
+  ["and", 2],
+  ["&&", 2],
+  ...["==", "!=", ">", "<", ">=", "<="].map((s): [string, number] => [s, 3]),
+  ["+", 4],
+  ["-", 4],
+  ["*", 5],
+  ["/", 5],
+]);
+
+// Parse both operands, including short-circuited branches. A divisor must be
+// a positive literal so every approved rule is defined for every legal input.
+function parse(text: string, field: string): Expr {
+  let pos = 0;
+  function fail(reason: string, at = pos): never {
+    throw Error(field + "第 " + (at + 1) + " 位 · " + reason);
+  }
+  if (text.length > 160) fail("最多 160 个字符");
+  function peek() {
+    while (/\s/.test(text[pos] ?? "")) pos++;
+    return (
+      /^(?:[a-zA-Z_]\w*|\d+|>=|<=|==|!=|&&|\|\||.)/.exec(
+        text.slice(pos),
+      )?.[0] ?? ""
+    );
+  }
+  function expect(s: string) {
+    if (peek() !== s) fail("需要 " + s);
+    pos += s.length;
+  }
+  function numeric(e: Expr, at: number) {
+    return e.kind === "number" ? e : fail("这里需要数值", at);
+  }
+  function bool(e: Expr, at: number) {
+    return e.kind === "condition"
+      ? e
+      : fail("需要比较条件，例如 spent >= 2", at);
+  }
+  function number(
+    limit: number,
+    integer: boolean,
+    read: Numeric["read"],
+    at: number,
+  ): Numeric {
+    if (limit > 1e12) fail("数值可能超出范围，请缩小系数", at);
+    return { kind: "number", limit, integer, read };
+  }
+  function atom(): Expr {
+    const token = peek(),
+      at = pos;
+    pos += token.length;
+    if (!token) fail("请补全表达式");
+    if (token === "(") {
+      const e = parseExpr(1);
+      expect(")");
+      return e;
+    }
+    if (token === "!" || token === "not") {
+      const e = bool(parseExpr(3), at);
+      return { kind: "condition", read: (v) => !e.read(v) };
+    }
+    if (token === "-") {
+      const e = numeric(atom(), at);
+      return { ...e, read: (v) => -e.read(v) };
+    }
+    if (/^\d+$/.test(token)) {
+      const value = Number(token);
+      return number(value, true, () => value, at);
+    }
+    if (Object.hasOwn(bounds, token)) {
+      const key = token as keyof Inputs;
+      return number(bounds[key], true, (v) => v[key], at);
+    }
+    if (["floor", "ceil", "min", "max"].includes(token)) {
+      expect("(");
+      const a = numeric(parseExpr(1), at);
+      if (token === "floor" || token === "ceil") {
+        expect(")");
+        return number(
+          Math.ceil(a.limit),
+          true,
+          (v) => Math[token](a.read(v)),
+          at,
+        );
+      }
+      expect(",");
+      const b = numeric(parseExpr(1), at);
+      expect(")");
+      const fn = token === "min" ? Math.min : Math.max;
+      return number(
+        Math.max(a.limit, b.limit),
+        a.integer && b.integer,
+        (v) => fn(a.read(v), b.read(v)),
+        at,
+      );
+    }
+    return fail("无法识别「" + token + "」", at);
+  }
+  function combine(left: Expr, op: string, right: Expr, at: number): Expr {
+    const priority = precedence.get(op)!;
+    if (priority <= 2) {
+      const a = bool(left, at),
+        b = bool(right, at);
+      return {
+        kind: "condition",
+        read: (v) =>
+          priority === 1 ? a.read(v) || b.read(v) : a.read(v) && b.read(v),
+      };
+    }
+    const a = numeric(left, at),
+      b = numeric(right, at);
+    if (priority === 3)
+      return {
+        kind: "condition",
+        read: (v) => {
+          const x = a.read(v),
+            y = b.read(v);
+          switch (op) {
+            case "==":
+              return x === y;
+            case "!=":
+              return x !== y;
+            case ">":
+              return x > y;
+            case "<":
+              return x < y;
+            case ">=":
+              return x >= y;
+            default:
+              return x <= y;
+          }
+        },
+      };
+    const integer = a.integer && b.integer;
+    if (op === "*")
+      return number(
+        a.limit * b.limit,
+        integer,
+        (v) => a.read(v) * b.read(v),
+        at,
+      );
+    if (op === "/")
+      return number(a.limit / b.limit, false, (v) => a.read(v) / b.read(v), at);
+    return number(
+      a.limit + b.limit,
+      integer,
+      (v) => a.read(v) + (op === "+" ? 1 : -1) * b.read(v),
+      at,
+    );
+  }
+  function parseExpr(min: number): Expr {
+    let left = atom();
+    while (true) {
+      const op = peek(),
+        priority = precedence.get(op);
+      if (!priority || priority < min) return left;
+      const at = pos;
+      pos += op.length;
+      if (op === "/" && !/^[1-9]\d*$/.test(peek()))
+        fail("除数须填写正整数常量");
+      left = combine(left, op, parseExpr(priority + 1), at);
+    }
+  }
+  const expression = parseExpr(1);
+  if (peek()) fail("多余的内容，请检查运算符");
+  return expression;
+}
+
+export function compileModifier(rule: Modifier) {
+  const test = parse(rule.when, "条件");
+  if (test.kind !== "condition")
+    throw Error("触发条件需要比较，例如 spent >= 2");
+  const amount = parse(rule.amount, "公式");
+  if (amount.kind !== "number" || !amount.integer)
+    throw Error("加值应为整数，除法请用 floor 或 ceil 取整");
+  return (v: Inputs, identity?: string) =>
+    (!rule.identity || rule.identity === identity) && test.read(v)
+      ? amount.read(v)
+      : undefined;
+}

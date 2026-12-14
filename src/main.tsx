@@ -1,0 +1,316 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { ArrowLeft, HardDrive } from "lucide-react";
+import { PlayerFlow } from "./PlayerFlow";
+import { type Action, current, dispatch } from "./engine";
+import { packCharacter } from "./backup";
+import {
+  type Workspace,
+  restore,
+  commit,
+  leave,
+  beginEdit,
+  cancelEdit,
+  restoreRevision,
+} from "./storage";
+import "./style.css";
+import { Character, useEditLock } from "./Character";
+import { Workshop, saveFile, linkedTab } from "./Workshop";
+
+const messages: Record<string, string> = {
+  SAVE_REV_CONFLICT: "另一窗口已更新角色。请刷新后继续。",
+  POOL_INSUFFICIENT: "剩余点数不足，已保留原分配。",
+  MOD_LOCK: "规则包缺失或内容已改变，请恢复原始版本。",
+};
+function message(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  return messages[msg.split(" ")[0]]
+    ? messages[msg.split(" ")[0]] + " " + msg
+    : msg;
+}
+function App() {
+  const [ws, setWs] = useState<Workspace>();
+  const lock = useEditLock(ws?.editToken);
+
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+
+  const active = useRef<Workspace | undefined>(undefined);
+  const queue = useRef(Promise.resolve());
+  const [pending, setPending] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const retry = useRef<Action[]>([]);
+  useEffect(() => {
+    if (!pending && !failed) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending, failed]);
+  async function open(load: () => Promise<Workspace | undefined>) {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await load();
+
+      active.current = next;
+      setWs(next);
+      setFailed(false);
+      retry.current = [];
+    } catch (e) {
+      setError("无法打开，请检查文件或浏览器存储。" + message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (linkedTab()) setBusy(false);
+    else void open(() => restore());
+  }, []);
+  function send(a: Action) {
+    setPending((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      const now = active.current!;
+      try {
+        if (retry.current.length) {
+          retry.current.push(a);
+          return;
+        }
+        const next = await commit(now, {
+          ...a,
+          draftId: now.draft.draftId,
+          expectedRevision: now.draft.revision,
+          actionId: crypto.randomUUID(),
+        });
+        active.current = next;
+        setWs(active.current);
+        setError("");
+        setFailed(false);
+      } catch (e) {
+        const storage =
+          e instanceof DOMException ||
+          (e instanceof Error && /Error$/.test(e.name) && e.name !== "Error");
+        if (storage || a.action === "input.set") {
+          setFailed(true);
+          retry.current.push(a);
+        }
+        setError(
+          (storage ? "未能保存，请检查存储空间并重试。" : "") + message(e),
+        );
+      } finally {
+        setPending((n) => n - 1);
+      }
+    });
+  }
+  const locked = busy || pending > 0;
+  function emergency() {
+    if (!ws) return;
+    let copy = ws.draft;
+    // Include pending text edits. Never re-execute a failed random action while exporting.
+    for (const action of retry.current) {
+      if (action.action !== "input.set") break;
+      copy = dispatch(
+        ws.mod,
+        copy,
+        {
+          ...action,
+          actionId: crypto.randomUUID(),
+          draftId: copy.draftId,
+          expectedRevision: copy.revision,
+        },
+        () => {
+          throw Error("ROLL_LOCKED");
+        },
+      ).draft;
+    }
+    saveFile(packCharacter(copy, false), "应急草稿");
+  }
+  function home() {
+    if (
+      failed &&
+      !window.confirm("仍有未保存的操作。返回工作区将丢弃这些更改，是否继续？")
+    )
+      return;
+    void open(async () => {
+      await leave();
+      return undefined;
+    });
+  }
+  const header = (
+    <header>
+      <div>
+        <img width="44" height="44" src="./logo.png" alt="" />
+        TRPG 车卡工坊<span className="tag">M2</span>
+        <span className="space" />
+        <small>
+          <HardDrive size={16} />
+          {failed
+            ? "未保存"
+            : pending
+              ? "保存中"
+              : ws
+                ? "已保存到本机"
+                : "本机工作区"}
+        </small>
+      </div>
+    </header>
+  );
+  const alert = error && (
+    <div role="alert">
+      {error}
+      {failed && (
+        <button
+          disabled={locked}
+          onClick={() => retry.current.splice(0).forEach((a) => send(a))}
+        >
+          重试保存
+        </button>
+      )}
+      {failed && (
+        <>
+          <button disabled={locked} onClick={emergency}>
+            导出应急草稿
+          </button>
+          <small>
+            包含上次保存内容及待保存的文本，不含失败的骰点或规则包。
+          </small>
+        </>
+      )}
+    </div>
+  );
+  if (!ws)
+    return busy ? (
+      <main>
+        <p>正在恢复工作区…</p>
+      </main>
+    ) : (
+      <Workshop
+        initialError={error}
+        enter={(next) => {
+          history.replaceState(null, "", location.pathname + location.search);
+          active.current = next;
+          setWs(next);
+          setError("");
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  const { mod: m, draft: d } = ws,
+    { node } = current(m, d);
+  const final = node.type === "end";
+  if (lock === "loading")
+    return (
+      <>
+        {header}
+        <main>
+          <p>正在打开编辑草稿…</p>
+        </main>
+      </>
+    );
+  if (final || lock === "other") {
+    const view = lock === "other" ? { ...ws, draft: ws.base! } : ws;
+    return (
+      <>
+        {header}
+        <main>
+          {alert}
+          <Character
+            key={d.draftId + "-" + ws.version}
+            ws={view}
+            disabled={locked}
+            readOnly={lock === "other"}
+            back={home}
+            edit={() => open(() => beginEdit(ws))}
+            restore={(number) => open(() => restoreRevision(ws, number))}
+          />
+        </main>
+      </>
+    );
+  }
+  return (
+    <>
+      {header}
+      <main>
+        <div className="top">
+          <button
+            className="icon"
+            aria-label="返回工作区"
+            disabled={locked}
+            onClick={home}
+          >
+            <ArrowLeft />
+          </button>
+          <h1>{m.manifest.name}</h1>
+          <small>v{m.lock.version}</small>
+          <span className="space" />
+          <small>
+            {ws.editToken ? "编辑 V" + ws.version : "草稿 · " + d.revision}
+          </small>
+        </div>
+        {ws.editToken && (
+          <div className="editNote">
+            <small>
+              点击步骤可直接跳转。确认后保存为 V{ws.version + 1}，保留原骰点。
+            </small>
+            <button
+              disabled={locked}
+              onClick={() => {
+                if (
+                  window.confirm("放弃当前编辑草稿，返回 V" + ws.version + "？")
+                )
+                  void open(() => cancelEdit(ws));
+              }}
+            >
+              取消编辑
+            </button>
+          </div>
+        )}
+        <PlayerFlow
+          ws={ws}
+          locked={locked}
+          failed={failed}
+          send={send}
+          alert={alert}
+        />
+        <footer>
+          <HardDrive />
+          本地存档 · {m.lock.id} · {m.lock.digest.slice(0, 10)}
+        </footer>
+      </main>
+    </>
+  );
+}
+const Studio = lazy(() => import("./studio/Studio"));
+function Root() {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const update = () => setHash(location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  return /^#\/studio(?:\/|$)/.test(hash) ? (
+    <Suspense fallback={<main>正在打开 Studio…</main>}>
+      <Studio key={hash} id={hash.split("/")[2]} />
+    </Suspense>
+  ) : (
+    <App />
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  window.isSecureContext &&
+    crypto.subtle &&
+    typeof crypto.randomUUID === "function" &&
+    location.protocol !== "file:" ? (
+    <Root />
+  ) : (
+    <main>
+      <h1>请使用 HTTPS 或本机启动器</h1>
+      <p>
+        当前地址无法提供车卡所需的浏览器功能。请使用服务器的 HTTPS
+        地址，或双击便携目录中的「车卡工坊.exe」。
+      </p>
+    </main>
+  ),
+);

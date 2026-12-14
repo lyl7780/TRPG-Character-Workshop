@@ -1,0 +1,311 @@
+.characterPage {
+  overflow-wrap: anywhere;
+}
+.roleTop,
+.roleTabs,
+.roleCover strong,
+.breakdown h2,
+.dieList,
+.editNote {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.roleTop {
+  margin: 25px 0 18px;
+}
+.roleCover {
+  border-radius: 16px;
+  background: #192534 url("/observatory.svg") center center/cover no-repeat;
+  min-height: 205px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 4%;
+  border: 1px solid var(--edge);
+}
+.roleCover .row {
+  margin: 10px 0;
+  max-width: 60%;
+  gap: 20px;
+}
+.roleCover .row span {
+  flex: none;
+  font-size: 14px;
+  background: #1f413e;
+  color: #9bdfc5;
+  padding: 3px 10px;
+  border-radius: 5px;
+}
+.roleCover h1 {
+  font-size: 40px;
+}
+.roleCover small {
+  color: #d2dcec;
+  font-size: 16px;
+  max-width: 60%;
+}
+.roleTabs {
+  gap: 22px;
+  border-bottom: 1px solid var(--edge);
+  margin: 12px 0 22px;
+}
+.roleTabs button,
+.roleTabs button[aria-pressed="true"] {
+  padding: 12px 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--dim);
+}
+.roleTabs button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.roleGrid,
+.historyGrid {
+  display: grid;
+  grid-template-columns: 1fr 1.32fr 1.05fr;
+  align-items: start;
+  gap: 20px;
+}
+.roleGrid section {
+  min-height: 352px;
+  padding: 22px;
+}
+.roleGrid h2,
+.historyGrid h2 {
+  font-size: 18px;
+}
+.resultCircle {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 156px;
+  aspect-ratio: 1;
+  margin: 24px auto;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  outline: 1px solid #695734;
+  outline-offset: 6px;
+  background: radial-gradient(circle, #273344, #141d2b);
+}
+.resultCircle strong {
+  font-size: 48px;
+  line-height: 1.25;
+}
+.dieList {
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dieList b {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #2b384d;
+  border: 1px solid #45526a;
+  font-size: 18px;
+}
+.rollBox > small {
+  margin-top: 14px;
+  justify-content: center;
+}
+.skillChoice,
+.versionRow {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+  margin-top: 14px;
+  padding: 16px;
+}
+.skillChoice[aria-pressed="true"],
+.versionRow[aria-pressed="true"] {
+  border-color: #708eac;
+  background: #243343;
+}
+.skillChoice[aria-pressed="true"] svg,
+.breakdown svg {
+  color: var(--gold);
+}
+.skillChoice > svg,
+.versionRow svg {
+  flex: none;
+}
+.skillChoice span,
+.versionRow span {
+  flex: 1;
+  min-width: 0;
+}
+.skillChoice strong {
+  font-size: 24px;
+}
+.skillChoice small,
+.versionRow small {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.breakdown dl div {
+  padding: 15px 0;
+}
+.breakdown dd {
+  color: #96dbc2;
+}
+.breakdown dl div:last-child {
+  align-items: center;
+  border: none;
+}
+.breakdown dl div:last-child dd {
+  color: var(--gold);
+  font-size: 26px;
+}
+.historyGrid {
+  grid-template-columns: minmax(270px, 1fr) 2fr;
+}
+.versionRow b {
+  color: var(--gold);
+}
+.diff > div {
+  display: grid;
+  grid-template-columns: 1fr 18px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.diff small {
+  grid-column: 1/-1;
+}
+.diff b {
+  color: #9bdfc5;
+}
+.editNote {
+  justify-content: space-between;
+  gap: 14px;
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+@media (max-width: 930px) {
+  .roleGrid {
+    grid-template-columns: 1fr 1.3fr;
+  }
+  .breakdown {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 780px) {
+  .roleTop {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .roleTop button {
+    padding: 8px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .roleCover {
+    min-height: 174px;
+    padding: 20px;
+    background-position: 68% center;
+    background-image:
+      linear-gradient(90deg, #131e30d9, #121c2999, transparent),
+      url("/observatory.svg");
+  }
+  .roleCover .row {
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .roleCover h1 {
+    font-size: 29px;
+  }
+  .roleCover small {
+    max-width: 100%;
+  }
+  .roleGrid,
+  .historyGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .roleGrid section {
+    min-height: 0;
+    padding: 18px;
+  }
+  .resultCircle {
+    width: 106px;
+    margin: 14px auto;
+  }
+  .resultCircle strong {
+    font-size: 32px;
+  }
+  .roleTabs {
+    gap: 16px;
+    justify-content: space-around;
+  }
+  .roleTabs button {
+    font-size: 14px;
+  }
+  .skillChoice {
+    padding: 12px;
+  }
+  .roleGrid .rollBox {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .rollBox .row {
+    grid-column: 1/-1;
+  }
+  .rollBox .resultCircle {
+    grid-row: 2/4;
+  }
+  .editNote {
+    font-size: 14px;
+  }
+}
+.editSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.editSteps button {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 9px 14px;
+  text-align: left;
+  color: #c6d4e7;
+  background: #1a2130;
+  overflow-wrap: anywhere;
+}
+.editSteps b {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+.editSteps button[aria-current] {
+  color: var(--gold);
+  background: #342c21;
+  border-color: #af894c;
+  opacity: 1;
+}
+.editSteps button[aria-current] b {
+  background: var(--gold);
+  color: #171a20;
+}
+@media (max-width: 780px) {
+  .editSteps button {
+    flex: 1 1 calc(50% - 8px);
+    font-size: 13px;
+    padding: 8px;
+    gap: 6px;
+  }
+}

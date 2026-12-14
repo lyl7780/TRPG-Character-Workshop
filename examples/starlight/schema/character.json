@@ -1,0 +1,30 @@
+{
+  "fields": [
+    {
+      "id": "name",
+      "label": "姓名",
+      "type": "text",
+      "required": true,
+      "limit": 16
+    },
+    {
+      "id": "story",
+      "label": "背景",
+      "type": "text",
+      "required": false,
+      "limit": 96
+    },
+    {
+      "id": "inspiration",
+      "label": "灵感",
+      "type": "roll",
+      "required": true
+    },
+    {
+      "id": "identity",
+      "label": "身份",
+      "type": "choice",
+      "required": true
+    }
+  ]
+}

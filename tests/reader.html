@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="/web/pdf_viewer.css" />
+<style>
+  #container {
+    position: absolute;
+    inset: 50px 0 0;
+    overflow: auto;
+  }
+</style>
+<button id="save">另存</button>
+<div id="container"><div class="pdfViewer" id="viewer"></div></div>
+<script type="module">
+  import * as lib from "/build/pdf.mjs";
+  lib.GlobalWorkerOptions.workerSrc = "/build/pdf.worker.mjs";
+  const { PDFViewer, EventBus } = await import("/web/pdf_viewer.mjs");
+  const bus = new EventBus();
+  const reader = new PDFViewer({
+    container: document.getElementById("container"),
+    eventBus: bus,
+    annotationMode: lib.AnnotationMode.ENABLE_FORMS,
+  });
+  const pdf = await lib.getDocument({
+    url: "/card.pdf",
+    standardFontDataUrl: "/standard_fonts/",
+    cMapUrl: "/cmaps/",
+    cMapPacked: true,
+  }).promise;
+  reader.setDocument(pdf);
+  document.getElementById("save").onclick = async () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([await pdf.saveDocument()], { type: "application/pdf" }),
+    );
+    a.download = "edited.pdf";
+    a.click();
+  };
+</script>

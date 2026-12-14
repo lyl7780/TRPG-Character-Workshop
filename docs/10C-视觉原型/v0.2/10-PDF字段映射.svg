@@ -1,0 +1,394 @@
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" stroke-linejoin="round">
+<defs>
+<linearGradient id="btn" x2="0" y2="1">
+<stop stop-color="#ebc985"/>
+<stop offset="1" stop-color="#d4a654"/>
+</linearGradient>
+<linearGradient id="night" x2="0" y2="1">
+<stop stop-color="#102038"/>
+<stop offset="1" stop-color="#446c81"/>
+</linearGradient>
+<linearGradient id="sea" x2="0" y2="1">
+<stop stop-color="#183446"/>
+<stop offset="1" stop-color="#59989c"/>
+</linearGradient>
+<linearGradient id="forest" x2="0" y2="1">
+<stop stop-color="#1b3438"/>
+<stop offset="1" stop-color="#a0b9a2"/>
+</linearGradient>
+<linearGradient id="lamp" x2="0" y2="1">
+<stop stop-color="#38314e"/>
+<stop offset="1" stop-color="#9883a6"/>
+</linearGradient>
+<linearGradient id="brass" x2="1" y2="0">
+<stop stop-color="#836039"/>
+<stop offset="1" stop-color="#f0c780"/>
+</linearGradient>
+<linearGradient id="fade">
+<stop stop-color="#181f2b"/>
+<stop offset=".22" stop-color="#181f2b" stop-opacity=".99"/>
+<stop offset=".6" stop-color="#141d2e" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="glow">
+<stop stop-color="#ffe3ac" stop-opacity=".95"/>
+<stop offset="1" stop-color="#ecad4c" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="teal">
+<stop stop-color="#90dbd6" stop-opacity=".6"/>
+<stop offset="1" stop-color="#77c3dc" stop-opacity="0"/>
+</radialGradient>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+<circle cx="1" cy="1" r=".95" fill="#303a49"/>
+</pattern>
+</defs>
+<rect x="0" y="0" width="1600" height="1000" rx="0" fill="#12151d" stroke="none" />
+<rect x="0" y="0" width="1600" height="68" rx="0" fill="#181e29" stroke="none" />
+<image x="16" y="12" height="44" width="44" xlink:href="../v0.1/01-Logo.png"/>
+<text x="71" y="43" font-size="21" fill="#f0f3f8" font-weight="700" text-anchor="start" >车卡工坊 Studio</text>
+<rect x="261" y="20" width="1" height="28" rx="0" fill="#303a49" stroke="none" />
+<text x="287" y="42" font-size="18" fill="#f0f3f8" font-weight="600" text-anchor="start" >星灯档案</text>
+<g transform="translate(377 27) scale(0.6666666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(427 27) scale(0.7083333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12L9 17 20 6" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="451" y="41" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >已保存</text>
+<g transform="translate(1194 23) scale(0.9583333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 10Q18 0 21 17M4 4V11H11" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(1244 23) scale(0.9583333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 10Q6 0 3 17M20 4V11H13" fill="none" stroke="#667185" stroke-width="1.7" />
+</g>
+<rect x="1291" y="21" width="1" height="26" rx="0" fill="#303a49" stroke="none" />
+<rect x="1316" y="14" width="106" height="40" rx="7" fill="#202734" stroke="#3c485a" />
+<g transform="translate(1330 24.5) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12Q12 -3 22 12Q12 27 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12" fill="none" stroke="#f0f3f8" stroke-width="1.7" />
+</g>
+<text x="1380" y="39.6" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >预览</text>
+<rect x="1435" y="14" width="143" height="40" rx="7" fill="url(#btn)" stroke="#eac885" />
+<g transform="translate(1449 24.5) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 4L20 12 6 20Z" fill="none" stroke="#131720" stroke-width="1.7" />
+</g>
+<text x="1517.5" y="39.6" font-size="16" fill="#131720" font-weight="600" text-anchor="middle" >测试运行</text>
+<rect x="0" y="67" width="1600" height="1" rx="0" fill="#303a49" stroke="none" />
+<rect x="0" y="68" width="62" height="899" rx="0" fill="#141923" stroke="none" />
+<rect x="62" y="68" width="246" height="899" rx="0" fill="#181e29" stroke="none" />
+<rect x="61" y="68" width="1" height="899" rx="0" fill="#303a49" stroke="none" />
+<rect x="307" y="68" width="1" height="899" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(19 88) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(19 144) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 6C3 1 21 1 21 6S3 11 3 6V18C3 23 21 23 21 18V6M3 12C3 17 21 17 21 12" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(19 200) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 3H15V8H9ZM3 16H9V21H3ZM15 16H21V21H15ZM12 8V12H6V16M12 12H18V16" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(19 256) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 3H20Q21 3 21 5V19Q21 21 19 21H4Q3 21 3 20V4ZM3 8H21M9 8V21" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(19 312) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 8L12 3 22 8 12 13ZM2 12L12 17 22 12M2 16L12 21 22 16" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(19 368) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 7L12 2 21 7V17L12 22 3 17ZM3 7L12 12 21 7M12 12V22" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="10" y="416" width="42" height="42" rx="8" fill="#393327" stroke="none" />
+<rect x="0" y="416" width="3" height="42" rx="1" fill="#e1bc75" stroke="none" />
+<g transform="translate(19 424) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 3H14L19 8V21H5ZM14 3V8H19M9 13H15M9 16H13" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<g transform="translate(19 480) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 5L11 12 4 19M12 19H21" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(19 921) scale(1)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 2H14L15 5 18 6 20 6 22 9 20 11V14L22 16 20 19 17 18 15 20 14 22H10L9 19 6 18 4 19 2 16 4 13V11L2 9 4 6 7 6 9 5ZM8.5 12A3.5 3.5 0 1 0 15.5 12A3.5 3.5 0 1 0 8.5 12" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="83" y="103" font-size="17" fill="#f0f3f8" font-weight="600" text-anchor="start" >表单字段</text>
+<g transform="translate(263 86) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4V20M4 12H20" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="78" y="121" width="214" height="36" rx="7" fill="#151b25" stroke="#343e4d" />
+<g transform="translate(92 129) scale(0.8333333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M17 17L22 22 M4 11A7 7 0 1 0 18 11A7 7 0 1 0 4 11" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="123" y="145" font-size="16" fill="#a8b5c9" font-weight="400" text-anchor="start" >搜索表单字段</text>
+<text x="86" y="202" font-size="14" fill="#8997af" font-weight="600" text-anchor="start" >第 1 页   ·   基本信息</text>
+<g transform="translate(264 188) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="74" y="216" width="222" height="36" rx="6" fill="#3b3428" stroke="none" />
+<rect x="74" y="218" width="3" height="32" rx="1" fill="#e1bc75" stroke="none" />
+<g transform="translate(92 225) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<text x="124" y="240" font-size="16" fill="#e1bc75" font-weight="600" text-anchor="start" >Hero.Name</text>
+<g transform="translate(92 267) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12L9 17 20 6" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="124" y="282" font-size="16" fill="#c6d1de" font-weight="400" text-anchor="start" >Hero.Observer</text>
+<g transform="translate(92 309) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="124" y="324" font-size="16" fill="#c6d1de" font-weight="400" text-anchor="start" >Hero.Inspiration</text>
+<text x="86" y="366" font-size="14" fill="#8997af" font-weight="600" text-anchor="start" >第 1 页   ·   研习技能</text>
+<g transform="translate(264 352) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(92 389) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="124" y="404" font-size="16" fill="#c6d1de" font-weight="400" text-anchor="start" >Skill.Observe</text>
+<g transform="translate(92 431) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="124" y="446" font-size="16" fill="#c6d1de" font-weight="400" text-anchor="start" >Skill.Note</text>
+<text x="86" y="488" font-size="14" fill="#8997af" font-weight="600" text-anchor="start" >第 1 页   ·   背景</text>
+<g transform="translate(264 474) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(92 511) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="124" y="526" font-size="16" fill="#c6d1de" font-weight="400" text-anchor="start" >Hero.Story</text>
+<rect x="308" y="68" width="982" height="44" rx="0" fill="#131924" stroke="none" />
+<rect x="308" y="112" width="982" height="54" rx="0" fill="#181e29" stroke="none" />
+<rect x="308" y="111" width="982" height="1" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(325 82) scale(0.7083333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M9 3H15V8H9ZM3 16H9V21H3ZM15 16H21V21H15ZM12 8V12H6V16M12 12H18V16" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="350" y="96" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >创建角色</text>
+<g transform="translate(428 83) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 6L18 18M18 6L6 18" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="457" y="68" width="1" height="44" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(475 82) scale(0.7083333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 4H21V20H3ZM3 9H21M3 14H21M9 9V20" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="500" y="96" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >技能表</text>
+<g transform="translate(563 83) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 6L18 18M18 6L6 18" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="592" y="68" width="1" height="44" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(610 82) scale(0.7083333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 3H20Q21 3 21 5V19Q21 21 19 21H4Q3 21 3 20V4ZM3 8H21M9 8V21" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="635" y="96" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >研习点分配</text>
+<g transform="translate(739 83) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 6L18 18M18 6L6 18" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="768" y="68" width="1" height="44" rx="0" fill="#303a49" stroke="none" />
+<rect x="769" y="68" width="177" height="45" rx="0" fill="#181e29" stroke="none" />
+<rect x="769" y="68" width="177" height="2" rx="0" fill="#e1bc75" stroke="none" />
+<g transform="translate(786 82) scale(0.7083333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 3H14L19 8V21H5ZM14 3V8H19M9 13H15M9 16H13" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<text x="811" y="96" font-size="15" fill="#f0f3f8" font-weight="400" text-anchor="start" >标准角色卡</text>
+<g transform="translate(916 83) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6 6L18 18M18 6L6 18" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="945" y="68" width="1" height="44" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(967 81) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4V20M4 12H20" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="308" y="166" width="982" height="800" rx="0" fill="#10151e" stroke="none" />
+<rect x="308" y="166" width="982" height="800" rx="0" fill="url(#grid)" stroke="none" />
+<rect x="308" y="165" width="982" height="1" rx="0" fill="#303a49" stroke="none" />
+<rect x="1290" y="68" width="310" height="899" rx="0" fill="#181e29" stroke="none" />
+<rect x="1290" y="68" width="1" height="899" rx="0" fill="#303a49" stroke="none" />
+<rect x="1290" y="122" width="310" height="1" rx="0" fill="#303a49" stroke="none" />
+<rect x="0" y="967" width="1600" height="33" rx="0" fill="#1d2532" stroke="none" />
+<rect x="0" y="967" width="1600" height="1" rx="0" fill="#343e4d" stroke="none" />
+<circle cx="25" cy="984" r="4" fill="#88cbb0" stroke="none" stroke-width="1" />
+<text x="39" y="990" font-size="14" fill="#c6d1de" font-weight="400" text-anchor="start" >本地工程</text>
+<rect x="120" y="975" width="1" height="18" rx="0" fill="#303a49" stroke="none" />
+<text x="141" y="990" font-size="14" fill="#a8b5c9" font-weight="400" text-anchor="start" >PDF 模板   /   标准角色卡   /   Hero.Name</text>
+<text x="1577" y="990" font-size="14" fill="#c6d1de" font-weight="400" text-anchor="end" >星灯档案   v1.0.0</text>
+<rect x="62" y="638" width="244" height="1" rx="0" fill="#303a49" stroke="none" />
+<text x="85" y="681" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="start" >字段检查</text>
+<g transform="translate(85 713) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12L9 17 20 6" fill="none" stroke="#88cbb0" stroke-width="1.7" />
+</g>
+<text x="114" y="728" font-size="15" fill="#88cbb0" font-weight="400" text-anchor="start" >已绑定  6 / 6</text>
+<text x="86" y="776" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >样例角色</text>
+<rect x="83" y="793" width="204" height="40" rx="6" fill="#111721" stroke="#343e4d" />
+<g transform="translate(93 805) scale(0.6666666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7A4 4 0 1 1 16 7A4 4 0 1 1 8 7M4 21V19Q4 14 12 14T20 19V21" fill="none" stroke="#87b5e6" stroke-width="1.7" />
+</g>
+<text x="118" y="818" font-size="15" fill="#87b5e6" font-weight="400" text-anchor="start" >林澈   ·   V1</text>
+<g transform="translate(261 806) scale(0.5833333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="83" y="868" width="204" height="41" rx="7" fill="#202734" stroke="#3c485a" />
+<g transform="translate(97 879) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12Q12 -3 22 12Q12 27 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12" fill="none" stroke="#f0f3f8" stroke-width="1.7" />
+</g>
+<text x="196" y="894.1" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >预览填写结果</text>
+<g transform="translate(330 127) scale(0.9166666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 3L20 12 13 13 10 20Z" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<rect x="370" y="127" width="1" height="23" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(394 128) scale(0.875)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(444 128) scale(0.875)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12L9 17 20 6" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(494 128) scale(0.875)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 3H21V21H3ZM3 18L9 11L13 15L16 12L21 17M14 8H15" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<rect x="548" y="127" width="1" height="23" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(575 129) scale(0.8333333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 6L12 4A5 5 0 1 1 20 12L17 15M14 18L12 20A5 5 0 1 1 4 12L7 9M8 16L16 8" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="605" y="145" font-size="15" fill="#c6d1de" font-weight="400" text-anchor="start" >批量映射</text>
+<g transform="translate(727 129) scale(0.8333333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12Q12 -3 22 12Q12 27 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12" fill="none" stroke="#87b5e6" stroke-width="1.7" />
+</g>
+<text x="758" y="145" font-size="15" fill="#87b5e6" font-weight="400" text-anchor="start" >显示字段</text>
+<g transform="translate(1104 130) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 12H19" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="1168" y="145" font-size="16" fill="#c6d1de" font-weight="400" text-anchor="middle" >80%</text>
+<g transform="translate(1222 130) scale(0.8333333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4V20M4 12H20" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<g transform="translate(536 190)" >
+<rect x="0" y="0" width="528" height="747" rx="0" fill="#faf7ee" stroke="none" />
+<rect x="14" y="14" width="500" height="719" rx="0" fill="none" stroke="#c8beaa" />
+<rect x="20" y="20" width="488" height="707" rx="0" fill="none" stroke="#c8beaa" />
+<g transform="translate(20 20) scale(0.9)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(20 727) scale(0.9)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(508 20) scale(0.9)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(508 727) scale(0.9)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<rect x="48" y="77" width="105" height="1" rx="0" fill="#947243" stroke="none" />
+<rect x="375" y="77" width="105" height="1" rx="0" fill="#947243" stroke="none" />
+<text x="264" y="88" font-size="34" fill="#28364b" font-weight="700" text-anchor="middle" >星灯档案</text>
+<text x="264" y="117" font-size="13" fill="#526377" font-weight="500" text-anchor="middle" >角  色  记  录  卡</text>
+<g transform="translate(264 40) scale(1.1)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<text x="47" y="165" font-size="17" fill="#28364b" font-weight="700" text-anchor="start" >01    基本信息</text>
+<rect x="47" y="179" width="434" height="1" rx="0" fill="#c8beaa" stroke="none" />
+<text x="48" y="213" font-size="15" fill="#28364b" font-weight="400" text-anchor="start" >姓名</text>
+<text x="310" y="213" font-size="15" fill="#28364b" font-weight="400" text-anchor="start" >灵感</text>
+<rect x="95" y="189" width="179" height="34" rx="3" fill="#e7eef0" stroke="none" />
+<text x="106" y="213" font-size="17" fill="#28364b" font-weight="600" text-anchor="start" >林澈</text>
+<rect x="355" y="189" width="125" height="34" rx="3" fill="#e7eef0" stroke="none" />
+<text x="417" y="213" font-size="17" fill="#28364b" font-weight="700" text-anchor="middle" >12</text>
+<text x="48" y="259" font-size="15" fill="#28364b" font-weight="400" text-anchor="start" >身份</text>
+<rect x="96" y="243" width="19" height="19" rx="3" fill="#e7eef0" stroke="#719085" />
+<g transform="translate(96 242) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 12L9 17 20 6" fill="none" stroke="#28364b" stroke-width="1.7" />
+</g>
+<text x="126" y="259" font-size="15" fill="#28364b" font-weight="400" text-anchor="start" >观星员</text>
+<text x="47" y="312" font-size="17" fill="#28364b" font-weight="700" text-anchor="start" >02    研习技能</text>
+<rect x="47" y="327" width="434" height="1" rx="0" fill="#c8beaa" stroke="none" />
+<text x="83" y="355" font-size="14" fill="#526377" font-weight="500" text-anchor="middle" >名称</text>
+<text x="190" y="355" font-size="14" fill="#526377" font-weight="500" text-anchor="middle" >基础</text>
+<text x="276" y="355" font-size="14" fill="#526377" font-weight="500" text-anchor="middle" >修正</text>
+<text x="361" y="355" font-size="14" fill="#526377" font-weight="500" text-anchor="middle" >投入</text>
+<text x="450" y="355" font-size="14" fill="#526377" font-weight="500" text-anchor="middle" >最终</text>
+<rect x="48" y="367" width="432" height="1" rx="0" fill="#ded6c6" stroke="none" />
+<rect x="422" y="373" width="56" height="30" rx="3" fill="#e7eef0" stroke="none" />
+<text x="83" y="395" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >观测</text>
+<text x="190" y="395" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >2</text>
+<text x="276" y="395" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >+1</text>
+<text x="361" y="395" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >4</text>
+<text x="450" y="395" font-size="16" fill="#28364b" font-weight="700" text-anchor="middle" >7</text>
+<rect x="48" y="408" width="432" height="1" rx="0" fill="#ded6c6" stroke="none" />
+<rect x="422" y="414" width="56" height="30" rx="3" fill="#e7eef0" stroke="none" />
+<text x="83" y="436" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >记录</text>
+<text x="190" y="436" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >1</text>
+<text x="276" y="436" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >—</text>
+<text x="361" y="436" font-size="16" fill="#28364b" font-weight="400" text-anchor="middle" >2</text>
+<text x="450" y="436" font-size="16" fill="#28364b" font-weight="700" text-anchor="middle" >3</text>
+<rect x="48" y="451" width="432" height="1" rx="0" fill="#c8beaa" stroke="none" />
+<text x="47" y="499" font-size="17" fill="#28364b" font-weight="700" text-anchor="start" >03    背景故事</text>
+<rect x="47" y="513" width="434" height="1" rx="0" fill="#c8beaa" stroke="none" />
+<rect x="48" y="529" width="432" height="101" rx="4" fill="#e7eef0" stroke="none" />
+<text x="63" y="557" font-size="15" fill="#28364b" font-weight="400" text-anchor="start" >林澈守在山巅的天文台，记录每晚的星图。</text>
+<text x="63" y="586" font-size="15" fill="#28364b" font-weight="400" text-anchor="start" >冬至前夜，有一颗星没有出现。</text>
+<path d="M48 690H202M326 690H480" fill="none" stroke="#947243" stroke-width="1" />
+<text x="264" y="695" font-size="15" fill="#526377" font-weight="400" text-anchor="middle" >1   /   1</text>
+<g transform="translate(221 690) scale(0.5)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<g transform="translate(307 690) scale(0.5)" >
+<path d="M0 -10Q1 -1 8 0Q1 1 0 10Q-1 1 -8 0Q-1 -1 0 -10Z" fill="#947243" stroke="none" stroke-width="1" />
+</g>
+<rect x="95" y="189" width="179" height="34" rx="0" fill="none" stroke="#65b2ff" stroke-width="2"/>
+<rect x="91" y="185" width="8" height="8" rx="1" fill="#f0f3f8" stroke="#65b2ff" />
+<rect x="91" y="219" width="8" height="8" rx="1" fill="#f0f3f8" stroke="#65b2ff" />
+<rect x="270" y="185" width="8" height="8" rx="1" fill="#f0f3f8" stroke="#65b2ff" />
+<rect x="270" y="219" width="8" height="8" rx="1" fill="#f0f3f8" stroke="#65b2ff" />
+</g>
+<rect x="745" y="348" width="118" height="25" rx="4" fill="#347ec1" stroke="none" />
+<text x="754" y="366" font-size="14" fill="#f0f3f8" font-weight="600" text-anchor="start" >Hero.Name</text>
+<text x="1340" y="102" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >绑定</text>
+<text x="1442" y="102" font-size="16" fill="#a8b5c9" font-weight="400" text-anchor="middle" >排版</text>
+<text x="1544" y="102" font-size="16" fill="#a8b5c9" font-weight="400" text-anchor="middle" >回读</text>
+<rect x="1315" y="120" width="50" height="3" rx="0" fill="#e1bc75" stroke="none" />
+<text x="1314" y="166" font-size="20" fill="#f0f3f8" font-weight="600" text-anchor="start" >Hero.Name</text>
+<text x="1314" y="210" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >字段类型</text>
+<rect x="1314" y="222" width="262" height="38" rx="6" fill="#111721" stroke="#343e4d" />
+<g transform="translate(1324 233) scale(0.6666666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9V4H20V9M12 4V21M8 21H16" fill="none" stroke="#87b5e6" stroke-width="1.7" />
+</g>
+<text x="1349" y="246" font-size="15" fill="#87b5e6" font-weight="400" text-anchor="start" >单行文本</text>
+<g transform="translate(1550 234) scale(0.5833333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="1314" y="301" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >角色字段</text>
+<rect x="1314" y="313" width="262" height="38" rx="6" fill="#111721" stroke="#343e4d" />
+<g transform="translate(1324 324) scale(0.6666666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M10 6L12 4A5 5 0 1 1 20 12L17 15M14 18L12 20A5 5 0 1 1 4 12L7 9M8 16L16 8" fill="none" stroke="#87b5e6" stroke-width="1.7" />
+</g>
+<text x="1349" y="337" font-size="15" fill="#87b5e6" font-weight="400" text-anchor="start" >name</text>
+<g transform="translate(1550 325) scale(0.5833333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="1314" y="391" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >测试值</text>
+<rect x="1314" y="403" width="262" height="38" rx="6" fill="#111721" stroke="#343e4d" />
+<text x="1326" y="427" font-size="15" fill="#c6d1de" font-weight="400" text-anchor="start" >林澈</text>
+<rect x="1290" y="471" width="310" height="1" rx="0" fill="#303a49" stroke="none" />
+<text x="1315" y="507" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="start" >导出设置</text>
+<g transform="translate(1556 493) scale(0.625)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="1314" y="547" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >输出模式</text>
+<rect x="1314" y="559" width="262" height="38" rx="6" fill="#111721" stroke="#343e4d" />
+<g transform="translate(1324 570) scale(0.6666666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 20L5 15 17 3 21 7 9 19ZM14 6L18 10" fill="none" stroke="#87b5e6" stroke-width="1.7" />
+</g>
+<text x="1349" y="583" font-size="15" fill="#87b5e6" font-weight="400" text-anchor="start" >可继续填写</text>
+<g transform="translate(1550 571) scale(0.5833333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="1314" y="632" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >文字溢出</text>
+<rect x="1314" y="644" width="262" height="38" rx="6" fill="#111721" stroke="#343e4d" />
+<text x="1326" y="668" font-size="15" fill="#c6d1de" font-weight="400" text-anchor="start" >自动缩小至 9 pt</text>
+<g transform="translate(1550 656) scale(0.5833333333333334)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 9L12 16 19 9" fill="none" stroke="#a8b5c9" stroke-width="1.7" />
+</g>
+<text x="1314" y="736" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >允许回读姓名</text>
+<rect x="1536" y="720" width="38" height="22" rx="11" fill="#e1bc75" stroke="none" />
+<circle cx="1563" cy="731" r="8" fill="#131720" stroke="none" stroke-width="1" />
+<rect x="1290" y="777" width="310" height="1" rx="0" fill="#303a49" stroke="none" />
+<text x="1315" y="811" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >仅回读允许修改的字段。</text>
+<text x="1315" y="836" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="start" >技能最终值由规则计算。</text>
+<rect x="1314" y="882" width="262" height="48" rx="7" fill="url(#btn)" stroke="#eac885" />
+<g transform="translate(1328 896.5) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 15V20H20V15M12 3V15M7 10L12 15 17 10" fill="none" stroke="#131720" stroke-width="1.7" />
+</g>
+<text x="1456" y="911.6" font-size="16" fill="#131720" font-weight="600" text-anchor="middle" >导出测试 PDF</text>
+</svg>

@@ -1,0 +1,66 @@
+<svg width="1600" height="400" viewBox="0 0 1600 400" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" stroke-linejoin="round">
+<defs>
+<linearGradient id="btn" x2="0" y2="1">
+<stop stop-color="#ebc985"/>
+<stop offset="1" stop-color="#d4a654"/>
+</linearGradient>
+<linearGradient id="night" x2="0" y2="1">
+<stop stop-color="#102038"/>
+<stop offset="1" stop-color="#446c81"/>
+</linearGradient>
+<linearGradient id="sea" x2="0" y2="1">
+<stop stop-color="#183446"/>
+<stop offset="1" stop-color="#59989c"/>
+</linearGradient>
+<linearGradient id="forest" x2="0" y2="1">
+<stop stop-color="#1b3438"/>
+<stop offset="1" stop-color="#a0b9a2"/>
+</linearGradient>
+<linearGradient id="lamp" x2="0" y2="1">
+<stop stop-color="#38314e"/>
+<stop offset="1" stop-color="#9883a6"/>
+</linearGradient>
+<linearGradient id="brass" x2="1" y2="0">
+<stop stop-color="#836039"/>
+<stop offset="1" stop-color="#f0c780"/>
+</linearGradient>
+<linearGradient id="fade">
+<stop stop-color="#181f2b"/>
+<stop offset=".22" stop-color="#181f2b" stop-opacity=".99"/>
+<stop offset=".6" stop-color="#141d2e" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="glow">
+<stop stop-color="#ffe3ac" stop-opacity=".95"/>
+<stop offset="1" stop-color="#ecad4c" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="teal">
+<stop stop-color="#90dbd6" stop-opacity=".6"/>
+<stop offset="1" stop-color="#77c3dc" stop-opacity="0"/>
+</radialGradient>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+<circle cx="1" cy="1" r=".95" fill="#303a49"/>
+</pattern>
+</defs>
+<rect x="0" y="0" width="1600" height="400" rx="0" fill="#12151d" stroke="none" />
+<rect x="0" y="0" width="1600" height="400" rx="0" fill="#151b26" stroke="none" />
+<rect x="0" y="0" width="450" height="400" rx="0" fill="#161e2a" stroke="none" />
+<rect x="449" y="0" width="1" height="400" rx="0" fill="#303a49" stroke="none" />
+<image x="75" y="50" height="300" width="300" xlink:href="01-Logo.png"/>
+<image x="525" y="58" height="108" width="108" xlink:href="01-Logo.png"/>
+<text x="658" y="120" font-size="53" fill="#f0f3f8" font-weight="700" text-anchor="start" >TRPG 车卡工坊</text>
+<text x="661" y="159" font-size="22" fill="#e1bc75" font-weight="400" text-anchor="start" letter-spacing="2">TRPG  Character  Workshop</text>
+<rect x="540" y="216" width="977" height="1" rx="0" fill="#303a49" stroke="none" />
+<image x="541" y="257" height="64" width="64" xlink:href="01-Logo.png"/>
+<text x="573" y="355" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="middle" >64 px</text>
+<image x="661" y="269" height="40" width="40" xlink:href="01-Logo.png"/>
+<text x="681" y="355" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="middle" >40 px</text>
+<image x="773" y="273" height="32" width="32" xlink:href="01-Logo.png"/>
+<text x="789" y="355" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="middle" >32 px</text>
+<image x="885" y="277" height="24" width="24" xlink:href="01-Logo.png"/>
+<text x="897" y="355" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="middle" >24 px</text>
+<image x="997" y="281" height="16" width="16" xlink:href="01-Logo.png"/>
+<text x="1005" y="355" font-size="15" fill="#a8b5c9" font-weight="400" text-anchor="middle" >16 px</text>
+<rect x="1138" y="250" width="376" height="80" rx="10" fill="#202836" stroke="#303a49" />
+<image x="1167" y="268" height="44" width="44" xlink:href="01-Logo.png"/>
+<text x="1227" y="298" font-size="23" fill="#f0f3f8" font-weight="700" text-anchor="start" >车卡工坊 Studio</text>
+</svg>

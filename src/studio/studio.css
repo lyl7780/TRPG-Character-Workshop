@@ -1,0 +1,772 @@
+.editor,
+.studioLibrary {
+  --studioLine: #303b4b;
+  --studioBg: #11161f;
+  --studioPanel: #191f2a;
+  --blue: #90c4fa;
+  background: var(--studioBg);
+  font-size: 15px;
+}
+.editor {
+  height: 100dvh;
+  min-height: 540px;
+  display: flex;
+  flex-direction: column;
+}
+.studioTop,
+.studioBrand,
+.studioEntryRow,
+.studioWork,
+.studioTabs,
+.graphBar,
+.graphGuide,
+.diagnostics,
+.inspector h3,
+.graphNode b,
+.panelTabs,
+.fileButton,
+.studioCheck,
+.portRow,
+.effectLine,
+.mappingLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.studioTop {
+  min-height: 66px;
+  padding: 10px 20px;
+  background: var(--studioPanel);
+  border-bottom: 1px solid var(--studioLine);
+  gap: 9px;
+}
+.studioBrand {
+  font-weight: 700;
+  font-size: 19px;
+  white-space: nowrap;
+  gap: 6px;
+}
+.studioBrand img {
+  margin-right: 3px;
+}
+.studioBrand span {
+  color: var(--gold);
+}
+.studioTop button,
+.studioEntryRow button,
+.editor button,
+.fileButton {
+  min-height: 37px;
+  padding: 7px 11px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.studioLibrary {
+  min-height: 100dvh;
+}
+.studioLibrary main {
+  max-width: 1060px;
+  padding-top: 42px;
+}
+.studioIntro {
+  background:
+    linear-gradient(90deg, #192533 22%, #192533df 42%, #19253310),
+    url("/observatory.svg") right center/cover no-repeat;
+  border: 1px solid #39506b;
+  border-radius: 18px;
+  padding: 44px 5%;
+  margin-bottom: 32px;
+}
+.studioIntro h1 {
+  font-size: 36px;
+  margin-top: 6px;
+}
+.studioIntro p {
+  color: #d2ddec;
+  font-size: 16px;
+}
+.studioIntro small {
+  color: var(--gold);
+  letter-spacing: 2px;
+  font-weight: 600;
+}
+.studioIntro .row {
+  flex-wrap: wrap;
+}
+.studioEntryRow {
+  margin-top: 14px;
+  border: 1px solid var(--studioLine);
+  background: var(--studioPanel);
+  padding: 12px 18px;
+  border-radius: 10px;
+}
+.studioEntryRow .projectOpen {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 17px;
+  gap: 15px;
+  background: transparent;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-color: transparent;
+}
+.studioEntryRow .projectOpen svg:first-child {
+  color: var(--gold);
+  width: 26px;
+  height: 26px;
+}
+.editor button {
+  white-space: nowrap;
+}
+.studioTop button:not(.studioAction, .primary),
+.studioRail button,
+.studioTabs button,
+.graphBar button,
+.graphNode {
+  background: transparent;
+  border-color: transparent;
+}
+.studioTop .fileTitle {
+  margin-left: 10px;
+  border-left: 1px solid var(--studioLine) !important;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  font-size: 16px;
+}
+.fileTitle small {
+  display: inline;
+  margin-left: 8px;
+  font-size: 12px;
+}
+.studioTop button:disabled {
+  opacity: 0.36;
+}
+.studioTop button:hover:not(:disabled),
+.studioRail button:hover,
+.studioTabs button:hover,
+.graphBar button:hover:not(:disabled) {
+  color: var(--gold);
+}
+.saveState {
+  color: #82ceba;
+}
+.studioWork {
+  flex: 1;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.studioRail {
+  width: 188px;
+  background: var(--studioPanel);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-right: 1px solid var(--studioLine);
+  overflow: auto;
+  flex-shrink: 0;
+}
+.studioRail h4,
+.inspector h4 {
+  margin: 10px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.studioRail button {
+  color: #bac9dd;
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 10px 12px;
+}
+.studioRail button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #594733;
+  background: #3a3023;
+}
+.railInfo {
+  padding-top: 14px;
+  border-top: 1px solid var(--studioLine);
+  margin-top: 14px;
+}
+.railInfo small,
+.studioRail > small {
+  margin: 6px 10px;
+  font-size: 13px;
+}
+.studioCenter,
+.graphArea {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.studioTabs {
+  background: #141923;
+  gap: 0;
+  border-bottom: 1px solid var(--studioLine);
+  overflow: auto;
+  flex-shrink: 0;
+}
+.studioTabs button {
+  color: var(--dim);
+  min-height: 45px;
+  padding-inline: 18px;
+  border-radius: 0;
+  border-right-color: var(--studioLine);
+  font-weight: 500;
+}
+.studioTabs button[aria-pressed="true"] {
+  background: var(--studioPanel);
+  color: #f3f6fa;
+  box-shadow: inset 0 2px var(--gold);
+}
+.studioTabs button[aria-pressed="true"] svg,
+.inspector h3 svg {
+  color: var(--gold);
+}
+.flowEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 278px;
+  flex: 1;
+  min-height: 0;
+}
+.graphBar,
+.graphGuide {
+  background: var(--studioPanel);
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--studioLine);
+  color: var(--dim);
+  font-size: 13px;
+  gap: 5px;
+}
+.graphBar b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: 5px;
+  font-weight: 500;
+}
+.graphBar button {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.graphBar > svg {
+  color: var(--gold);
+}
+.graphGuide {
+  border-top: 1px solid var(--studioLine);
+  padding: 12px;
+  gap: 9px;
+  font-size: 12px;
+}
+.graphGuide i {
+  width: 19px;
+  border-bottom: 2px solid var(--blue);
+  margin-left: 6px;
+}
+.graphGuide i:nth-child(2) {
+  border-color: #80d6ba;
+}
+.graphGuide i:nth-child(3) {
+  border-color: #e6b868;
+}
+.graphGuide i:nth-child(4) {
+  border-color: #899db9;
+  border-bottom-style: dashed;
+}
+.graphScroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: radial-gradient(#2a3545 1px, transparent 1px) 0 0/18px 18px;
+}
+.graphScroll > div {
+  flex-shrink: 0;
+  overflow: clip;
+}
+.graphPaper {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.graphPaper > svg {
+  pointer-events: none;
+}
+.editor .graphNode {
+  position: absolute;
+  display: block;
+  padding: 0 14px;
+  text-align: left;
+  border: 1.5px solid #38465b;
+  border-radius: 10px;
+  background: #1e2736;
+  box-shadow: 0 5px 14px #05080e34;
+  cursor: grab;
+  touch-action: none;
+  --tone: var(--blue);
+}
+.graphNode:active {
+  cursor: grabbing;
+}
+.graphNode.validate,
+.graphNode.repair {
+  --tone: var(--gold);
+}
+.graphNode.end {
+  --tone: #86dac2;
+}
+.editor .graphNode[aria-pressed="true"],
+.editor .graphNode:hover {
+  outline: 1.5px solid var(--tone);
+  outline-offset: 3px;
+  border-color: var(--tone);
+  background: #243044;
+}
+.editor .graphNode.candidate {
+  cursor: crosshair;
+  border-style: dashed;
+  border-color: var(--gold);
+}
+.graphNode b {
+  font-size: 17px;
+  gap: 10px;
+}
+.graphNode b svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  background: #131c28;
+  padding: 4px;
+  border-radius: 5px;
+  color: var(--tone);
+}
+.graphNode b span,
+.graphNode small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graphNode small {
+  margin-top: 9px;
+  padding-top: 7px;
+  border-top: 1px solid #384355;
+  font:
+    13px/1.3 Consolas,
+    monospace;
+}
+.startPin {
+  position: absolute;
+  top: -36px;
+  left: 0;
+  font-size: 13px;
+  padding: 1px 15px;
+  background: #193932;
+  color: #88d9bc;
+  border-radius: 6px;
+}
+.editor .connectHint {
+  position: absolute;
+  top: 54px;
+  z-index: 2;
+  align-self: center;
+  background: #393125;
+  color: var(--gold);
+}
+.inspector {
+  background: var(--studioPanel);
+  border-left: 1px solid var(--studioLine);
+  padding: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.inspector h3,
+.studioForm h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.inspector h4 {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 16px;
+  margin: 20px 0 8px;
+  color: #edf3ff;
+  font-size: 15px;
+}
+.inspector small,
+.studioForm small,
+.diagnostics small {
+  font-size: 13px;
+}
+.inspector small svg {
+  color: #80d6ba;
+  width: 15px;
+}
+.inspector > button,
+.nodeActions button {
+  width: 100%;
+}
+.nodeActions {
+  border-top: 1px solid var(--studioLine);
+  margin: 22px 0;
+  padding-top: 10px;
+}
+.nodeActions button {
+  margin-top: 10px;
+}
+.editor label {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 14px 0;
+  color: #bac9dc;
+}
+.editor select,
+.editor input:not([hidden]),
+.editor textarea {
+  width: 100%;
+  border: 1px solid #3a485d;
+  padding: 8px 10px;
+  min-height: 38px;
+  margin: 6px 0 0;
+  background: #101620;
+  color: #f2f6fe;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  font-family: inherit;
+}
+.editor select {
+  display: block;
+  font-size: 14px;
+}
+.editor input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  accent-color: var(--gold);
+  margin: 0;
+}
+.editor .studioCheck {
+  display: flex;
+  cursor: pointer;
+  gap: 8px;
+  white-space: nowrap;
+}
+.portRow {
+  align-items: end;
+  gap: 8px;
+  margin: 14px 0;
+}
+.portRow label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.portRow button {
+  min-height: 39px;
+}
+.portRow button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.panelBody {
+  overflow: auto;
+  flex: 1;
+  padding: 28px 5% 65px;
+}
+.studioForm {
+  max-width: 900px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.formCard {
+  padding: 18px 24px;
+  background: var(--studioPanel);
+  border: 1px solid var(--studioLine);
+  border-radius: 11px;
+  margin: 17px 0;
+}
+.formCard > label:last-child {
+  margin-bottom: 0;
+}
+.formCard > label:first-child {
+  margin-top: 0;
+}
+.formPair,
+.mappingLine,
+.effectLine {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.effectLine {
+  grid-template-columns: 1fr 20px 1fr 100px 44px;
+  align-items: end;
+}
+.formPair label,
+.effectLine label,
+.mappingLine label {
+  margin: 0;
+  min-width: 0;
+}
+.mappingLine {
+  grid-template-columns: minmax(110px, 1fr) minmax(150px, 1.3fr) auto;
+}
+.mappingLine select {
+  margin: 0;
+}
+.panelTabs {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0;
+}
+.panelTabs button[aria-pressed="true"] {
+  background: #382f24;
+  color: var(--gold);
+}
+.grip {
+  display: inline-flex;
+  padding: 6px;
+  user-select: none;
+  cursor: grab;
+  color: var(--dim);
+}
+.grip svg {
+  pointer-events: none;
+}
+.pageTabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 0;
+  background: var(--studioPanel);
+  border-radius: 8px;
+}
+.pageTabs button {
+  scroll-margin-block: 60px;
+}
+.studioForm:has(.pageTabs) .formCard {
+  scroll-margin-top: 86px;
+}
+.fileButton {
+  border: 1px solid #43526a;
+  background: #222a37;
+  cursor: pointer;
+}
+.diagnostics {
+  padding: 11px 20px;
+  background: var(--studioPanel);
+  border-top: 1px solid var(--studioLine);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  max-height: 130px;
+  overflow: auto;
+  color: #c7d2e1;
+}
+.diagnostics > b {
+  white-space: nowrap;
+}
+.diagnostics > b,
+.diagnostics > svg {
+  color: #8dd8be;
+}
+.diagnostics.warning > b,
+.diagnostics.warning > svg {
+  color: #f3ac78;
+}
+.diagnostics > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.playtest section {
+  margin: 18px 0;
+}
+.playtest .grid section {
+  margin: 0;
+}
+.playtest .top {
+  flex-wrap: wrap;
+}
+@media (max-width: 1120px) {
+  .studioRail {
+    width: 64px;
+    padding: 9px;
+  }
+  .studioRail h4,
+  .studioRail .railInfo,
+  .studioRail > small,
+  .studioRail button span,
+  .saveState,
+  .fileTitle small {
+    display: none;
+  }
+  .studioRail button {
+    justify-content: center;
+  }
+  .studioTop {
+    padding: 10px;
+    gap: 6px;
+  }
+  .studioTop .fileTitle {
+    max-width: 170px;
+  }
+  .flowEditor {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+  .inspector {
+    padding: 15px;
+  }
+}
+@media (max-width: 880px) {
+  .editor .studioBrand {
+    display: none;
+  }
+  .studioTop .fileTitle {
+    max-width: 120px;
+  }
+  .graphGuide span {
+    display: none;
+  }
+  .formPair,
+  .mappingLine,
+  .effectLine {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .studioTop {
+    flex-wrap: wrap;
+  }
+  .studioTop button,
+  .editor button:not(.graphNode) {
+    font-size: 12px;
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  .studioWork {
+    flex-direction: column;
+  }
+  .studioRail {
+    flex-direction: row;
+    width: 100%;
+    padding: 3px 10px;
+    gap: 4px;
+  }
+  .studioRail button {
+    flex: none;
+  }
+  .studioRail button span {
+    display: initial;
+  }
+  .studioRail button svg,
+  .railInfo,
+  .graphBar b,
+  .studioTabs,
+  .diagnostics small {
+    display: none;
+  }
+  .flowEditor {
+    display: block;
+    overflow: auto;
+  }
+  .graphArea {
+    height: 445px;
+  }
+  .inspector {
+    border-left: 0;
+    border-top: 1px solid var(--studioLine);
+  }
+  .graphGuide {
+    padding: 6px;
+  }
+  .studioTop .fileTitle {
+    max-width: 140px;
+  }
+  .studioLibrary .studioBrand {
+    font-size: 16px;
+  }
+  .studioLibrary main {
+    padding-top: 18px;
+  }
+  .studioIntro {
+    padding: 20px;
+    background-color: #151c25;
+  }
+  .studioIntro h1 {
+    font-size: 27px;
+  }
+  .studioIntro br {
+    display: none;
+  }
+  .formCard {
+    padding: 14px;
+  }
+  .studioForm .row {
+    flex-wrap: wrap;
+  }
+  .studioForm .row small {
+    max-width: 120px;
+  }
+  .studioForm .row b {
+    font-size: 13px;
+  }
+}
+.formulaHelp summary {
+  cursor: pointer;
+  color: var(--gold);
+  margin-top: 8px;
+}
+.formulaHelp code,
+.formulaTest output {
+  color: #8be4c4;
+}
+.formulaTest {
+  background: #141b26;
+  padding: 14px 16px;
+  margin-top: 18px;
+  border-radius: 8px;
+}
+.formulaTest [role="alert"] {
+  color: #ffb596;
+}
+.formulaCard .testVars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.formulaCard .testVars label {
+  min-width: 0;
+  margin: 12px 0;
+}
+.editor select.movePage {
+  width: auto;
+  max-width: 145px;
+  margin: 0;
+}
+.panelTabs button.dropPage {
+  border: 1px dashed var(--gold);
+  color: var(--gold);
+}
+.panelTabs button.dropPage:hover {
+  background: #594426;
+}
+@media (max-width: 710px) {
+  .formulaCard .testVars {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .formulaCard .testVars label {
+    margin: 6px 0;
+  }
+}

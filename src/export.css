@@ -1,0 +1,307 @@
+body:has(.pdfDialog[open]) {
+  overflow: hidden;
+}
+.pdfDialog {
+  padding: 0;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid #455061;
+  border-radius: 16px;
+  width: min(1100px, 96vw);
+  height: min(920px, 94dvh);
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+}
+.pdfDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pdfDialog::backdrop {
+  background: #070b12ce;
+}
+.pdfBar,
+.pdfTools,
+.pdfBottom [role="status"],
+.pdfLine,
+.pdfItem label,
+.pdfPresets {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pdfBar {
+  padding: 10px 22px;
+  border-bottom: 1px solid var(--edge);
+}
+.pdfBar > svg,
+.pdfBadge,
+.pdfLine button[aria-pressed="true"],
+.pdfPresets button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.pdfBadge {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-size: 13px;
+  background: #372f24;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.pdfBar .icon,
+.pdfLine button,
+.pdfTools button {
+  background: none;
+  border-color: transparent;
+  padding: 4px;
+  min-width: 32px;
+  min-height: 34px;
+  color: var(--dim);
+}
+.pdfBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(390px, 41%);
+  min-height: 0;
+  flex: 1;
+}
+.pdfLeft {
+  display: flex;
+  flex-direction: column;
+  background: #10151d;
+  min-height: 0;
+}
+.pdfCompact .pdfBody {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pdfCompact .pdfLeft {
+  height: 100%;
+}
+.pdfBar h2,
+.pdfBar .icon,
+.pdfBar > svg {
+  flex: none;
+}
+.pdfBar .pdfToggle {
+  color: var(--gold);
+  background: #312b23;
+  border-color: #6a5536;
+  padding: 4px 10px;
+  margin-right: 8px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.pdfTools {
+  color: var(--dim);
+  font-size: 14px;
+  padding: 5px 18px;
+  border-bottom: 1px solid var(--edge);
+  gap: 5px;
+}
+.pdfViewport {
+  container-type: size;
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  scrollbar-color: #475364 transparent;
+}
+.pdfSheet {
+  position: relative;
+  margin: auto;
+  box-shadow: 0 8px 32px #0006;
+}
+.pdfSheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pdfMark {
+  position: absolute;
+  outline: 3px solid #d68610;
+  outline-offset: 2px;
+  background: #ffba2330;
+  pointer-events: none;
+}
+.pdfNotice {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100%;
+  gap: 10px;
+  text-align: center;
+  padding: 22px;
+}
+.pdfNotice svg {
+  color: var(--gold);
+}
+.pdfNotice p {
+  font-size: 14px;
+  margin: 10px 0;
+}
+.pdfFields {
+  border-left: 1px solid var(--edge);
+  padding: 20px 24px;
+  overflow: auto;
+  scrollbar-color: #475364 transparent;
+}
+.pdfFields h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.pdfPresets {
+  margin: 14px 0 10px;
+}
+.pdfPresets button {
+  flex: 1;
+  padding: 8px 4px;
+}
+.pdfPresets button[aria-pressed="true"] {
+  background: #322e27;
+}
+.pdfList {
+  margin: 15px 0;
+  border-top: 1px solid var(--edge);
+}
+.pdfItem {
+  border-bottom: 1px solid var(--edge);
+  padding: 12px 0;
+}
+.pdfLine {
+  gap: 4px;
+  font-size: 15px;
+}
+.pdfItem label {
+  margin: 0;
+  cursor: pointer;
+  flex: 1;
+  min-width: 120px;
+}
+.pdfItem input[type="checkbox"] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.pdfLine small {
+  display: block;
+  font-size: 12px;
+  margin: 0;
+}
+.pdfValue {
+  max-width: 34%;
+  max-height: 5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin-right: 6px;
+  font-size: 14px;
+  color: #d5deed;
+}
+.pdfIssue > small,
+.pdfWarning {
+  color: #ffb596;
+}
+.pdfEdit button {
+  padding: 4px 8px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.pdfEdit .row {
+  margin-top: 6px;
+}
+.pdfBottom {
+  border-top: 1px solid var(--edge);
+  border-bottom: 0;
+  padding-block: 14px;
+  font-size: 14px;
+}
+.pdfOk {
+  color: #95dbbe;
+}
+.pdfBottom button {
+  min-width: 146px;
+}
+@media (max-width: 800px) {
+  .pdfDialog {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+  .pdfBar {
+    padding: 9px 14px;
+    gap: 8px;
+  }
+  .pdfBar:has(.pdfToggle) {
+    flex-wrap: wrap;
+  }
+  .pdfBadge {
+    order: 1;
+    width: 100%;
+    text-align: center;
+  }
+  .pdfBar:has(.pdfToggle) > svg {
+    display: none;
+  }
+  .pdfBar h2 {
+    font-size: 16px;
+  }
+  .pdfBar .icon {
+    width: 34px;
+  }
+  .pdfBody {
+    display: block;
+    overflow: auto;
+    background: var(--panel);
+  }
+  .pdfFields {
+    padding: 18px 14px;
+    border-left: none;
+    overflow: visible;
+  }
+  .pdfLeft {
+    height: clamp(345px, 58dvh, 665px);
+  }
+  .pdfTools {
+    padding: 4px 12px;
+    flex-wrap: wrap;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .pdfBar .pdfToggle {
+    margin-right: 0;
+    padding: 5px 7px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .pdfTools button {
+    min-width: 26px;
+    font-size: 12px;
+  }
+  .pdfViewport {
+    padding: 12px;
+  }
+  .pdfLine button {
+    min-height: 42px;
+  }
+  .pdfBottom {
+    font-size: 13px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .pdfBottom button {
+    min-width: 120px;
+    padding: 9px;
+  }
+  .pdfBottom > small {
+    display: none;
+  }
+  .pdfLine {
+    flex-wrap: wrap;
+  }
+  .pdfValue {
+    max-width: 29%;
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "id": "flow.create",
+  "start": "profile",
+  "nodes": [
+    {
+      "id": "profile",
+      "type": "page",
+      "page": "page.profile",
+      "out": {
+        "confirm": "identity"
+      }
+    },
+    {
+      "id": "identity",
+      "type": "page",
+      "page": "page.identity",
+      "out": {
+        "confirm": "study",
+        "back": "profile"
+      }
+    },
+    {
+      "id": "study",
+      "type": "page",
+      "page": "page.study",
+      "out": {
+        "confirm": "check",
+        "back": "identity"
+      }
+    },
+    {
+      "id": "check",
+      "type": "validate",
+      "rule": "check.complete",
+      "out": {
+        "pass": "review",
+        "fail": "repair"
+      }
+    },
+    {
+      "id": "repair",
+      "type": "repair",
+      "out": {
+        "done": "check",
+        "cancel": "study"
+      }
+    },
+    {
+      "id": "review",
+      "type": "page",
+      "page": "page.review",
+      "out": {
+        "confirm": "finish",
+        "edit": "study"
+      }
+    },
+    {
+      "id": "finish",
+      "type": "end",
+      "result": "created"
+    }
+  ]
+}

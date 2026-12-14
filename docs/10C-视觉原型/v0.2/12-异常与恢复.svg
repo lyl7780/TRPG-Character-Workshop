@@ -1,0 +1,156 @@
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" stroke-linejoin="round">
+<defs>
+<linearGradient id="btn" x2="0" y2="1">
+<stop stop-color="#ebc985"/>
+<stop offset="1" stop-color="#d4a654"/>
+</linearGradient>
+<linearGradient id="night" x2="0" y2="1">
+<stop stop-color="#102038"/>
+<stop offset="1" stop-color="#446c81"/>
+</linearGradient>
+<linearGradient id="sea" x2="0" y2="1">
+<stop stop-color="#183446"/>
+<stop offset="1" stop-color="#59989c"/>
+</linearGradient>
+<linearGradient id="forest" x2="0" y2="1">
+<stop stop-color="#1b3438"/>
+<stop offset="1" stop-color="#a0b9a2"/>
+</linearGradient>
+<linearGradient id="lamp" x2="0" y2="1">
+<stop stop-color="#38314e"/>
+<stop offset="1" stop-color="#9883a6"/>
+</linearGradient>
+<linearGradient id="brass" x2="1" y2="0">
+<stop stop-color="#836039"/>
+<stop offset="1" stop-color="#f0c780"/>
+</linearGradient>
+<linearGradient id="fade">
+<stop stop-color="#181f2b"/>
+<stop offset=".22" stop-color="#181f2b" stop-opacity=".99"/>
+<stop offset=".6" stop-color="#141d2e" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="glow">
+<stop stop-color="#ffe3ac" stop-opacity=".95"/>
+<stop offset="1" stop-color="#ecad4c" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="teal">
+<stop stop-color="#90dbd6" stop-opacity=".6"/>
+<stop offset="1" stop-color="#77c3dc" stop-opacity="0"/>
+</radialGradient>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+<circle cx="1" cy="1" r=".95" fill="#303a49"/>
+</pattern>
+</defs>
+<rect x="0" y="0" width="1600" height="1000" rx="0" fill="#12151d" stroke="none" />
+<text x="84" y="88" font-size="33" fill="#f0f3f8" font-weight="700" text-anchor="start" >提示与恢复</text>
+<text x="1515" y="86" font-size="17" fill="#a8b5c9" font-weight="400" text-anchor="end" >玩家端    /    四种常见状态</text>
+<rect x="84" y="126" width="1432" height="1" rx="0" fill="#303a49" stroke="none" />
+<g transform="translate(84 180)" >
+<text x="0" y="0" font-size="17" fill="#e1bc75" font-weight="600" text-anchor="start" >01</text>
+<text x="43" y="0" font-size="18" fill="#c6d1de" font-weight="600" text-anchor="start" >空仓库 · 已安装规则</text>
+<rect x="0" y="25" width="701" height="334" rx="14" fill="#191f2a" stroke="#343e4d" />
+<rect x="35" y="60" width="52" height="52" rx="12" fill="#393126" stroke="none" />
+<g transform="translate(47 72) scale(1.1666666666666667)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<text x="106" y="93" font-size="24" fill="#f0f3f8" font-weight="600" text-anchor="start" >还没有角色</text>
+<text x="35" y="156" font-size="17" fill="#a8b5c9" font-weight="400" text-anchor="start" >从已安装的规则开始创建，或从文件恢复以前的角色。</text>
+<rect x="35" y="187" width="630" height="67" rx="7" fill="#202a38" stroke="#343e4d" />
+<g transform="translate(54 208) scale(1.0416666666666667)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12L17 3 21 10 5 16ZM9 8L12 14M14 5L18 11M11 14L7 22M12 14L17 22M2 16L4 19" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<text x="94" y="227" font-size="17" fill="#f0f3f8" font-weight="400" text-anchor="start" >星灯档案</text>
+<text x="643" y="227" font-size="15" fill="#88cbb0" font-weight="400" text-anchor="end" >v1.0.0    ·    离线可用</text>
+<rect x="35" y="282" width="149" height="45" rx="7" fill="url(#btn)" stroke="#eac885" />
+<g transform="translate(49 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 4V20M4 12H20" fill="none" stroke="#131720" stroke-width="1.7" />
+</g>
+<text x="120.5" y="310.1" font-size="16" fill="#131720" font-weight="600" text-anchor="middle" >创建角色</text>
+<rect x="198" y="282" width="149" height="45" rx="7" fill="#202734" stroke="#3c485a" />
+<g transform="translate(212 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 15V20H20V15M12 3V15M7 8L12 3 17 8" fill="none" stroke="#f0f3f8" stroke-width="1.7" />
+</g>
+<text x="283.5" y="310.1" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >导入角色</text>
+<text x="659" y="311" font-size="16" fill="#87b5e6" font-weight="400" text-anchor="end" >恢复工坊备份</text>
+</g>
+<g transform="translate(815 180)" >
+<text x="0" y="0" font-size="17" fill="#e1bc75" font-weight="600" text-anchor="start" >02</text>
+<text x="43" y="0" font-size="18" fill="#c6d1de" font-weight="600" text-anchor="start" >存储空间不足</text>
+<rect x="0" y="25" width="701" height="334" rx="14" fill="#191f2a" stroke="#343e4d" />
+<rect x="35" y="60" width="52" height="52" rx="12" fill="#3c2c32" stroke="none" />
+<g transform="translate(47 72) scale(1.1666666666666667)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3L22 21H2ZM12 10V14M12 17V17.2" fill="none" stroke="#f29991" stroke-width="1.7" />
+</g>
+<text x="106" y="93" font-size="24" fill="#f0f3f8" font-weight="600" text-anchor="start" >这次修改还没有保存</text>
+<text x="35" y="154" font-size="17" fill="#c6d1de" font-weight="400" text-anchor="start" >请先导出应急副本，再清理浏览器存储空间。</text>
+<text x="35" y="187" font-size="17" fill="#c6d1de" font-weight="400" text-anchor="start" >导出前请保持此页面打开。</text>
+<rect x="35" y="212" width="630" height="43" rx="7" fill="#30262d" stroke="none" />
+<g transform="translate(49 225) scale(0.75)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M12 6V12L16 14" fill="none" stroke="#f29991" stroke-width="1.7" />
+</g>
+<text x="80" y="240" font-size="15" fill="#ebb6b3" font-weight="400" text-anchor="start" >上次保存于 14:32   ·   林澈   /   研习点分配</text>
+<rect x="35" y="282" width="184" height="45" rx="7" fill="url(#btn)" stroke="#eac885" />
+<g transform="translate(49 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 15V20H20V15M12 3V15M7 10L12 15 17 10" fill="none" stroke="#131720" stroke-width="1.7" />
+</g>
+<text x="138" y="310.1" font-size="16" fill="#131720" font-weight="600" text-anchor="middle" >导出应急副本</text>
+<rect x="232" y="282" width="142" height="45" rx="7" fill="#202734" stroke="#3c485a" />
+<g transform="translate(246 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 10A8 8 0 0 1 19 8L21 10M21 4V10H15M20 14A8 8 0 0 1 5 16L3 14M3 20V14H9" fill="none" stroke="#f0f3f8" stroke-width="1.7" />
+</g>
+<text x="314" y="310.1" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >重试保存</text>
+<text x="659" y="311" font-size="16" fill="#87b5e6" font-weight="400" text-anchor="end" >管理存储空间</text>
+</g>
+<g transform="translate(84 588)" >
+<text x="0" y="0" font-size="17" fill="#e1bc75" font-weight="600" text-anchor="start" >03</text>
+<text x="43" y="0" font-size="18" fill="#c6d1de" font-weight="600" text-anchor="start" >缺少角色所需的规则版本</text>
+<rect x="0" y="25" width="701" height="334" rx="14" fill="#191f2a" stroke="#343e4d" />
+<rect x="35" y="60" width="52" height="52" rx="12" fill="#233449" stroke="none" />
+<g transform="translate(47 72) scale(1.1666666666666667)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 7L12 2 21 7V17L12 22 3 17ZM3 7L12 12 21 7M12 12V22" fill="none" stroke="#87b5e6" stroke-width="1.7" />
+</g>
+<text x="106" y="93" font-size="24" fill="#f0f3f8" font-weight="600" text-anchor="start" >林澈已切换为只读查看</text>
+<text x="35" y="154" font-size="17" fill="#c6d1de" font-weight="400" text-anchor="start" >可以查看已保存的角色快照。恢复原规则后即可继续编辑。</text>
+<rect x="35" y="181" width="630" height="74" rx="7" fill="#141b25" stroke="#343e4d" />
+<text x="55" y="214" font-size="17" fill="#f0f3f8" font-weight="600" text-anchor="start" >星灯档案   v1.0.0</text>
+<text x="55" y="239" font-size="14" fill="#a8b5c9" font-weight="400" text-anchor="start" >org.tcw.starlight</text>
+<text x="646" y="226" font-size="16" fill="#e1bc75" font-weight="400" text-anchor="end" >缺少此版本</text>
+<rect x="35" y="282" width="171" height="45" rx="7" fill="url(#btn)" stroke="#eac885" />
+<g transform="translate(49 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 15V20H20V15M12 3V15M7 8L12 3 17 8" fill="none" stroke="#131720" stroke-width="1.7" />
+</g>
+<text x="131.5" y="310.1" font-size="16" fill="#131720" font-weight="600" text-anchor="middle" >导入对应版本</text>
+<rect x="219" y="282" width="136" height="45" rx="7" fill="#202734" stroke="#3c485a" />
+<g transform="translate(233 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12Q12 -3 22 12Q12 27 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12" fill="none" stroke="#f0f3f8" stroke-width="1.7" />
+</g>
+<text x="298" y="310.1" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >查看快照</text>
+<text x="659" y="311" font-size="16" fill="#87b5e6" font-weight="400" text-anchor="end" >导出存档</text>
+</g>
+<g transform="translate(815 588)" >
+<text x="0" y="0" font-size="17" fill="#e1bc75" font-weight="600" text-anchor="start" >04</text>
+<text x="43" y="0" font-size="18" fill="#c6d1de" font-weight="600" text-anchor="start" >PDF 导出 · 文字溢出</text>
+<rect x="0" y="25" width="701" height="334" rx="14" fill="#191f2a" stroke="#343e4d" />
+<rect x="35" y="60" width="52" height="52" rx="12" fill="#393126" stroke="none" />
+<g transform="translate(47 72) scale(1.1666666666666667)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M5 3H14L19 8V21H5ZM14 3V8H19M9 13H15M9 16H13" fill="none" stroke="#e1bc75" stroke-width="1.7" />
+</g>
+<text x="106" y="93" font-size="24" fill="#f0f3f8" font-weight="600" text-anchor="start" >背景故事超出当前页</text>
+<text x="35" y="154" font-size="17" fill="#c6d1de" font-weight="400" text-anchor="start" >字号已缩至 9 pt，仍有 128 个字放不下。</text>
+<text x="35" y="187" font-size="17" fill="#c6d1de" font-weight="400" text-anchor="start" >可将剩余文字放到附页，原角色数据会完整保留。</text>
+<rect x="35" y="212" width="630" height="43" rx="7" fill="#252c37" stroke="none" />
+<text x="50" y="240" font-size="15" fill="#c6d1de" font-weight="400" text-anchor="start" >第 1 页   /   背景故事   /   Hero.Story</text>
+<text x="649" y="240" font-size="15" fill="#87b5e6" font-weight="400" text-anchor="end" >定位字段</text>
+<rect x="35" y="282" width="187" height="45" rx="7" fill="url(#btn)" stroke="#eac885" />
+<g transform="translate(49 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12Q12 -3 22 12Q12 27 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12" fill="none" stroke="#131720" stroke-width="1.7" />
+</g>
+<text x="139.5" y="310.1" font-size="16" fill="#131720" font-weight="600" text-anchor="middle" >预览附页方案</text>
+<rect x="235" y="282" width="142" height="45" rx="7" fill="#202734" stroke="#3c485a" />
+<g transform="translate(249 295) scale(0.7916666666666666)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 20L5 15 17 3 21 7 9 19ZM14 6L18 10" fill="none" stroke="#f0f3f8" stroke-width="1.7" />
+</g>
+<text x="317" y="310.1" font-size="16" fill="#f0f3f8" font-weight="600" text-anchor="middle" >调整排版</text>
+<text x="659" y="311" font-size="16" fill="#a8b5c9" font-weight="400" text-anchor="end" >取消导出</text>
+</g>
+</svg>

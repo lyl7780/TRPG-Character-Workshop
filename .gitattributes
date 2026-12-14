@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.pdf binary
+*.ttf binary
+*.png binary
+*.trpgmod binary
+*.zip binary
+# The sample package digest locks existing characters to these exact bytes.
+examples/starlight/**/*.json -text
+examples/starlight/manifest.json -text

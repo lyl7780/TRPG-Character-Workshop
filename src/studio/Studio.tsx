@@ -1,0 +1,555 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Box,
+  ChevronRight,
+  Download,
+  FolderOpen,
+  FolderPlus,
+  Workflow,
+  Play,
+  Redo2,
+  Undo2,
+  CheckCircle2,
+  TriangleAlert,
+  Database,
+  PanelsTopLeft,
+  Settings2,
+  FileText,
+  Package,
+  Trash2,
+  Upload,
+  Copy,
+  FileDown,
+  Plus,
+  Check,
+} from "lucide-react";
+import { saveFile } from "../Workshop";
+import type { Mod } from "../contracts";
+import {
+  fromMod,
+  packProject,
+  unpackProject,
+  type Project,
+  type Change,
+  checkProject,
+  compile,
+  uid,
+} from "./project";
+import {
+  type Entry,
+  newProject,
+  projects,
+  readProject,
+  removeProject,
+  saveProject,
+} from "./store";
+import { Flow } from "./Flow";
+import { Rules, Data, Info, Pages, Mapping } from "./Panels";
+import { Playtest } from "./Playtest";
+import { startWithForm } from "./start";
+import "./studio.css";
+
+const to = (id = "") => {
+  location.hash = "/studio" + (id ? "/" + id : "");
+};
+const message = (e: unknown) =>
+  e instanceof Error ? e.message : "操作失败，请检查文件或浏览器空间。";
+function Brand() {
+  return (
+    <div className="studioBrand">
+      <img width="38" height="38" src="./logo.png" alt="" />
+      车卡工坊 <span>Studio</span>
+    </div>
+  );
+}
+function Library() {
+  const [list, setList] = useState<Entry[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    projects()
+      .then(setList)
+      .catch((e) => setError(message(e)));
+  }, []);
+  async function create(source?: File | Entry) {
+    setBusy(true);
+    setError("");
+    try {
+      let p: Project;
+      if (source instanceof File) {
+        if (source.size > 12000000) throw Error("文件超过 12 MB");
+        const bytes = new Uint8Array(await source.arrayBuffer());
+        if (source.name.toLowerCase().endsWith(".pdf"))
+          p = await startWithForm(bytes);
+        else if (source.name.endsWith(".trpgproject")) p = unpackProject(bytes);
+        else if (source.name.endsWith(".trpgmod")) p = await fromMod(bytes);
+        else throw Error("请选择 .trpgproject 工程或 .trpgmod 规则包");
+      } else if (source) {
+        p = (await readProject(source.id)).project;
+        p.def.manifest.id = uid("local.mod");
+        p.def.manifest.name = (p.def.manifest.name + " · 副本").slice(0, 100);
+      } else {
+        const response = await fetch("./starlight.trpgmod");
+        if (!response.ok) throw Error("找不到基础模板，请检查站点资源。");
+        p = await fromMod(new Uint8Array(await response.arrayBuffer()), true);
+      }
+      to((await newProject(p)).id);
+    } catch (e) {
+      setError("无法创建工程。" + message(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="studioLibrary">
+      <div className="studioTop">
+        <Brand />
+        <span className="space" />
+        <button onClick={() => (location.hash = "/home")}>
+          <ArrowLeft />
+          返回工坊
+        </button>
+      </div>
+      <main>
+        <div className="studioIntro">
+          <small>MOD 创作工作区</small>
+          <h1>我的工程</h1>
+          <p>
+            选择星灯模板、自备空白表单或导入已有规则。
+            <br />
+            工程自动保存到当前浏览器，试跑不会写入角色仓库。
+          </p>
+          <div className="row">
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => void create()}
+            >
+              <FolderPlus />
+              从星灯模板新建
+            </button>
+            <button disabled={busy} onClick={() => form.current?.click()}>
+              <Plus />
+              用可填 PDF 新建
+            </button>
+            <input
+              type="file"
+              ref={form}
+              hidden
+              aria-label="选择空白 PDF"
+              accept=".pdf"
+              onChange={(e) => {
+                const item = e.target.files?.[0];
+                e.target.value = "";
+                if (item) void create(item);
+              }}
+            />
+            <button disabled={busy} onClick={() => file.current?.click()}>
+              <Upload />
+              导入工程或 MOD
+            </button>
+          </div>
+          <input
+            hidden
+            ref={file}
+            aria-label="选择工程或 MOD"
+            type="file"
+            accept=".trpgmod,.trpgproject"
+            onChange={(e) => {
+              const item = e.target.files?.[0];
+              e.target.value = "";
+              if (item) void create(item);
+            }}
+          />
+        </div>
+        {error && <div role="alert">{error}</div>}
+        <div className="row">
+          <h2>本地工程</h2>
+          <small>{list.length} 个</small>
+        </div>
+        {!list.length && (
+          <p>
+            {busy
+              ? "正在创建工程…"
+              : "暂无本地工程。导入 MOD 时会自动递增修订版本，保留原文件。"}
+          </p>
+        )}
+        {list.map((item) => (
+          <div key={item.id} className="studioEntryRow">
+            <button className="projectOpen" onClick={() => to(item.id)}>
+              <FolderOpen />
+              <span>
+                {item.name || "未命名工程"}
+                <small>
+                  v{item.version} ·{" "}
+                  {new Date(item.updated).toLocaleString("zh-CN")}
+                </small>
+              </span>
+              <span className="space" />
+              <ChevronRight />
+            </button>
+            <button
+              aria-label="复制工程"
+              title="复制为独立规则"
+              disabled={busy}
+              onClick={() => void create(item)}
+            >
+              <Copy />
+            </button>
+            <button
+              aria-label="删除工程"
+              title="删除工程"
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    "永久删除本机工程「" + item.name + "」？请先导出工程备份。",
+                  )
+                )
+                  return;
+                try {
+                  await removeProject(item);
+                  setList(await projects());
+                } catch (e) {
+                  setError(message(e));
+                }
+              }}
+            >
+              <Trash2 />
+            </button>
+          </div>
+        ))}
+        <footer>工程备份使用 .trpgproject　·　玩家安装包使用 .trpgmod</footer>
+      </main>
+    </div>
+  );
+}
+const panels = [
+  ["车卡流程", Workflow],
+  ["页面布局", PanelsTopLeft],
+  ["规则数据", Database],
+  ["计算与条件", Settings2],
+  ["PDF 映射", FileText],
+  ["工程信息", Box],
+] as const;
+type Tab = (typeof panels)[number][0];
+function Editor({
+  initial,
+}: {
+  initial: Awaited<ReturnType<typeof readProject>>;
+}) {
+  const [p, set] = useState(initial.project);
+  const [tab, open] = useState<Tab>(
+    p.def.pdf.bindings.length ? "车卡流程" : "PDF 映射",
+  );
+  const [selected, select] = useState(p.def.flows.start);
+  const [page, choose] = useState(p.def.pages[0].id);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [failure, fail] = useState("");
+  const [saving, mark] = useState(false);
+  const [busy, lock] = useState(false);
+  const [test, run] = useState<Mod>();
+  const session = useRef({
+    entry: initial.entry,
+    current: p,
+    template: p.template,
+    queue: Promise.resolve(),
+    undo: [] as Project[],
+    redo: [] as Project[],
+  }).current;
+  const m = p.def.manifest;
+  const issue = checkProject(p.def);
+  useEffect(() => {
+    if (!failure && !saving) return;
+    function guard(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [failure, saving]);
+  function update(next: Project) {
+    session.current = next;
+    set(next);
+    mark(true);
+    setNotice("");
+    setError("");
+    session.queue = session.queue.then(async () => {
+      if (session.current !== next) return;
+      try {
+        session.entry = await saveProject(
+          session.entry,
+          next,
+          session.template !== next.template,
+        );
+        session.template = next.template;
+        fail("");
+      } catch (e) {
+        fail(message(e));
+      } finally {
+        if (session.current === next) mark(false);
+      }
+    });
+  }
+  const change: Change = (fn) => {
+    const base = session.current;
+    const next = {
+      ...structuredClone({ def: base.def, layout: base.layout }),
+      template: base.template,
+    };
+    fn(next);
+    session.undo.push(base);
+    if (session.undo.length > 60) session.undo.shift();
+    session.redo = [];
+    update(next);
+  };
+  function travel(back: boolean) {
+    const from = back ? session.undo : session.redo;
+    if (!from.length) return;
+    (back ? session.redo : session.undo).push(p);
+    update(from.pop()!);
+  }
+  async function output(play: boolean) {
+    lock(true);
+    setError("");
+    setNotice("");
+    try {
+      await session.queue;
+      const { mod, bytes } = await compile(p);
+      if (play) {
+        run(mod);
+        return;
+      }
+      await (await import("../pdf")).checkBindings(mod);
+      const key = m.id + "@" + m.version;
+      const old = session.entry.published[key];
+      if (old && old !== mod.lock.digest)
+        throw Error("本工程已导出同版本的其他内容，请在工程信息中递增版本。");
+      if (!old) {
+        session.entry = await saveProject(
+          {
+            ...session.entry,
+            published: { ...session.entry.published, [key]: mod.lock.digest },
+          },
+          p,
+          false,
+        );
+      }
+      saveFile(bytes, m.id + "-" + m.version, ".trpgmod");
+      setNotice("已生成 " + key + " · " + mod.lock.digest.slice(0, 12));
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      lock(false);
+    }
+  }
+  if (test) return <Playtest mod={test} close={() => run(undefined)} />;
+  const props = { p, change };
+  return (
+    <div className="editor">
+      <div className="studioTop">
+        <button
+          className="studioBack"
+          aria-label="返回工程列表"
+          title="返回工程列表"
+          disabled={saving || busy}
+          onClick={() => {
+            if (!failure || confirm("当前内容未保存，确定离开？")) to();
+          }}
+        >
+          <ArrowLeft />
+        </button>
+        <Brand />
+        <button
+          className="fileTitle"
+          title="工程信息"
+          onClick={() => open("工程信息")}
+        >
+          {m.name || "未命名工程"}
+          <small>v{m.version}</small>
+        </button>
+        <small className="saveState">
+          {!failure && !saving && <Check size={16} />}
+          {failure ? "未保存" : saving ? "保存中" : "已保存"}
+        </small>
+        <span className="space" />
+        <button
+          title="撤销"
+          aria-label="撤销"
+          disabled={!session.undo.length || busy}
+          onClick={() => travel(true)}
+        >
+          <Undo2 />
+        </button>
+        <button
+          title="重做"
+          aria-label="重做"
+          disabled={!session.redo.length || busy}
+          onClick={() => travel(false)}
+        >
+          <Redo2 />
+        </button>
+        <button
+          className="studioAction"
+          onClick={() => {
+            try {
+              saveFile(
+                packProject(p),
+                "Studio-" + initial.entry.id.slice(0, 8),
+                ".trpgproject",
+              );
+              setNotice("已生成工程备份");
+            } catch (e) {
+              setError(message(e));
+            }
+          }}
+        >
+          <FileDown />
+          备份工程
+        </button>
+        <button
+          className="studioAction"
+          disabled={busy || !!issue}
+          onClick={() => void output(true)}
+        >
+          <Play />
+          试跑
+        </button>
+        <button
+          className="primary"
+          disabled={busy || saving || !!failure || !!issue}
+          onClick={() => void output(false)}
+        >
+          <Download />
+          导出 MOD
+        </button>
+      </div>
+      <div className="studioWork">
+        <div className="studioRail">
+          <h4>工程资源</h4>
+          {panels.map(([t, Icon]) => (
+            <button
+              key={t}
+              title={t}
+              aria-label={t}
+              aria-pressed={tab === t}
+              onClick={() => open(t)}
+            >
+              <Icon />
+              <span>{t}</span>
+            </button>
+          ))}
+          <div className="railInfo">
+            <h4>内容概览</h4>
+            {[
+              [p.def.flows.nodes.length, "节点"],
+              [p.def.pages.length, "页面"],
+              [p.def.tables.skills.length, "技能"],
+              [p.def.tables.choices.length, "身份"],
+            ].map(([n, t]) => (
+              <small key={t}>
+                {t}
+                <span className="space" />
+                {n}
+              </small>
+            ))}
+          </div>
+          <span className="space" />
+          <small>
+            <Package size={16} />
+            规约 {m.specVersion}
+          </small>
+        </div>
+        <div className="studioCenter" inert={busy}>
+          <div className="studioTabs">
+            {panels
+              .filter(
+                ([t]) =>
+                  t === tab || ["车卡流程", "页面布局", "规则数据"].includes(t),
+              )
+              .map(([t, Icon]) => (
+                <button
+                  key={t}
+                  aria-pressed={t === tab}
+                  onClick={() => open(t)}
+                >
+                  <Icon />
+                  {t}
+                </button>
+              ))}
+          </div>
+          {tab === "车卡流程" ? (
+            <Flow
+              {...props}
+              selected={selected}
+              select={select}
+              selectPage={(id) => {
+                choose(id);
+                open("页面布局");
+              }}
+            />
+          ) : (
+            <div className="panelBody" key={tab}>
+              {tab === "工程信息" && <Info {...props} />}
+              {tab === "页面布局" && (
+                <Pages {...props} id={page} choose={choose} />
+              )}
+              {tab === "规则数据" && <Data {...props} />}
+              {tab === "计算与条件" && <Rules {...props} />}
+              {tab === "PDF 映射" && <Mapping {...props} />}
+            </div>
+          )}
+        </div>
+      </div>
+      <div
+        className={
+          "diagnostics " + (failure || error || issue ? "warning" : "")
+        }
+        role="status"
+      >
+        {failure || error || issue ? <TriangleAlert /> : <CheckCircle2 />}
+        <b>
+          {failure
+            ? "未保存"
+            : error
+              ? "操作失败"
+              : issue
+                ? "待修正"
+                : "检查通过"}
+        </b>
+        <span>
+          {failure ||
+            error ||
+            issue ||
+            notice ||
+            "流程与引用有效 · 可试跑当前规则"}
+        </span>
+        {failure && <button onClick={() => update(p)}>重试保存</button>}
+        <span className="space" />
+        <small>{m.id}</small>
+      </div>
+    </div>
+  );
+}
+export default function Studio({ id }: { id?: string }) {
+  const [initial, set] = useState<Awaited<ReturnType<typeof readProject>>>();
+  const [error, fail] = useState("");
+  useEffect(() => {
+    if (id)
+      readProject(id)
+        .then(set)
+        .catch((e) => fail(message(e)));
+  }, [id]);
+  if (!id) return <Library />;
+  if (!initial)
+    return (
+      <main>
+        <p>{error || "正在读取工程…"}</p>
+        <button onClick={() => to()}>返回工程列表</button>
+      </main>
+    );
+  return <Editor initial={initial} />;
+}

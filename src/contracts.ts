@@ -1,0 +1,252 @@
+import { Type as T, type Static } from "@sinclair/typebox";
+import Ajv from "ajv";
+
+const id = T.String({
+  pattern: "^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$",
+  not: {
+    enum: ["constructor", "prototype", "toString", "hasOwnProperty", "valueOf"],
+  },
+});
+const text = T.String({ minLength: 1, maxLength: 500 });
+const path = T.String({
+  pattern: "^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.](json|pdf)$",
+});
+const amount = T.Integer({ minimum: 0, maximum: 10000 });
+const obj = <P extends Parameters<typeof T.Object>[0]>(props: P) =>
+  T.Object(props, { additionalProperties: false });
+const list = <S extends import("@sinclair/typebox").TSchema>(item: S) =>
+  T.Array(item, { minItems: 1, maxItems: 120 });
+const version = T.String({
+  pattern: "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$",
+});
+const component = T.Union([
+  obj({
+    type: T.Union(
+      ["input", "roll", "choice", "pool"].map((s) =>
+        T.Literal(s as "input" | "roll" | "choice" | "pool"),
+      ),
+    ),
+    bind: id,
+  }),
+  obj({ type: T.Literal("summary") }),
+]);
+const binding = { field: text, source: id, readOnly: T.Optional(T.Boolean()) };
+const common = { id, label: text, required: T.Boolean() };
+const node = { id, type: T.Literal("page"), page: id };
+export const schemas = {
+  manifest: obj({
+    kind: T.Literal("base"),
+    id,
+    version,
+    specVersion: T.Union([T.Literal("0.1.0"), T.Literal("0.2.0")]),
+    name: text,
+    defaultLocale: text,
+    license: text,
+    author: T.Optional(text),
+    description: text,
+    requires: T.Array(id, { maxItems: 0 }),
+    entries: T.Tuple([obj({ id, type: T.Literal("create"), flow: id })]),
+    files: obj({
+      model: path,
+      tables: path,
+      rules: path,
+      flows: path,
+      pages: path,
+      pdf: path,
+    }),
+  }),
+  model: obj({
+    fields: list(
+      T.Union([
+        obj({
+          ...common,
+          type: T.Literal("text"),
+          limit: T.Integer({ minimum: 1, maximum: 500 }),
+        }),
+        obj({
+          ...common,
+          type: T.Union([T.Literal("roll"), T.Literal("choice")]),
+        }),
+      ]),
+    ),
+  }),
+  tables: obj({
+    skills: list(obj({ id, name: text, base: amount, description: text })),
+    choices: list(obj({ id, name: text, description: text })),
+  }),
+  rules: obj({
+    roll: obj({
+      id,
+      target: id,
+      expression: T.String({
+        pattern: "^[1-9][0-9]?d([2-9]|[1-9][0-9]{1,2})$",
+      }),
+    }),
+    choice: id,
+    effects: T.Array(
+      obj({
+        source: id,
+        target: id,
+        add: T.Integer({ minimum: -10000, maximum: 10000 }),
+      }),
+      { maxItems: 240 },
+    ),
+    modifiers: T.Optional(
+      T.Array(
+        obj({
+          id,
+          label: text,
+          target: id,
+          identity: T.Optional(id),
+          when: T.String({ minLength: 1, maxLength: 160 }),
+          amount: T.String({ minLength: 1, maxLength: 160 }),
+        }),
+        { maxItems: 120 },
+      ),
+    ),
+    pool: obj({ id, label: text, budget: amount }),
+    validation: obj({ id, spendAll: T.Boolean() }),
+  }),
+  flows: obj({
+    id,
+    start: id,
+    nodes: list(
+      T.Union([
+        obj({
+          ...node,
+          out: obj({ confirm: id, back: T.Optional(id), edit: T.Optional(id) }),
+        }),
+        obj({
+          id,
+          type: T.Literal("notice"),
+          title: text,
+          body: T.String({ minLength: 1, maxLength: 3000 }),
+          out: obj({ confirm: id, back: T.Optional(id), edit: T.Optional(id) }),
+        }),
+        obj({
+          id,
+          type: T.Literal("validate"),
+          rule: id,
+          out: obj({ pass: id, fail: id }),
+        }),
+        obj({
+          id,
+          type: T.Literal("repair"),
+          out: obj({ done: id, cancel: id }),
+        }),
+        obj({ id, type: T.Literal("end"), result: T.Literal("created") }),
+      ]),
+    ),
+  }),
+  pages: list(
+    obj({
+      id,
+      title: text,
+      columns: T.Optional(T.Literal(2)),
+      components: list(component),
+    }),
+  ),
+  pdf: obj({
+    id,
+    mode: T.Literal("editable"),
+    template: path,
+    bindings: list(
+      T.Union([
+        obj({
+          ...binding,
+          type: T.Union([T.Literal("integer"), T.Literal("text")]),
+        }),
+        obj({ ...binding, type: T.Literal("checkbox"), equals: id }),
+      ]),
+    ),
+  }),
+};
+export type Definition = {
+  [K in keyof typeof schemas]: Static<(typeof schemas)[K]>;
+};
+export type Lock = { id: string; version: string; digest: string };
+export type Mod = Definition & { lock: Lock; template: Uint8Array };
+export type Page = Definition["pages"][number];
+const ajv = new Ajv({ ownProperties: true });
+const payload = (action: string, fields: Parameters<typeof T.Object>[0]) =>
+  obj({
+    draftId: text,
+    expectedRevision: T.Integer({ minimum: 0 }),
+    actionId: text,
+    action: T.Literal(action),
+    payload: obj(fields),
+  });
+export const checkRequest = ajv.compile(
+  T.Union([
+    payload("input.set", { target: id, value: T.String({ maxLength: 500 }) }),
+    payload("choice.set", { target: id, value: id }),
+    payload("roll", { target: id }),
+    payload("allocation.set", { pool: id, target: id, amount }),
+    payload("exit", { port: id }),
+    payload("edit.jump", { target: id }),
+  ]),
+);
+const revision = T.Integer({ minimum: 0 });
+export const checkSave = ajv.compile(
+  obj({
+    draftId: text,
+    revision,
+    node: id,
+    path: T.Array(id),
+    lock: obj({ id, version, digest: T.String({ pattern: "^[a-f0-9]{64}$" }) }),
+    inputs: T.Record(T.String(), T.String()),
+    ledger: T.Record(T.String(), amount),
+    rolls: T.Array(
+      obj({
+        id,
+        faces: list(T.Integer({ minimum: 1, maximum: 999 })),
+        total: revision,
+      }),
+      { maxItems: 1 },
+    ),
+    receipts: T.Record(
+      T.String(),
+      obj({ signature: T.String(), result: obj({ revision, node: id }) }),
+    ),
+    snapshot: obj({
+      values: T.Record(T.String(), T.Union([T.String(), T.Integer()])),
+      remaining: amount,
+      skills: list(
+        T.Object({
+          id,
+          name: text,
+          total: T.Integer(),
+          spent: amount,
+          sources: T.Array(
+            T.Object({ source: id, target: id, add: T.Integer() }),
+          ),
+        }),
+      ),
+      fields: list(
+        T.Object({
+          label: text,
+          value: T.Optional(T.Union([T.String(), T.Integer()])),
+        }),
+      ),
+    }),
+  }),
+);
+const validators = new Map<string, ReturnType<typeof ajv.compile>>();
+export function parse<K extends keyof Definition>(
+  key: K,
+  path: string,
+  data: unknown,
+): Definition[K] {
+  let check = validators.get(key);
+  if (!check) {
+    check = ajv.compile(schemas[key]);
+    validators.set(key, check);
+  }
+  if (!check(data)) {
+    const e = check.errors![0];
+    throw new Error(
+      "MOD_SCHEMA " + path + "#" + e.instancePath + " " + e.message,
+    );
+  }
+  return data as Definition[K];
+}

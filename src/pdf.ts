@@ -1,0 +1,343 @@
+import {
+  PDFDocument,
+  PDFDict,
+  PDFName,
+  PDFString,
+  PDFHexString,
+  PDFStream,
+  PDFTextField,
+  PDFCheckBox,
+  type PDFFont,
+} from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import type { Mod } from "./contracts";
+import type { Draft } from "./engine";
+import {
+  preset,
+  projectFields,
+  type ExportField,
+  type ExportOptions,
+} from "./pdfPlan";
+
+type Issue = { code: string; field: string; message: string };
+export type Location = { page: number; rect: [number, number, number, number] };
+export type Report = {
+  issues: Issue[];
+  locations: Map<string, Location[]>;
+  sizes: Map<string, number>;
+  bytes?: Uint8Array;
+};
+
+function inspectTemplate(pdf: PDFDocument) {
+  const acro = pdf.catalog.lookupMaybe(PDFName.of("AcroForm"), PDFDict);
+  // getForm() silently removes XFA, so inspect the original first.
+  if (!acro || acro.has(PDFName.of("XFA")) || !pdf.getPageCount())
+    throw Error("需要带可填写字段的标准 AcroForm 模板。");
+  for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
+    const dict = obj instanceof PDFStream ? obj.dict : obj;
+    if (!(dict instanceof PDFDict)) continue;
+    if (
+      [
+        "OpenAction",
+        "AA",
+        "JS",
+        "JavaScript",
+        "EmbeddedFiles",
+        "EF",
+        "AF",
+        "XFA",
+      ].some((k) => dict.has(PDFName.of(k))) ||
+      ["EmbeddedFile", "Filespec"].some(
+        (t) => dict.get(PDFName.of("Type")) === PDFName.of(t),
+      ) ||
+      dict.get(PDFName.of("S")) === PDFName.of("JavaScript") ||
+      (dict.has(PDFName.of("Subtype")) && dict.has(PDFName.of("A")))
+    )
+      throw Error("模板含动作、脚本或附件，请使用纯表单模板。");
+  }
+  const pages = new Map<unknown, number>();
+  pdf.getPages().forEach((page, i) => {
+    for (const ref of page.node.Annots()?.asArray() ?? [])
+      pages.set(pdf.context.lookup(ref), i + 1);
+  });
+  return pages;
+}
+
+export async function templateFields(template: Uint8Array) {
+  const pdf = await PDFDocument.load(template.slice(), {
+    updateMetadata: false,
+  });
+  const pages = inspectTemplate(pdf);
+  return pdf
+    .getForm()
+    .getFields()
+    .map((f) => {
+      const widgets = f.acroField.getWidgets();
+      const name = f.getName();
+      if (
+        !widgets.length ||
+        widgets.some((w) => !pages.has(w.dict) || w.getFlags() & 35)
+      )
+        throw Error("字段缺少可见控件 · " + name);
+      const checkbox = f instanceof PDFCheckBox;
+      if (!checkbox && !(f instanceof PDFTextField))
+        throw Error("暂不支持的表单类型 · " + name);
+      if (checkbox ? f.isChecked() : (f as PDFTextField).getText())
+        throw Error("请使用空白模板 · " + name);
+      return {
+        name,
+        checkbox,
+        required: f.isRequired(),
+        readOnly: f.isReadOnly(),
+      };
+    });
+}
+export async function checkBindings(m: Mod) {
+  const fields = await templateFields(m.template);
+  if (new Set(fields.map((f) => f.name)).size !== fields.length)
+    throw Error("PDF 字段名称重复");
+  for (const b of m.pdf.bindings) {
+    const f = fields.find((f) => f.name === b.field);
+    if (
+      !f ||
+      f.checkbox !== (b.type === "checkbox") ||
+      (f.readOnly && !b.readOnly)
+    )
+      throw Error("PDF 绑定不匹配 · " + b.field);
+  }
+  for (const f of fields)
+    if (f.required && !m.pdf.bindings.some((b) => b.field === f.name))
+      throw Error("PDF 必填字段尚未绑定 · " + f.name);
+}
+
+// Fit the same appearance to every widget of a shared field.
+function fit(field: PDFTextField, value: string, font: PDFFont) {
+  const boxes = field.acroField.getWidgets().map((w) => w.getRectangle());
+  const width = Math.min(...boxes.map((b) => b.width)) - 12;
+  const height = Math.min(...boxes.map((b) => b.height)) - 10;
+  if (value.length > (field.getMaxLength() ?? Infinity)) return;
+  sizes: for (let size = 14; size >= 10; size--) {
+    const lineHeight = Math.ceil(
+      Math.max(font.heightAtSize(size) * 1.2, size * 1.35),
+    );
+    const limit = field.isMultiline()
+      ? Math.floor(height / lineHeight)
+      : Number(height >= font.heightAtSize(size));
+    const lines = [""];
+    let advance = 0;
+    for (const c of value.replace(/\r\n?/g, "\n")) {
+      const dx = c === "\n" ? 0 : font.widthOfTextAtSize(c, size);
+      if (dx > width) continue sizes;
+      if (c === "\n" || advance + dx > width) {
+        lines.push("");
+        advance = 0;
+        if (c === "\n") continue;
+      }
+      lines[lines.length - 1] += c;
+      advance += dx;
+    }
+    if (lines.length <= limit) return { size, appearance: lines.join("\n") };
+  }
+}
+
+async function verify(bytes: Uint8Array, rows: ExportField[], report: Report) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const form = doc.getForm();
+  for (const row of rows) {
+    const f = form.getField(row.field);
+    const value =
+      f instanceof PDFCheckBox
+        ? f.isChecked()
+        : (form.getTextField(row.field).getText() ?? "");
+    const widgets = f.acroField.getWidgets();
+    if (
+      value !== row.value ||
+      (row.readOnly && !f.isReadOnly()) ||
+      widgets.length !== report.locations.get(row.field)?.length ||
+      widgets.some((w) => {
+        const normal = w.getAppearances()?.normal;
+        if (f instanceof PDFCheckBox) {
+          const state = w.getAppearanceState();
+          return (
+            !state ||
+            state !== f.acroField.getValue() ||
+            !(normal instanceof PDFDict) ||
+            !(normal.lookup(state) instanceof PDFStream)
+          );
+        }
+        return !(normal instanceof PDFStream);
+      })
+    )
+      throw Error("保存后字段复核失败 · " + row.field);
+  }
+}
+
+export async function preparePdf(
+  m: Mod,
+  d: Draft,
+  bytes: Uint8Array,
+  options: ExportOptions,
+): Promise<Report> {
+  if (
+    d.lock.digest !== m.lock.digest ||
+    !m.flows.nodes.some((n) => n.id === d.node && n.type === "end")
+  )
+    throw Error("PDF_VERSION");
+  const rows = projectFields(m, d, options);
+  if (!rows.some((r) => r.included)) throw Error("请至少选择一个字段。");
+  const pdf = await PDFDocument.load(m.template.slice(), {
+    updateMetadata: false,
+  }).catch(() => {
+    throw Error("无法读取 PDF 模板，请检查规则包。");
+  });
+  const pages = inspectTemplate(pdf);
+  const form = pdf.getForm();
+  const result: Report = { issues: [], locations: new Map(), sizes: new Map() };
+  function issue(field: string, message: string, code = "PDF_MAPPING") {
+    result.issues.push({ field, message, code });
+  }
+  const fields = form.getFields();
+  const names = new Set<string>();
+  for (const f of fields) {
+    const name = f.getName();
+    if (names.has(name)) issue(name, "模板字段名称重复。");
+    names.add(name);
+    if (rows.some((r) => r.field === name)) {
+      if (
+        (f instanceof PDFTextField && f.getText()) ||
+        (f instanceof PDFCheckBox && f.isChecked())
+      ) {
+        issue(name, "请使用未预填的空白模板。");
+      }
+    } else {
+      if (f.isRequired()) issue(name, "必填字段没有绑定数据。");
+      else if (
+        !(f instanceof PDFTextField
+          ? !f.getText()
+          : f instanceof PDFCheckBox && !f.isChecked())
+      )
+        issue(name, "模板含未映射的预填内容或不支持的字段。");
+    }
+  }
+  pdf.registerFontkit(fontkit);
+  // Keep the whole test face so readers can insert characters absent from this role.
+  const font = await pdf.embedFont(bytes, {
+    subset: false,
+    customName: "TCWFormSC-Regular",
+  });
+  const support = new Set(font.getCharacterSet());
+  const dict = form.acroForm.dict;
+  const resource = (parent: PDFDict, key: string) => {
+    const name = PDFName.of(key);
+    const obj = parent.lookupMaybe(name, PDFDict) ?? pdf.context.obj({});
+    parent.set(name, obj);
+    return obj;
+  };
+  resource(resource(dict, "DR"), "Font").set(PDFName.of(font.name), font.ref);
+  const da = "/" + font.name + " 14 Tf 0.08 0.15 0.22 rg";
+  dict.set(PDFName.of("DA"), PDFString.of(da));
+  dict.delete(PDFName.of("NeedAppearances"));
+
+  for (const row of rows) {
+    const name = row.field;
+    const field = form.getFieldMaybe(name);
+    if (!field) {
+      issue(name, "模板中找不到对应字段。");
+      continue;
+    }
+    const widgets = field.acroField.getWidgets();
+    const locations: Location[] = [];
+    for (const w of widgets) {
+      const page = pages.get(w.dict);
+      const { x, y, width, height } = w.getRectangle();
+      if (page && width > 0 && height > 0 && !(w.getFlags() & 35))
+        locations.push({ page, rect: [x, y, x + width, y + height] });
+    }
+    if (!locations.length || locations.length !== widgets.length) {
+      issue(name, "字段缺少可见的页面控件。");
+      continue;
+    }
+    result.locations.set(name, locations);
+    if (
+      row.missing ||
+      (field.isRequired() && (!row.included || row.value === ""))
+    ) {
+      issue(name, "缺少必填值，请检查角色或恢复勾选。");
+      continue;
+    }
+    if (row.readOnly) field.enableReadOnly();
+    else if (field.isReadOnly()) {
+      issue(name, "模板为只读，请在映射中确认只读属性。");
+      continue;
+    }
+    if (typeof row.value === "boolean") {
+      if (!(field instanceof PDFCheckBox)) {
+        issue(name, "模板中应为复选框。");
+        continue;
+      }
+      if (row.value) field.check();
+      else field.uncheck();
+      field.updateAppearances();
+      continue;
+    }
+    if (!(field instanceof PDFTextField)) {
+      issue(name, "模板中应为文本框。");
+      continue;
+    }
+    const value = row.value;
+    const missing = [
+      ...new Set(
+        [...value].filter(
+          (c) => c !== "\n" && c !== "\r" && !support.has(c.codePointAt(0)!),
+        ),
+      ),
+    ];
+    if (missing.length) {
+      issue(
+        name,
+        "字体缺字 · " +
+          missing.slice(0, 6).join(" ") +
+          "，请换字或取消导出此项。",
+        "PDF_FONT_MISSING",
+      );
+      continue;
+    }
+    const layout = fit(field, value, font);
+    if (!layout) {
+      const max = field.getMaxLength();
+      issue(
+        name,
+        max && value.length > max
+          ? "超出表单长度限制（" + max + "）。"
+          : "文字溢出，缩至 10 pt 仍放不下。请缩短文字或减少换行。",
+        "PDF_OVERFLOW",
+      );
+      continue;
+    }
+    result.sizes.set(name, layout.size);
+    field.setText(value);
+    // Only the appearance gets CJK line breaks. /V and MaxLen use the original.
+    field.acroField.setValue(PDFHexString.fromText(layout.appearance));
+    field.acroField.setDefaultAppearance(
+      da.replace("14 Tf", layout.size + " Tf"),
+    );
+    field.updateAppearances(font);
+    field.acroField.setValue(PDFHexString.fromText(value));
+  }
+  if (result.issues.length) return result;
+  const output = await pdf.save({
+    updateFieldAppearances: false,
+    useObjectStreams: false,
+  });
+  await verify(output, rows, result);
+  return { ...result, bytes: output };
+}
+
+export async function fill(m: Mod, d: Draft, bytes: Uint8Array) {
+  const result = await preparePdf(m, d, bytes, preset(m));
+  if (!result.bytes) {
+    const issue = result.issues[0];
+    throw Error([issue.code, issue.field, issue.message].join(" "));
+  }
+  return result.bytes;
+}

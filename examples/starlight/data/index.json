@@ -1,0 +1,28 @@
+{
+  "skills": [
+    {
+      "id": "skill.observe",
+      "name": "观测",
+      "base": 2,
+      "description": "辨认天体的细微变化。"
+    },
+    {
+      "id": "skill.note",
+      "name": "记录",
+      "base": 1,
+      "description": "整理观测日志。"
+    }
+  ],
+  "choices": [
+    {
+      "id": "identity.observer",
+      "name": "观星员",
+      "description": "守望夜空，观测获得 1 点加成。"
+    },
+    {
+      "id": "identity.traveler",
+      "name": "旅人",
+      "description": "追寻星光的足迹，无额外加成。"
+    }
+  ]
+}

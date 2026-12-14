@@ -1,0 +1,24 @@
+{
+  "roll": {
+    "id": "roll.inspiration",
+    "target": "inspiration",
+    "expression": "3d6"
+  },
+  "choice": "identity",
+  "effects": [
+    {
+      "source": "identity.observer",
+      "target": "skill.observe",
+      "add": 1
+    }
+  ],
+  "pool": {
+    "id": "study",
+    "label": "研习点",
+    "budget": 6
+  },
+  "validation": {
+    "id": "check.complete",
+    "spendAll": true
+  }
+}
