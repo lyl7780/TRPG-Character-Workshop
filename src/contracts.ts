@@ -41,22 +41,92 @@ const component = T.Union([
 ]);
 const binding = { field: text, source: id, readOnly: T.Optional(T.Boolean()) };
 const common = { id, label: text, required: T.Boolean() };
-const rollRule = obj({
+const rollProps = {
   id,
   target: id,
   expression: T.String({ minLength: 1, maxLength: 64 }),
   rerolls: T.Optional(T.Integer({ minimum: 0, maximum: 20 })),
   keep: T.Optional(T.Literal("highest")),
-  skill: T.Optional(id),
-});
+};
+const rollRule = obj({ ...rollProps, skill: T.Optional(id) });
 const poolRule = {
   id,
+  table: T.Optional(id),
   label: text,
   budget: amount,
   targets: T.Optional(
-    optionalRows(obj({ skill: id, max: T.Optional(amount) })),
+    optionalRows(obj({ skill: id, max: T.Optional(amount) }), 500),
   ),
 };
+const cell = T.Union([
+  T.String({ maxLength: 2000 }),
+  T.Integer({ minimum: -1000000, maximum: 1000000 }),
+  T.Boolean(),
+]);
+const column = obj({
+  id,
+  label: text,
+  shown: T.Optional(T.Boolean()),
+  type: T.Union([
+    T.Literal("text"),
+    T.Literal("integer"),
+    T.Literal("boolean"),
+    T.Literal("reference"),
+  ]),
+  table: T.Optional(id),
+});
+const collection = obj({
+  id,
+  name: text,
+  kind: T.Union([T.Literal("records"), T.Literal("numbers")]),
+  columns: optionalRows(column, 24),
+  rows: optionalRows(
+    obj({
+      id,
+      name: text,
+      description: T.String({ maxLength: 2000 }),
+      base: T.Optional(amount),
+      values: T.Optional(T.Record(T.String(), cell)),
+      archived: T.Optional(T.Literal(true)),
+    }),
+    500,
+  ),
+});
+const effectProps = {
+  source: id,
+  target: id,
+  add: T.Integer({ minimum: -10000, maximum: 10000 }),
+};
+const modifierProps = {
+  id,
+  label: text,
+  target: id,
+  selected: T.Optional(obj({ field: id, row: id })),
+  rollTarget: T.Optional(id),
+  pool: T.Optional(id),
+  when: T.String({ minLength: 1, maxLength: 160 }),
+  amount: T.String({ minLength: 1, maxLength: 160 }),
+};
+// The current package format has no mandatory primary roll, pool or selection.
+export const tableSchema = obj({ collections: optionalRows(collection, 120) });
+export const rulesSchema = obj({
+  rolls: optionalRows(obj({ ...rollProps, numericTarget: T.Optional(id) })),
+  pools: optionalRows(
+    obj({
+      id,
+      label: text,
+      budget: amount,
+      table: T.Optional(id),
+      spendAll: T.Boolean(),
+      targets: T.Optional(
+        optionalRows(obj({ record: id, max: T.Optional(amount) }), 500),
+      ),
+    }),
+  ),
+  effects: optionalRows(obj({ ...effectProps, field: id }), 240),
+  modifiers: T.Optional(optionalRows(obj(modifierProps))),
+  validation: obj({ id }),
+});
 const node = { id, type: T.Literal("page"), page: id };
 const buttonText = T.String({ minLength: 1, maxLength: 20, pattern: "\\S" });
 const navigation = obj({
@@ -81,6 +151,7 @@ export const schemas = {
       T.Literal("0.2.1"),
       T.Literal("0.2.2"),
       T.Literal("0.2.3"),
+      T.Literal("0.2.4"),
     ]),
     name: text,
     defaultLocale: text,
@@ -99,6 +170,8 @@ export const schemas = {
     }),
   }),
   model: obj({
+    nameField: T.Optional(id),
+    subtitleField: T.Optional(id),
     fields: list(
       T.Union([
         obj({
@@ -108,12 +181,20 @@ export const schemas = {
         }),
         obj({
           ...common,
-          type: T.Union([T.Literal("roll"), T.Literal("choice")]),
+          type: T.Literal("roll"),
+        }),
+        obj({
+          ...common,
+          type: T.Literal("choice"),
+          table: T.Optional(id),
+          minSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
+          maxSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
         }),
       ]),
     ),
   }),
   tables: obj({
+    collections: T.Optional(tableSchema.properties.collections),
     skills: optionalRows(
       obj({ id, name: text, base: amount, description: text }),
     ),
@@ -125,28 +206,11 @@ export const schemas = {
     roll: rollRule,
     extraRolls: T.Optional(optionalRows(rollRule, 119)),
     choice: id,
-    effects: T.Array(
-      obj({
-        source: id,
-        target: id,
-        add: T.Integer({ minimum: -10000, maximum: 10000 }),
-      }),
-      { maxItems: 240 },
-    ),
+    inactivePool: T.Optional(T.Literal(true)),
+    inactiveRoll: T.Optional(T.Literal(true)),
+    effects: optionalRows(obj({ ...effectProps, field: T.Optional(id) }), 240),
     modifiers: T.Optional(
-      T.Array(
-        obj({
-          id,
-          label: text,
-          target: id,
-          identity: T.Optional(id),
-          rollTarget: T.Optional(id),
-          pool: T.Optional(id),
-          when: T.String({ minLength: 1, maxLength: 160 }),
-          amount: T.String({ minLength: 1, maxLength: 160 }),
-        }),
-        { maxItems: 120 },
-      ),
+      optionalRows(obj({ ...modifierProps, identity: T.Optional(id) })),
     ),
     pool: obj(poolRule),
     extraPools: T.Optional(
@@ -203,6 +267,7 @@ export const schemas = {
         obj({
           ...binding,
           type: T.Union([T.Literal("integer"), T.Literal("text")]),
+          column: T.Optional(id),
         }),
         obj({ ...binding, type: T.Literal("checkbox"), equals: id }),
       ]),
@@ -229,6 +294,7 @@ export const checkRequest = ajv.compile(
   T.Union([
     payload("input.set", { target: id, value: T.String({ maxLength: 500 }) }),
     payload("choice.set", { target: id, value: id }),
+    payload("choice.clear", { target: id }),
     payload("roll", { target: id }),
     payload("reroll", { target: id }),
     payload("roll.page", {}),
@@ -246,6 +312,7 @@ export const checkSave = ajv.compile(
     path: T.Array(id),
     lock: obj({ id, version, digest: T.String({ pattern: "^[a-f0-9]{64}$" }) }),
     inputs: T.Record(T.String(), T.String()),
+    picks: T.Optional(T.Record(T.String(), list(id))),
     ledger: T.Record(T.String(), amount),
     allocations: T.Optional(T.Record(T.String(), T.Record(T.String(), amount))),
     rolls: T.Array(
@@ -261,6 +328,7 @@ export const checkSave = ajv.compile(
       obj({ signature: T.String(), result: obj({ revision, node: id }) }),
     ),
     snapshot: obj({
+      displayName: T.Optional(T.String()),
       values: T.Record(T.String(), T.Union([T.String(), T.Integer()])),
       remaining: amount,
       pools: T.Optional(
@@ -273,9 +341,15 @@ export const checkSave = ajv.compile(
           total: T.Integer(),
           spent: T.Integer({ minimum: 0, maximum: 120 * 10000 }),
           sources: T.Array(
-            T.Object({ source: id, target: id, add: T.Integer() }),
+            T.Object({
+              source: id,
+              target: id,
+              add: T.Integer(),
+              field: T.Optional(id),
+            }),
           ),
         }),
+        500,
       ),
       fields: list(
         T.Object({

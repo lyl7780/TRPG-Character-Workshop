@@ -2,7 +2,6 @@ import { zipSync, unzipSync, strToU8 } from "fflate";
 import { checkSave, type Mod } from "./contracts";
 import { type Draft, verifyDraft, current, problems } from "./engine";
 import { loadMod } from "./loader";
-import { choiceGroup } from "./mechanics";
 import type { Revision, Stamp } from "./revisions";
 
 const rulesPath = "mods/base.trpgmod";
@@ -35,6 +34,7 @@ export function packCharacter(
     }),
     "character.json": json({
       inputs: d.inputs,
+      picks: d.picks,
       ledger: d.ledger,
       allocations: d.allocations,
       rolls: d.rolls,
@@ -125,7 +125,7 @@ export function unpackCharacter(data: Uint8Array) {
   const deps = read("dependencies.json");
   if (!Array.isArray(deps) || deps.length !== 1)
     throw Error("不支持该角色的规则组合");
-  const { inputs, ledger, allocations, rolls } = read("character.json");
+  const { inputs, picks, ledger, allocations, rolls } = read("character.json");
   const { node, path, revision } = read("state/flow.json");
   const draft: Draft = {
     draftId: m.characterId,
@@ -133,6 +133,7 @@ export function unpackCharacter(data: Uint8Array) {
     node,
     path,
     inputs,
+    ...(picks !== undefined ? { picks } : {}),
     ledger,
     ...(allocations !== undefined ? { allocations } : {}),
     rolls,
@@ -168,15 +169,6 @@ export type Backup = ReturnType<typeof unpackCharacter>;
 export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
   verifyDraft(mod, d);
   const isEnd = current(mod, d).node.type === "end";
-  const invalidInput = Object.entries(d.inputs).some(([key, value]) => {
-    const f = mod.model.fields.find((x) => x.id === key);
-    if (f?.type === "text") return value.length > f.limit;
-    return (
-      f?.type !== "choice" ||
-      !mod.tables.choices.some((c) => c.id === value) ||
-      choiceGroup(mod, value) !== key
-    );
-  });
   const nodes = new Map(mod.flows.nodes.map((n) => [n.id, n]));
   const invalidPath = d.path.some((id, i) => {
     if (!i) return false;
@@ -185,12 +177,7 @@ export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
       !prev || prev.type === "end" || !Object.values(prev.out).includes(id)
     );
   });
-  if (
-    invalidPath ||
-    invalidInput ||
-    isEnd !== final ||
-    (final && problems(mod, d).length)
-  )
+  if (invalidPath || isEnd !== final || (final && problems(mod, d).length))
     throw Error("角色数据与锁定规则不一致");
 }
 export async function verifyBackup(data: Backup, bytes: Uint8Array) {

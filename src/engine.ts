@@ -1,3 +1,15 @@
+import {
+  type Field,
+  minimumPicks,
+  numericRows,
+  optionsFor,
+  selection,
+  selectedIds,
+  selectedValue,
+  optionKey,
+  selectionKeys,
+  type Picks,
+} from "./data";
 import type { Mod, Lock } from "./contracts";
 import { compileModifier } from "./formula";
 import { checkRequest, checkSave } from "./contracts";
@@ -5,7 +17,6 @@ import type { Roller } from "./dice";
 import {
   account,
   balance,
-  choiceGroup,
   drawRoll,
   effectiveRoll,
   eligible,
@@ -21,6 +32,7 @@ export type Action =
       action: "input.set" | "choice.set";
       payload: { target: string; value: string };
     }
+  | { action: "choice.clear"; payload: { target: string } }
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: Record<string, never> }
   | { action: "edit.jump"; payload: { target: string } }
@@ -35,25 +47,32 @@ export type Request = Action & {
   expectedRevision: number;
 };
 type Receipt = { revision: number; node: string };
-export type Draft = Accounts & {
-  draftId: string;
-  revision: number;
-  lock: Lock;
-  node: string;
-  path: string[];
-  inputs: Record<string, string>;
-  rolls: RollRecord[];
-  receipts: Record<string, { signature: string; result: Receipt }>;
-  snapshot: ReturnType<typeof project>;
-};
+export type Draft = Accounts &
+  Picks & {
+    draftId: string;
+    revision: number;
+    lock: Lock;
+    node: string;
+    path: string[];
+    rolls: RollRecord[];
+    receipts: Record<string, { signature: string; result: Receipt }>;
+    snapshot: ReturnType<typeof project>;
+  };
 export function project(
   m: Mod,
-  d: Pick<Draft, "inputs" | "ledger" | "allocations" | "rolls">,
+  d: Picks & Pick<Draft, "ledger" | "allocations" | "rolls">,
 ) {
   const rules = m.rules,
     rolls = rollRules(rules),
     pools = poolRules(rules);
   const values: Record<string, string | number> = { ...d.inputs };
+  const labels = new Map<string, string | undefined>();
+  for (const field of m.model.fields) {
+    if (field.type !== "choice") continue;
+    const label = selectedValue(m, d, field.id);
+    labels.set(field.id, label);
+    if (m.tables.collections && label !== undefined) values[field.id] = label;
+  }
   const results = new Map<string, number>();
   for (const rule of rolls) {
     const chosen = effectiveRoll(rule, d.rolls);
@@ -62,24 +81,22 @@ export function project(
       results.set(rule.target, chosen.total);
     }
   }
-  const selected = new Set(
-    m.tables.choices
-      .filter((c) => d.inputs[c.group ?? rules.choice] === c.id)
-      .map((c) => c.id),
-  );
+  const selected = selectionKeys(m, d);
   const balances = pools.map((p) => ({
     id: p.id,
     label: p.label,
     remaining: balance(rules, d, p),
   }));
-  const remaining = balances[0].remaining;
-  const skills = m.tables.skills.map((s) => {
+  const remaining = balances[0]?.remaining ?? 0;
+  const skills = numericRows(m).map((s) => {
     const spent = pools.reduce(
       (sum, p) => sum + (account(rules, d, p.id)[s.id] ?? 0),
       0,
     );
     const sources = rules.effects.filter(
-      (e) => e.target === s.id && selected.has(e.source),
+      (e) =>
+        e.target === s.id &&
+        selected.has(e.field ? optionKey(e.field, e.source) : e.source),
     );
     const bonus = sources.reduce((n, e) => n + e.add, 0);
     for (const rule of rolls) {
@@ -95,15 +112,10 @@ export function project(
         base: s.base,
         bonus,
         spent: account(rules, d, poolId)[s.id] ?? 0,
-        remaining: balances.find((p) => p.id === poolId)!.remaining,
+        remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
         roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
       };
-      const add = compileModifier(rule)(
-        context,
-        rule.identity && selected.has(rule.identity)
-          ? rule.identity
-          : undefined,
-      );
+      const add = compileModifier(rule)(context, selected);
       if (add !== undefined)
         sources.push({ source: rule.id, target: s.id, add });
     }
@@ -116,12 +128,16 @@ export function project(
     skills,
     remaining,
     ...(balances.length > 1 ? { pools: balances } : {}),
+    ...(m.tables.collections
+      ? {
+          displayName: m.model.nameField
+            ? (d.inputs[m.model.nameField] ?? "")
+            : "",
+        }
+      : {}),
     fields: m.model.fields.map((f) => ({
       label: f.label,
-      value:
-        f.type === "choice"
-          ? m.tables.choices.find((c) => c.id === d.inputs[f.id])?.name
-          : values[f.id],
+      value: f.type === "choice" ? labels.get(f.id) : values[f.id],
     })),
   };
 }
@@ -145,11 +161,23 @@ export function current(m: Mod, d: Draft) {
     node.type === "page" ? m.pages.find((p) => p.id === node.page) : undefined;
   return { node, page };
 }
+function fieldProblem(f: Field, d: Draft) {
+  if (!f.required) return "";
+  if (
+    f.type === "choice" &&
+    minimumPicks(f) > 1 &&
+    selectedIds(d, f.id).length < minimumPicks(f)
+  )
+    return "「" + f.label + "」至少选择 " + minimumPicks(f) + " 项";
+  return String(d.snapshot.values[f.id] ?? "").trim()
+    ? ""
+    : "请完成「" + f.label + "」";
+}
 export function problems(m: Mod, d: Draft) {
   const errors: string[] = [];
   for (const f of m.model.fields) {
-    if (f.required && !String(d.snapshot.values[f.id] ?? "").trim())
-      errors.push("请完成「" + f.label + "」");
+    const issue = fieldProblem(f, d);
+    if (issue) errors.push(issue);
   }
   for (const pool of poolRules(m.rules)) {
     const left = balance(m.rules, d, pool);
@@ -167,8 +195,8 @@ function move(m: Mod, d: Draft, port: string) {
     for (const c of page.components) {
       if (c.type === "summary" || c.type === "pool") continue;
       const f = m.model.fields.find((v) => v.id === c.bind)!;
-      if (f.required && !String(d.snapshot.values[f.id] ?? "").trim())
-        throw Error("请完成「" + f.label + "」");
+      const issue = fieldProblem(f, d);
+      if (issue) throw Error(issue);
     }
   }
   const issues = problems(m, d);
@@ -197,7 +225,35 @@ export function verifyDraft(m: Mod, d: Draft) {
     current(m, d).node.type === "validate"
   )
     throw Error("FLOW_WAIT_STALE");
+  const valid = (key: string, id: string) =>
+    optionsFor(m, key).some((r) => r.id === id);
+  for (const [key, value] of Object.entries(d.inputs)) {
+    const f = m.model.fields.find((x) => x.id === key);
+    if (
+      f?.type === "text"
+        ? value.length > f.limit
+        : f?.type !== "choice" ||
+          (f.maxSelections ?? 1) > 1 ||
+          !valid(key, value)
+    )
+      throw Error("SAVE_INPUT_INVALID");
+  }
+  if (d.picks && !m.tables.collections) throw Error("SAVE_INPUT_INVALID");
+  for (const [key, values] of Object.entries(d.picks ?? {})) {
+    const max = selection(m, key)?.maxSelections ?? 1;
+    if (
+      max <= 1 ||
+      !values.length ||
+      values.length > max ||
+      new Set(values).size !== values.length ||
+      values.some((id) => !valid(key, id))
+    )
+      throw Error("SAVE_INPUT_INVALID");
+  }
   const pools = poolRules(m.rules);
+  const numericIds = new Set(numericRows(m).map((r) => r.id));
+  if (m.rules.inactivePool && Object.keys(d.ledger).length)
+    throw Error("SAVE_ALLOCATION_INVALID");
   if (
     d.allocations &&
     (!m.rules.extraPools?.length ||
@@ -212,8 +268,8 @@ export function verifyDraft(m: Mod, d: Draft) {
       balance(m.rules, d, pool) < 0 ||
       Object.entries(entries).some(
         ([key, amount]) =>
-          !m.tables.skills.some((s) => s.id === key) ||
-          !eligible(pool, key) ||
+          !numericIds.has(key) ||
+          !eligible(m, pool, key) ||
           amount > limitFor(pool, key),
       )
     )
@@ -323,15 +379,34 @@ export function dispatch(
       d.inputs[target] = value;
       break;
     }
+    case "choice.clear": {
+      const { target } = req.payload;
+      if (!allows("choice", target) || !selection(m, target))
+        throw Error("CHOICE_INVALID");
+      delete d.inputs[target];
+      if (d.picks) delete d.picks[target];
+      break;
+    }
     case "choice.set": {
       const { target, value } = req.payload;
+      const f = selection(m, target);
       if (
         !allows("choice", target) ||
-        !m.tables.choices.some((v) => v.id === value) ||
-        choiceGroup(m, value) !== target
+        !f ||
+        !optionsFor(m, target).some((row) => row.id === value)
       )
         throw Error("CHOICE_INVALID");
-      d.inputs[target] = value;
+      const max = f.maxSelections ?? 1;
+      if (max === 1) d.inputs[target] = value;
+      else {
+        const ids = selectedIds(d, target);
+        const next = ids.includes(value)
+          ? ids.filter((id) => id !== value)
+          : [...ids, value];
+        if (next.length > max) throw Error("CHOICE_LIMIT");
+        if (next.length) (d.picks ??= {})[target] = next;
+        else if (d.picks) delete d.picks[target];
+      }
       break;
     }
     case "roll.page": {
@@ -363,8 +438,8 @@ export function dispatch(
       if (
         !rule ||
         !allows("pool", pool) ||
-        !m.tables.skills.some((s) => s.id === target) ||
-        !eligible(rule, target) ||
+        !numericRows(m).some((s) => s.id === target) ||
+        !eligible(m, rule, target) ||
         !Number.isSafeInteger(amount) ||
         amount < 0
       )

@@ -1,3 +1,4 @@
+import { numericLabel } from "./data";
 import { type Action } from "./engine";
 import type { Workspace } from "./storage";
 import {
@@ -37,18 +38,18 @@ export function Allocation({
         </strong>
       </div>
       {d.snapshot.skills
-        .filter((x) => eligible(pool, x.id))
+        .filter((x) => eligible(m, pool, x.id))
         .map((x) => {
           const value = ledger[x.id] ?? 0;
           const cap = limitFor(pool, x.id);
           return (
             <div className="skill" key={x.id}>
               <div className="row">
-                <strong>{x.name}</strong>
+                <strong>{numericLabel(m, x.id)}</strong>
                 {cap < pool.budget && <small>本池上限 {cap}</small>}
                 <span className="space" />
                 <PointsInput
-                  name={x.name}
+                  name={numericLabel(m, x.id)}
                   value={value}
                   locked={locked}
                   failed={failed}
@@ -71,7 +72,7 @@ export function Allocation({
                 {x.sources.map((e, j) => (
                   <span key={j}>
                     {" "}
-                    ＋ {sourceName(m, e.source)} {e.add}
+                    ＋ {sourceName(m, e.source, e.field)} {e.add}
                   </span>
                 ))}{" "}
                 ＝ {x.total}

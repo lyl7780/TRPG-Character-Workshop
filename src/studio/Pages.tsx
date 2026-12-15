@@ -15,6 +15,7 @@ import {
 import type { Page } from "../contracts";
 import { poolRules } from "../mechanics";
 import { type Project, type Change, requireSpec } from "./project";
+import { optionUses } from "./records";
 import { PageLayout } from "./PageLayout";
 import { RollBatch } from "./RollBatch";
 import { ChoiceSettings, RollSettings, PoolSettings } from "./RuleSettings";
@@ -23,6 +24,7 @@ import {
   controlNames,
   contains,
   createControl,
+  changeFieldType,
   definitions,
   placed,
   removeDefinition,
@@ -354,12 +356,16 @@ export function Pages({
                 )}
                 {c.type === "summary" && (
                   <small>
-                    自动展示已填写的字段和技能总值，随角色数据更新。
+                    自动展示已填写的字段和数值项总值，随角色数据更新。
                   </small>
                 )}
                 {field && c.type !== "summary" && c.type !== "pool" && (
                   <>
-                    <div className="formPair">
+                    <div
+                      className={
+                        "formPair " + (field.type === "text" ? "textProps" : "")
+                      }
+                    >
                       <label>
                         字段名称
                         <input
@@ -372,6 +378,58 @@ export function Pages({
                           }
                         />
                       </label>
+                      {field.type !== "roll" && (
+                        <label>
+                          字段类型
+                          <select
+                            value={field.type}
+                            aria-label={"字段类型 · " + field.label}
+                            onChange={(e) => {
+                              const affected = optionUses(d, field.id);
+                              const warnings = [];
+                              if (affected.length)
+                                warnings.push(
+                                  "解除 " +
+                                    affected.length +
+                                    " 项关联（" +
+                                    affected.join("、") +
+                                    "），原数据表保留",
+                                );
+                              if (field.id === d.model.nameField)
+                                warnings.push(
+                                  "取消当前角色名来源，可到工程信息重新指定",
+                                );
+                              if (
+                                d.pages.filter((pg) =>
+                                  pg.components.some(
+                                    (c) =>
+                                      c.type !== "summary" &&
+                                      c.bind === field.id,
+                                  ),
+                                ).length > 1
+                              )
+                                warnings.push("同步更新复用此字段的所有页面");
+                              if (
+                                warnings.length &&
+                                !window.confirm(
+                                  "切换类型将" +
+                                    warnings.join("。") +
+                                    "。普通文本 PDF 绑定保留。继续吗？",
+                                )
+                              )
+                                return;
+                              const type = e.target.value as "text" | "choice";
+                              change(({ def }) =>
+                                changeFieldType(def, field.id, type),
+                              );
+                              reveal(j);
+                            }}
+                          >
+                            <option value="text">文本输入</option>
+                            <option value="choice">选项列表</option>
+                          </select>
+                        </label>
+                      )}
                       {field.type === "text" && (
                         <label>
                           字符上限
@@ -423,7 +481,10 @@ export function Pages({
                         checked={field.required}
                         onChange={(e) =>
                           change((p) => {
-                            p.def.model.fields[f].required = e.target.checked;
+                            const current = p.def.model.fields[f];
+                            current.required = e.target.checked;
+                            if (!current.required && current.type === "choice")
+                              delete current.minSelections;
                           })
                         }
                       />
@@ -473,7 +534,7 @@ export function Pages({
                         window.confirm(
                           "彻底删除「" +
                             label(d, c) +
-                            "」及关联映射和选项？相关公式将改用首项。可撤销此操作。",
+                            "」及相关映射、选项加值和条件？数据表会保留。相关公式将改用首项。可撤销。",
                         )
                       )
                         change(({ def }) => removeDefinition(def, c));

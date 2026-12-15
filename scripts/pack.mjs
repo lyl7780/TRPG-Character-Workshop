@@ -1,28 +1,40 @@
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { zipSync, unzipSync, strFromU8 } from "fflate";
 import { createHash } from "node:crypto";
-const root = "examples/starlight/";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 copyFileSync("LICENSE", "public/LICENSE.txt");
-const json = (file) => JSON.parse(readFileSync(root + file, "utf8"));
-const { files } = json("manifest.json");
-const names = [
-  "manifest.json",
-  ...Object.values(files),
-  json(files.pdf).template,
-];
-const entries = Object.fromEntries(
-  names.map((name) => [name, readFileSync(root + name)]),
-);
-writeFileSync(
-  "public/starlight.trpgmod",
-  zipSync(entries, { mtime: new Date(2026, 0, 1), level: 6 }),
-);
+function pack(source, file) {
+  if (!/^[\w-]+$/.test(source)) throw Error("无效样例目录");
+  const root = "examples/" + source + "/";
+  const read = (name) => {
+    if (!/^[\w-]+(?:\/[\w-]+)*\.(json|pdf)$/.test(name))
+      throw Error("无效文件路径 " + name);
+    return readFileSync(root + name);
+  };
+  const { files } = JSON.parse(read("manifest.json"));
+  const pdf = JSON.parse(read(files.pdf));
+  const names = [
+    "manifest.json",
+    ...Object.values(files),
+    ...(pdf.mode === "none" ? [] : [pdf.template]),
+  ];
+  const entries = Object.fromEntries(names.map((name) => [name, read(name)]));
+  mkdirSync(dirname("public/" + file), { recursive: true });
+  writeFileSync(
+    "public/" + file,
+    zipSync(entries, { mtime: new Date(2026, 0, 1), level: 6 }),
+  );
+}
 // Only explicitly listed packages appear in the preset directory.
 const keys = new Set();
 const catalog = JSON.parse(readFileSync("presets.json", "utf8")).map(
-  ({ file, cover }) => {
+  ({ file, cover, source }) => {
     if (!/^[\w-]+(?:\/[\w-]+)*\.trpgmod$/.test(file))
       throw Error("无效规则包路径 " + file);
+    if (cover && !/^[\w-]+(?:\/[\w-]+)*\.(svg|png)$/.test(cover))
+      throw Error("无效封面路径");
+    if (source) pack(source, file);
     const data = readFileSync("public/" + file);
     const metadata = unzipSync(data, {
       filter: (e) => e.name === "manifest.json" && e.originalSize < 500000,

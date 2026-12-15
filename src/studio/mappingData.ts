@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Definition } from "../contracts";
-import { choiceGroup } from "../mechanics";
+import {
+  numericRows,
+  numericLabel,
+  optionEntries,
+  optionKey,
+  sourceTable,
+} from "../data";
 import type { TemplateInfo, TemplateField } from "../pdf";
 import { reviewBindings, type Binding } from "../pdfPlan";
 import { requireSpec, type Project } from "./project";
@@ -41,27 +47,37 @@ export function useTemplate(p: Project) {
 }
 
 export const sourceId = (b?: Binding) =>
-  b?.type === "checkbox" ? b.equals : (b?.source ?? "");
-
+  b?.type === "checkbox"
+    ? optionKey(b.source, b.equals)
+    : b?.column
+      ? optionKey(b.source, b.column)
+      : (b?.source ?? "");
 export function mappingSources(d: Definition) {
-  const groups = new Map(
-    d.model.fields
-      .filter((f) => f.type === "choice")
-      .map((f) => [f.id, f.label]),
-  );
-  const texts = d.model.fields
-    .filter((f) => f.type !== "choice")
-    .map((f) => ({
+  const texts: { id: string; name: string; kind: string }[] = [];
+  for (const f of d.model.fields) {
+    if (f.type === "choice" && !d.tables.collections) continue;
+    texts.push({
       id: f.id,
       name: f.label,
-      kind: f.type === "text" ? "文本" : "掷骰",
-    }));
-  for (const s of d.tables.skills)
-    texts.push({ id: s.id, name: s.name, kind: "技能" });
-  const checks = d.tables.choices.map((s) => ({
-    id: s.id,
-    name: s.name,
-    kind: groups.get(s.group ?? d.rules.choice) ?? "选项",
+      kind:
+        f.type === "text" ? "文本" : f.type === "choice" ? "选择结果" : "掷骰",
+    });
+    if (f.type === "choice")
+      for (const c of sourceTable(d, f.id)?.columns ?? []) {
+        if (c.shown !== false)
+          texts.push({
+            id: optionKey(f.id, c.id),
+            name: f.label + " · " + c.label,
+            kind: "选择结果",
+          });
+      }
+  }
+  for (const s of numericRows(d))
+    texts.push({ id: s.id, name: numericLabel(d, s.id), kind: "数值项" });
+  const checks = optionEntries(d).map((o) => ({
+    id: o.key,
+    name: o.name,
+    kind: o.group,
   }));
   return { texts, checks };
 }
@@ -93,14 +109,16 @@ export function bindField(d: Definition, f: TemplateField, id: string) {
     return;
   }
   const common = { field: f.name, readOnly: f.readOnly || !!rows[i]?.readOnly };
+  const [source, part] = id.split(":");
   const next: Binding = f.checkbox
-    ? { ...common, type: "checkbox", source: choiceGroup(d, id), equals: id }
+    ? { ...common, type: "checkbox", source, equals: part }
     : {
         ...common,
-        type: d.model.fields.some((v) => v.id === id && v.type === "text")
+        type: d.model.fields.some((v) => v.id === source && v.type !== "roll")
           ? "text"
           : "integer",
-        source: id,
+        source,
+        ...(part ? { column: part } : {}),
       };
   if (i < 0) rows.push(next);
   else rows[i] = next;

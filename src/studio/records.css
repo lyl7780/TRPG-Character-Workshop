@@ -1,0 +1,358 @@
+.dataDesk {
+  max-width: 1300px;
+  margin: auto;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.dataDesk svg,
+.templatePicker svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.dataLayout {
+  display: grid;
+  grid-template-columns: minmax(155px, 19%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 20px;
+}
+.tableRail,
+.dataBody,
+.dataEmpty {
+  background: var(--studioPanel);
+  border: 1px solid var(--studioLine);
+  border-radius: 12px;
+}
+.tableRail {
+  padding: 12px;
+  max-height: 64dvh;
+  overflow: auto;
+}
+.tableRail > small,
+.recordList > small {
+  margin: 4px 6px 12px;
+}
+.tableRail button,
+.recordList button {
+  width: 100%;
+  background: transparent;
+  border-color: transparent;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  margin-bottom: 3px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.tableRail button small,
+.recordList button small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.dataDesk button[aria-pressed="true"],
+.dataDialog button[aria-pressed="true"] {
+  background: #34302a;
+  border-color: #8d7245;
+  color: var(--gold);
+}
+.dataDesk button:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+.dataBody {
+  min-width: 0;
+  padding: 18px 22px 24px;
+}
+.tableTitle,
+.columnAdd,
+.columnRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tableTitle small,
+.columnRow small {
+  min-height: 38px;
+}
+.editor .tableTitle label,
+.editor .columnEditor label {
+  margin: 0;
+  flex: 1;
+  min-width: 120px;
+}
+.editor .tableTitle label {
+  max-width: 420px;
+}
+.editor .tableTitle input {
+  font-weight: 600;
+  font-size: 16px;
+}
+.dataUsage {
+  margin: 10px 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.tableTools {
+  flex-wrap: wrap;
+  gap: 7px;
+  border-block: 1px solid var(--studioLine);
+  padding: 12px 0;
+  margin: 16px 0;
+}
+.tableTools .panelTabs {
+  gap: 3px;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.tableTools .panelTabs button {
+  padding-inline: 9px;
+}
+.dataGrid {
+  display: grid;
+  grid-template-columns: minmax(170px, 29%) minmax(0, 1fr);
+  gap: 22px;
+}
+.recordSidebar {
+  border-right: 1px solid var(--studioLine);
+  padding-right: 15px;
+}
+.recordList {
+  overflow: auto;
+  max-height: 45dvh;
+  margin-top: 12px;
+}
+.recordEditor .row {
+  gap: 7px;
+}
+.recordEditor .formPair {
+  gap: 12px;
+}
+.editor .recordEditor label {
+  margin: 8px 0;
+  display: block;
+}
+.recordCells,
+.tableKinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 0 14px;
+}
+.recordButtons {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--studioLine);
+  flex-wrap: wrap;
+}
+.recordButtons small {
+  font-size: 12px;
+}
+.recordEmpty,
+.dataEmpty {
+  padding: 50px 5%;
+  text-align: center;
+  align-self: center;
+  color: var(--dim);
+}
+.dataEmpty {
+  margin-top: 24px;
+  background: linear-gradient(130deg, #202d3e20, #1b233144);
+  border-style: dashed;
+}
+.dataEmpty svg {
+  width: 32px;
+  height: 32px;
+  color: var(--gold);
+}
+.dataEmpty h3 {
+  margin: 12px auto;
+  color: var(--fg);
+  font-size: 21px;
+}
+.dataEmpty p {
+  margin: 6px auto;
+}
+.dataEmpty small {
+  justify-content: center;
+}
+.tableKinds {
+  margin: 18px 0 24px;
+  row-gap: 10px;
+}
+.tableKinds button {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 15px;
+  align-content: flex-start;
+  text-align: left;
+}
+.tableKinds button small {
+  margin-top: 4px;
+}
+.columnRow,
+.columnAdd {
+  padding: 12px 0;
+  border-top: 1px solid var(--studioLine);
+}
+.editor .columnRow .studioCheck {
+  min-height: 38px;
+  min-width: auto;
+  flex: 0 0 auto;
+}
+.columnRow small:last-child {
+  flex-basis: 100%;
+  color: var(--gold);
+}
+.dataDialog label {
+  display: block;
+}
+@container (max-width:870px) {
+  .dataLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tableRail {
+    display: flex;
+    overflow: auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+  }
+  .tableRail button,
+  .tableRail > small {
+    width: auto;
+    flex-shrink: 0;
+    margin: 0;
+    max-width: 220px;
+  }
+}
+@container (max-width:610px) {
+  .dataGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recordSidebar {
+    border: 0;
+    padding: 0;
+  }
+  .recordList {
+    display: flex;
+    gap: 6px;
+    overflow: auto;
+  }
+  .recordList button {
+    flex-shrink: 0;
+    width: auto;
+    max-width: 210px;
+  }
+  .dataBody {
+    padding: 12px;
+  }
+  .tableTools .panelTabs {
+    width: 100%;
+  }
+  .tableTools .panelTabs button {
+    padding: 6px;
+    gap: 4px;
+  }
+  .tableTools .panelTabs svg {
+    display: none;
+  }
+  .tableTools > .space {
+    display: none;
+  }
+}
+.templatePicker {
+  width: min(92vw, 780px);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.templatePicker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.templatePicker p {
+  margin: 0;
+  font-size: 14px;
+}
+.templateSearch,
+.templateList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.templateSearch {
+  grid-template-columns: minmax(0, 1fr) 145px;
+}
+.templateSearch input,
+.templateSearch select {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  background: #111824;
+  color: inherit;
+  font: inherit;
+  padding: 8px 11px;
+  border-radius: 7px;
+  border: 1px solid #3a485d;
+}
+.templateList {
+  overflow: auto;
+  min-height: 74px;
+  padding: 3px;
+}
+.templateList button {
+  display: block;
+  text-align: left;
+  padding: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.templateList button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #332e26;
+}
+.templateList .row {
+  gap: 6px;
+  color: var(--blue);
+  font-weight: 500;
+  font-size: 13px;
+}
+.templateList button[aria-pressed="true"] .row {
+  color: var(--gold);
+}
+.templateList b {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 17px;
+}
+.templateList small {
+  font-size: 13px;
+}
+.templateFooter {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 16px;
+}
+.templateFooter button {
+  white-space: nowrap;
+}
+.templateFooter small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+@media (max-width: 600px) {
+  .templatePicker {
+    padding: 16px;
+  }
+  .templateList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .templateSearch {
+    grid-template-columns: minmax(0, 1fr) 105px;
+  }
+  .templateFooter small {
+    display: none;
+  }
+}

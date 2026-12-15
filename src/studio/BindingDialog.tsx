@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { TemplateField } from "../pdf";
 import { diceRange, rollRules } from "../mechanics";
-import { choiceRow, createControl } from "./components";
+import { optionKey, sourceTable } from "../data";
+import { quickOption, canAdd } from "./records";
+import { createControl } from "./components";
 import { bindField } from "./mappingData";
 import type { Change, Project } from "./project";
 
@@ -56,8 +58,8 @@ export function BindingDialog({
     else if (d.model.fields.length >= 120)
       problem = "已达 120 个角色字段上限。";
   }
-  if (option && d.tables.choices.length >= 120)
-    problem = "已达 120 个选项上限。";
+  if (option && !canAdd(d, sourceTable(d, group)))
+    problem = "数据表或记录数量已达上限。";
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -79,9 +81,8 @@ export function BindingDialog({
             formula;
       }
       if (option) {
-        const item = choiceRow(def, id, name);
-        def.tables.choices.push(item);
-        id = item.id;
+        const item = quickOption(def, id, name);
+        id = optionKey(id, item.id);
       }
       bindField(def, field, id);
     });
@@ -143,7 +144,7 @@ export function BindingDialog({
               value={groupName}
               maxLength={100}
               onChange={(e) => rename(e.target.value)}
-              placeholder="例如 职业"
+              placeholder="选择字段名"
             />
           </label>
         )}
@@ -156,9 +157,9 @@ export function BindingDialog({
             onChange={(e) => edit(e.target.value)}
             placeholder={
               option
-                ? "例如 旅人"
+                ? "表中显示的名称"
                 : type === "roll"
-                  ? "例如 力量"
+                  ? "掷骰结果名"
                   : firstText
                     ? "角色名"
                     : "例如 故乡"
@@ -189,9 +190,9 @@ export function BindingDialog({
         )}
         <small>
           {option
-            ? "玩家选中此项时勾选。同一选择组内只能选择一项。"
+            ? "玩家选中此项时勾选。可在页面布局切换单选或多选，共用表的其他字段也会看到新选项。"
             : firstText
-              ? "首个文本字段会作为角色名。"
+              ? "首个文本字段默认用作角色名，可在工程信息中更换或取消。"
               : type === "roll"
                 ? "将写入有效骰点结果，可在页面布局调整重掷设置。"
                 : "可以在页面布局中调整必填和长度限制。"}

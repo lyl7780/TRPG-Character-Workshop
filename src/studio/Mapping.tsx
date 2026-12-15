@@ -1,3 +1,4 @@
+import { numericRows } from "../data";
 import { useEffect, useRef, useState } from "react";
 import {
   FilePlus2,
@@ -192,7 +193,7 @@ export function Mapping({ sheet, ...props }: Props) {
         <button
           className="mapBatchStart"
           disabled={
-            busy || (!p.def.model.fields.length && !p.def.tables.skills.length)
+            busy || (!p.def.model.fields.length && !numericRows(p.def).length)
           }
           onClick={() => openBatch(true)}
         >

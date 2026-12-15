@@ -1,7 +1,15 @@
+import { selectionIssue, dataIssue } from "../data";
+import { encodePart, expandRules } from "../wire";
 import { diceRange, poolProblem, poolRules, rollRules } from "../mechanics";
 import Ajv from "ajv";
 import { strFromU8, strToU8, zipSync } from "fflate";
-import { type Definition, parse, schemas } from "../contracts";
+import {
+  type Definition,
+  parse,
+  schemas,
+  tableSchema,
+  rulesSchema,
+} from "../contracts";
 import { loadMod, readArchive, validate } from "../loader";
 
 export type Node = Definition["flows"]["nodes"][number];
@@ -16,7 +24,7 @@ export function requireSpec(
   d: Definition,
   version: Definition["manifest"]["specVersion"],
 ) {
-  const versions = ["0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.2.3"];
+  const versions = ["0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.2.3", "0.2.4"];
   if (versions.indexOf(d.manifest.specVersion) < versions.indexOf(version))
     d.manifest.specVersion = version;
 }
@@ -61,7 +69,7 @@ export const title = (def: Definition, n: Node) =>
       ? n.title || n.id
       : kind[n.type];
 export const uid = (prefix: string) =>
-  prefix + "." + crypto.randomUUID().slice(0, 8);
+  prefix + "." + crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 export function nextVersion(s: string) {
   const match = /^(\d+\.\d+\.)(\d+)$/.exec(s);
   return match ? match[1] + (BigInt(match[2]) + 1n) : "1.0.0";
@@ -306,11 +314,10 @@ export function checkProject(d: Definition) {
   if (!d.model.fields.length)
     return "请先在页面布局添加字段，例如用“文本输入”创建角色名";
   for (const field of d.model.fields)
-    if (
-      field.type === "choice" &&
-      !d.tables.choices.some((c) => (c.group ?? d.rules.choice) === field.id)
-    )
-      return "请为「" + field.label + "」添加身份选项";
+    if (field.type === "choice") {
+      const issue = selectionIssue(d, field);
+      if (issue) return issue;
+    }
   for (const pool of poolRules(d.rules)) {
     const issue = poolProblem(d, pool);
     if (issue) return issue;
@@ -364,6 +371,8 @@ export function checkProject(d: Definition) {
       return "请在页面布局中放置「" + f.label + "」";
   }
 
+  const problem = dataIssue(d);
+  if (problem) return problem;
   for (const s of [...d.tables.skills, ...d.tables.choices]) {
     if (!s.name.trim() || !s.description.trim())
       return "请补全「" + (s.name || s.id) + "」的名称和说明";
@@ -387,7 +396,9 @@ export async function compile(p: Project) {
     "manifest.json": strToU8(JSON.stringify(d.manifest, null, 2)),
   };
   for (const [k, file] of Object.entries(d.manifest.files))
-    files[file] = strToU8(JSON.stringify(d[k as keyof Definition], null, 2));
+    files[file] = strToU8(
+      JSON.stringify(encodePart(d, k as keyof Definition), null, 2),
+    );
   if (d.pdf.mode === "editable") files[d.pdf.template] = p.template;
   const bytes = zipSync(files, { mtime: new Date(2026, 0, 1), level: 6 });
   const mod = await loadMod(bytes);
@@ -433,26 +444,52 @@ for (const branch of shape.flows.properties.nodes.items.anyOf) {
         out.properties[key] = { anyOf: [value, { const: "" }] };
 }
 shape.pdf.properties.bindings.minItems = 0;
-const validDraft = new Ajv({ ownProperties: true }).compile(
-  JSON.parse(
-    JSON.stringify(
-      {
-        type: "object",
-        properties: shape,
-        required: Object.keys(shape),
-        additionalProperties: false,
-      },
-      (key, v) => (key === "minLength" ? undefined : v),
+const draftValidator = (parts: typeof shape) =>
+  new Ajv({ ownProperties: true }).compile(
+    JSON.parse(
+      JSON.stringify(
+        {
+          type: "object",
+          properties: parts,
+          required: Object.keys(parts),
+          additionalProperties: false,
+        },
+        (key, v) => (key === "minLength" ? undefined : v),
+      ),
     ),
-  ),
-);
+  );
+const validDraft = draftValidator(shape);
+const validCurrentDraft = draftValidator({
+  ...shape,
+  tables: tableSchema,
+  rules: rulesSchema,
+});
 export function packProject(p: Project) {
   const { def, layout, template } = p;
-  if (!validDraft(def))
+  const current = !!def.tables.collections;
+  const saved = current
+    ? {
+        ...def,
+        tables: encodePart(def, "tables"),
+        rules: encodePart(def, "rules"),
+      }
+    : def;
+  if (
+    !validDraft(def) ||
+    (current &&
+      (!validCurrentDraft(saved) ||
+        def.manifest.specVersion !== "0.2.4" ||
+        def.tables.skills.length ||
+        def.tables.choices.length))
+  )
     throw Error("工程内容超出编辑器可读取的范围。请撤销最近修改后再备份。");
   const bytes = zipSync({
     "project.json": strToU8(
-      JSON.stringify({ format: "tcw.project/1", def, layout }),
+      JSON.stringify({
+        format: current ? "tcw.project/2" : "tcw.project/1",
+        def: saved,
+        layout,
+      }),
     ),
     ...(def.pdf.mode === "none" ? {} : { "template.pdf": template }),
   });
@@ -462,17 +499,29 @@ export function packProject(p: Project) {
 export function unpackProject(data: Uint8Array): Project {
   const files = readArchive(data);
   const input = JSON.parse(strFromU8(files["project.json"]));
+  const current = input?.format === "tcw.project/2";
   const noPdf = input?.def?.pdf?.mode === "none";
   const template = noPdf ? new Uint8Array() : files["template.pdf"];
   if (
-    input?.format !== "tcw.project/1" ||
-    !validDraft(input.def) ||
+    (current
+      ? input.def?.manifest?.specVersion !== "0.2.4" ||
+        !validCurrentDraft(input.def)
+      : input?.format !== "tcw.project/1" ||
+        !validDraft(input.def) ||
+        input.def.manifest.specVersion === "0.2.4" ||
+        input.def.tables.collections) ||
     !template ||
     (!noPdf && strFromU8(template.slice(0, 5)) !== "%PDF-") ||
     Object.keys(files).length !== (noPdf ? 1 : 2)
   )
     throw Error("工程不完整或格式不支持");
-  const def: Definition = input.def;
+  const def: Definition = current
+    ? {
+        ...input.def,
+        rules: expandRules(input.def.rules),
+        tables: { ...input.def.tables, skills: [], choices: [] },
+      }
+    : input.def;
   const layout = arrange(def);
   for (const n of def.flows.nodes) {
     const pos = input.layout?.[n.id];

@@ -63,7 +63,10 @@ test("Paper editing follows shared widgets, crop, rotation, large field lists an
   await p.goto("/#/studio");
   await p.getByLabel("选择空白 PDF").setInputFiles(upload(await sharedForm()));
   await expect(p.locator(".mapProgress")).toContainText("0 / 45");
-  await binding(p, "Core.Score").selectOption("stat");
+  await btn(p, "为 Core.Score 新建数据").click();
+  await p.getByLabel("组件类型").selectOption("roll");
+  await p.getByLabel("字段名称").fill("检定");
+  await btn(p, "创建并绑定").click();
   await expect(p.getByRole("status")).toContainText(
     "必填字段尚未绑定 · Core.Name",
   );
@@ -305,7 +308,7 @@ test("Sequential mapping protects other bindings, crosses pages and commits only
     dialog.getByRole("button", { name, exact: true }).click();
   async function begin() {
     await btn(p, "连续绑定").click();
-    await dialog.getByLabel("数据类别").selectOption("技能");
+    await dialog.getByLabel("数据类别").selectOption("数值项");
     await pick("全选");
     await pick("开始点选");
   }
@@ -343,5 +346,7 @@ test("Sequential mapping protects other bindings, crosses pages and commits only
   expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
   await pick("应用绑定");
   await btn(p, "列表视图").click();
-  await expect(binding(p, "Core.Role")).toHaveValue("identity.observer");
+  await expect(binding(p, "Core.Role")).toHaveValue(
+    "identity:identity.observer",
+  );
 });

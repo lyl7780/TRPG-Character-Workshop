@@ -1,3 +1,11 @@
+import {
+  numericLabel,
+  optionsFor,
+  isSelected,
+  selectedText,
+  titleField,
+  sourceTable,
+} from "./data";
 import type { Definition, Mod } from "./contracts";
 import type { TemplateField } from "./pdf";
 import type { Draft } from "./engine";
@@ -54,14 +62,23 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
     const source = m.model.fields.find((f) => f.id === b.source);
     const checked = b.type === "checkbox";
     const label = checked
-      ? m.tables.choices.find((c) => c.id === b.equals)?.name
-      : (source?.label ?? m.tables.skills.find((s) => s.id === b.source)?.name);
+      ? optionsFor(m, b.source).find((c) => c.id === b.equals)?.name
+      : b.column
+        ? source?.label +
+          " · " +
+          sourceTable(m, b.source)?.columns.find((c) => c.id === b.column)
+            ?.label
+        : (source?.label ?? numericLabel(m, b.source));
     const included = !options.excluded.has(b.field);
     const editable = b.type === "text" && !b.readOnly;
-    const original = included ? d.snapshot.values[b.source] : undefined;
+    const original = !included
+      ? undefined
+      : !checked && source?.type === "choice"
+        ? selectedText(m, d, b.source, b.column)
+        : d.snapshot.values[b.source];
     const edit = included && editable ? options.edits.get(b.field) : undefined;
     const value = checked
-      ? original === b.equals
+      ? included && isSelected(d, b.source, b.equals)
       : (edit ?? String(original ?? ""));
     return {
       ...b,
@@ -88,9 +105,9 @@ export function pdfFilename(
   draft: Draft,
   share = false,
 ) {
-  const source = mod.model.fields[0];
+  const source = titleField(mod);
   const mapped = rows.filter(
-    (r) => r.source === source.id && r.type === "text",
+    (r) => r.source === source?.id && r.type === "text",
   );
   const shared = share || rows.some((r) => !r.included);
   const clean = (value: string) =>
@@ -107,7 +124,7 @@ export function pdfFilename(
       .join("");
   const person = mapped.find((r) => r.included);
   const fallback =
-    !shared && !mapped.length && source.type === "text"
+    !shared && !mapped.length && source?.type === "text"
       ? draft.inputs[source.id]
       : "";
   const name = clean(String(person?.value ?? fallback ?? ""));

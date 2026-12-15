@@ -73,6 +73,10 @@ multiple = Path('output/studio/multiple.pdf')
 if multiple.exists():
     verify(multiple, '月白', '18', inspiration='3', observe='40', note='12', checked=False)
 
+shared_tables = Path('output/studio/custom-tables.pdf')
+if shared_tables.exists():
+    verify(shared_tables,'晴岚','流云、晨雾',inspiration='2',observe='6',note='')
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

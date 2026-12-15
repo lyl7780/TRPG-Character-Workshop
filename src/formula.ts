@@ -1,7 +1,8 @@
+import { conditionKey } from "./data";
 import type { Definition } from "./contracts";
 
 export type Modifier = NonNullable<Definition["rules"]["modifiers"]>[number];
-// Maximum absolute values under the MOD schema, including all identity effects.
+// Maximum absolute values under the MOD schema, including all option effects.
 const bounds = {
   roll: 99 * 999,
   base: 10000,
@@ -196,8 +197,7 @@ export function compileModifier(rule: Modifier) {
   const amount = parse(rule.amount, "公式");
   if (amount.kind !== "number" || !amount.integer)
     throw Error("加值应为整数，除法请用 floor 或 ceil 取整");
-  return (v: Inputs, identity?: string) =>
-    (!rule.identity || rule.identity === identity) && test.read(v)
-      ? amount.read(v)
-      : undefined;
+  const key = conditionKey(rule);
+  return (v: Inputs, selected?: ReadonlySet<string>) =>
+    (!key || selected?.has(key)) && test.read(v) ? amount.read(v) : undefined;
 }

@@ -1,3 +1,4 @@
+import { numericRows } from "../src/data";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { loadMod } from "../src/loader";
@@ -33,13 +34,13 @@ test("Studio flow, data, playtest, backup and install published version in a cle
     .getByLabel("规则包简介")
     .fill("循着山路上的线索，寻找一条失落的古道。");
   await panel(p, "规则数据");
-  await p.getByLabel("技能名称").first().fill("调查");
+  await p.getByLabel("记录名称").first().fill("调查");
   await p.getByLabel("基础值").first().fill("5");
-  await p.getByLabel("技能说明").first().fill("寻找遗失的路标。");
+  await p.getByLabel("记录说明").first().fill("寻找遗失的路标。");
   await p.screenshot({ path: "output/studio/data.png" });
-  await p.getByRole("button", { name: /身份表/ }).click();
+  await p.locator(".tableRail").getByRole("button", { name: /身份/ }).click();
   await p
-    .getByLabel("身份说明")
+    .getByLabel("记录说明")
     .first()
     .fill("善于辨别路标，调查获得 3 点加成。");
   await panel(p, "计算与条件");
@@ -54,7 +55,7 @@ test("Studio flow, data, playtest, backup and install published version in a cle
   for (const [field, key] of Object.entries({
     "Hero.Name": "name",
     "Hero.Inspiration": "inspiration",
-    "Hero.Observer": "identity.observer",
+    "Hero.Observer": "identity:identity.observer",
     "Skill.Observe": "skill.observe",
     "Skill.Note": "skill.note",
   })) {
@@ -107,12 +108,12 @@ test("Studio flow, data, playtest, backup and install published version in a cle
   await download(p, "备份工程", project);
   await download(p, "导出 MOD", pkg);
   const m = await loadMod(readFileSync(pkg));
-  expect(m.tables.skills[0].base).toBe(5);
+  expect(numericRows(m)[0].base).toBe(5);
   expect(m.flows.nodes).toHaveLength(8);
   expect(Object.keys(unzipSync(readFileSync(pkg)))).toHaveLength(8);
   expect(unpackProject(readFileSync(project)).def.tables).toEqual(m.tables);
   await panel(p, "规则数据");
-  await p.getByLabel("技能说明").first().fill("沿山路寻找路标。");
+  await p.getByLabel("记录说明").first().fill("沿山路寻找路标。");
   await btn(p, "导出 MOD").click();
   await expect(p.getByRole("status")).toContainText("递增版本");
   await panel(p, "工程信息");
@@ -184,7 +185,9 @@ test("Studio creates a minimal project from an AcroForm and imports MODs under a
   await download(p, "导出 MOD", file);
   const mod = await loadMod(readFileSync(file));
   expect(mod.pdf.bindings).toHaveLength(1);
-  expect(mod.tables.skills[0].name).toBe("技能一");
+  expect(mod.tables.collections).toEqual([]);
+  expect(mod.model.fields.map((f) => f.type)).toEqual(["text"]);
+  expect(mod.rules.inactiveRoll).toBe(true);
   await btn(p, "返回工程列表").click();
   await p.getByLabel("选择工程或 MOD").setInputFiles(file);
   await panel(p, "工程信息");
@@ -229,6 +232,7 @@ test("Studio authors conditional bonuses, moves inputs across pages and previews
   await p.getByLabel("相邻文本字段分两栏显示").check();
   await panel(p, "计算与条件");
   await btn(p, "添加条件加值").click();
+  await p.getByLabel("加值名称").fill("专注");
   await p.getByLabel("触发条件").fill("roll >= 1 and spent >= 2");
   await p.getByLabel("加值公式").fill("floor(spent / 0)");
   await expect(p.locator(".formulaTest")).toContainText("除数");
@@ -243,7 +247,7 @@ test("Studio authors conditional bonuses, moves inputs across pages and previews
   await download(p, "备份工程", "output/studio/conditions.trpgproject");
   await download(p, "导出 MOD", "output/studio/conditions.trpgmod");
   const mod = await loadMod(readFileSync("output/studio/conditions.trpgmod"));
-  expect(mod.manifest.specVersion).toBe("0.2.0");
+  expect(mod.manifest.specVersion).toBe("0.2.4");
   expect(mod.rules.modifiers?.[0].label).toBe("专注");
   await btn(p, "试跑").click();
   const positions = () =>
@@ -566,8 +570,8 @@ test("Blank Studio configures points in place, builds multiple roll and pool car
   await budget.fill("40");
   await first.getByLabel("点数池名称").fill("职业点");
   for (const name of ["观察", "洞察"]) {
-    await first.getByLabel("新技能名称").fill(name);
-    await first.getByRole("button", { name: "添加技能" }).click();
+    await first.getByLabel("新数值项名称").fill(name);
+    await first.getByRole("button", { name: "添加数值项" }).click();
   }
   await first.getByLabel("观察投入上限").fill("30");
   await first.getByLabel("允许分配给洞察").uncheck();
@@ -601,7 +605,7 @@ test("Blank Studio configures points in place, builds multiple roll and pool car
   await expect(rolls.first().getByLabel("允许重掷次数")).toHaveValue("1");
   await rolls
     .first()
-    .getByLabel("结果加到技能")
+    .getByLabel("结果加到数值项")
     .selectOption({ label: "观察" });
   await btn(p, "掷骰").dragTo(first);
   await expect(rolls).toHaveCount(2);
@@ -770,7 +774,7 @@ test("Reusable library supports linked data across pages, batch skills and indep
   await btn(p, "基本资料").click();
   await btn(p, "批量添加掷骰").click();
   const batch = p.getByRole("dialog", { name: "批量添加掷骰" });
-  await batch.getByRole("button", { name: "全选技能" }).click();
+  await batch.getByRole("button", { name: "全选数值项" }).click();
   await batch.getByLabel("骰点公式").fill("4d6kh3");
   await batch.getByLabel("允许重掷次数").fill("2");
   await batch.getByLabel("重掷时保留最高结果").check();
@@ -784,11 +788,11 @@ test("Reusable library supports linked data across pages, batch skills and indep
   await expect(count).toHaveCount(3);
   await btn(p, "批量添加掷骰").click();
   await batch
-    .getByRole("textbox", { name: "属性名称" })
+    .getByRole("textbox", { name: "掷骰名称" })
     .fill("力量、敏捷、体质、力量");
   await expect(batch.getByRole("alert")).toContainText("重复");
   await batch
-    .getByRole("textbox", { name: "属性名称" })
+    .getByRole("textbox", { name: "掷骰名称" })
     .fill("力量、敏捷、体质、智力、感知、魅力");
   await batch.getByLabel("骰点公式").fill("4d6kh3");
   await btn(p, "添加 6 项掷骰").click();
@@ -805,16 +809,15 @@ test("Reusable library supports linked data across pages, batch skills and indep
   await expect(
     reuse.locator("option").filter({ hasText: "力量" }),
   ).toBeDisabled();
-  await btn(p, "身份选择").click();
+  await btn(p, "选项列表").click();
   const groups = p.locator('[data-control="choice"]');
   await expect(groups).toHaveCount(2);
   await groups.last().getByLabel("字段名称").fill("职业");
   await groups.last().getByLabel("新选项名称").fill("歌者");
   await groups.last().getByRole("button", { name: "添加选项" }).click();
   await panel(p, "规则数据");
-  await p.getByRole("button", { name: /身份表/ }).click();
-  await p.getByLabel("选择字段").selectOption({ label: "职业" });
-  await expect(p.getByLabel("身份名称")).toHaveValue("歌者");
+  await p.locator(".tableRail").getByRole("button", { name: /职业/ }).click();
+  await expect(p.getByLabel("记录名称")).toHaveValue("歌者");
   await panel(p, "计算与条件");
   await btn(p, "添加条件加值").click();
   await p.getByLabel("公式中的 roll").selectOption({ label: "敏捷 · 4d6kh3" });
@@ -832,7 +835,7 @@ test("Reusable library supports linked data across pages, batch skills and indep
   const m = await loadMod(readFileSync(file));
   const first = m.rules.extraRolls![0];
   expect(first).toMatchObject({
-    skill: m.tables.skills[0].id,
+    skill: numericRows(m)[0].id,
     rerolls: 2,
     keep: "highest",
     expression: "4d6kh3",

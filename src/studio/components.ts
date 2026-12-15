@@ -1,3 +1,4 @@
+import { bindTable } from "./records";
 import type { Definition, Page } from "../contracts";
 import { poolRules, rollRules } from "../mechanics";
 import { requireSpec, uid } from "./project";
@@ -5,7 +6,7 @@ import { requireSpec, uid } from "./project";
 export type Component = Page["components"][number];
 export const controlNames = {
   input: "文本输入",
-  choice: "身份选择",
+  choice: "选项列表",
   pool: "点数分配",
   summary: "角色摘要",
   roll: "掷骰",
@@ -25,10 +26,12 @@ export const contains = (page: Page, c: Component) =>
 export const placed = (d: Definition, c: Component) =>
   d.pages.some((pg) => contains(pg, c));
 const emptyPool = (d: Definition) =>
-  !d.rules.extraPools?.length &&
-  !d.rules.pool.targets &&
-  !d.rules.pool.budget &&
-  d.rules.pool.label === "技能点";
+  d.rules.inactivePool ||
+  (!d.tables.collections &&
+    !d.rules.extraPools?.length &&
+    !d.rules.pool.targets &&
+    !d.rules.pool.budget &&
+    !placed(d, { type: "pool", bind: d.rules.pool.id }));
 export function definitions(d: Definition): Component[] {
   const fields = d.model.fields.map((f) => ({
     type: f.type === "text" ? ("input" as const) : f.type,
@@ -39,14 +42,6 @@ export function definitions(d: Definition): Component[] {
     bind: p.id,
   }));
   return [...fields, ...pools.filter((p) => !emptyPool(d) || placed(d, p))];
-}
-export function skillRow(d: Definition, name: string) {
-  return {
-    id: uid("skill"),
-    name: name.trim() || "新技能 " + (d.tables.skills.length + 1),
-    base: 0,
-    description: "技能说明",
-  };
 }
 export function choiceRow(d: Definition, group: string, name: string) {
   return {
@@ -77,13 +72,16 @@ export function createControl(
   if (type === "pool") {
     const primary = { type, bind: rules.pool.id } as const;
     if (!placed(d, primary) && !rules.extraPools?.length) {
-      if (emptyPool(d)) rules.pool.budget = 10;
+      if (emptyPool(d)) {
+        rules.pool.budget = 10;
+        delete rules.inactivePool;
+      }
       return primary;
     }
     requireSpec(d, "0.2.3");
     const pool = {
       id: uid("pool"),
-      label: nextLabel(d, "技能点"),
+      label: nextLabel(d, "点数池"),
       budget: 10,
       spendAll: true,
     };
@@ -93,25 +91,35 @@ export function createControl(
   if (type === "input") {
     const first = !model.fields.some((f) => f.type === "text"),
       id = uid("field");
-    model.fields.splice(first ? 0 : model.fields.length, 0, {
-      id,
-      type: "text",
-      label: first ? "角色名" : nextLabel(d, "新字段"),
-      required: first,
-      limit: 50,
-    });
+    if (first && d.tables.collections) model.nameField = id;
+    model.fields.splice(
+      first && !d.tables.collections ? 0 : model.fields.length,
+      0,
+      {
+        id,
+        type: "text",
+        label: first ? "角色名" : nextLabel(d, "新字段"),
+        required: first,
+        limit: 50,
+      },
+    );
     return { type, bind: id };
   }
   const first = !model.fields.some((f) => f.type === type);
-  const id = first
-    ? type === "roll"
-      ? rules.roll.target
-      : rules.choice
-    : uid(type === "roll" ? "stat" : "group");
+  const id = d.tables.collections
+    ? uid("field")
+    : first
+      ? type === "roll"
+        ? rules.roll.target
+        : rules.choice
+      : uid("field");
   if (!first || type === "roll") requireSpec(d, "0.2.3");
   if (type === "roll") {
-    if (first) rules.roll.rerolls ??= 1;
-    else
+    if (first) {
+      delete rules.inactiveRoll;
+      rules.roll.target = id;
+      rules.roll.rerolls ??= 1;
+    } else
       (rules.extraRolls ??= []).push({
         id: uid("roll"),
         target: id,
@@ -123,7 +131,7 @@ export function createControl(
     id,
     type,
     required: true,
-    label: nextLabel(d, type === "roll" ? "属性" : "身份"),
+    label: nextLabel(d, type === "roll" ? "掷骰结果" : "选项"),
   });
   return { type, bind: id };
 }
@@ -170,7 +178,8 @@ export function removeDefinition(d: Definition, c: Component) {
         rules.pool = pool;
         rules.validation.spendAll = spendAll;
       } else {
-        rules.pool = { id, label: "技能点", budget: 0 };
+        rules.pool = { id, label: "点数池", budget: 0 };
+        if (d.tables.collections) rules.inactivePool = true;
         rules.validation.spendAll = true;
       }
     } else if (rules.extraPools)
@@ -180,6 +189,9 @@ export function removeDefinition(d: Definition, c: Component) {
     return;
   }
   if (c.type !== "input") requireSpec(d, "0.2.2");
+  if (d.model.nameField === id) delete d.model.nameField;
+  if (d.model.subtitleField === id) delete d.model.subtitleField;
+  if (d.tables.collections && c.type === "choice") bindTable(d, id, "");
   d.model.fields = d.model.fields.filter((f) => f.id !== id);
   d.pdf.bindings = d.pdf.bindings.filter((b) => b.source !== id);
   if (c.type === "roll") {
@@ -192,10 +204,12 @@ export function removeDefinition(d: Definition, c: Component) {
     else if (rules.extraRolls)
       rules.extraRolls = rules.extraRolls.filter((r) => r.target !== id);
     if (!rules.extraRolls?.length) delete rules.extraRolls;
+    if (d.tables.collections && !d.model.fields.some((f) => f.type === "roll"))
+      rules.inactiveRoll = true;
     for (const item of rules.modifiers ?? [])
       if (item.rollTarget === id) delete item.rollTarget;
   }
-  if (c.type === "choice") {
+  if (c.type === "choice" && !d.tables.collections) {
     const removed = new Set(
       tables.choices
         .filter((v) => (v.group ?? rules.choice) === id)
@@ -213,4 +227,27 @@ export function removeDefinition(d: Definition, c: Component) {
         if (option.group === rules.choice) delete option.group;
     }
   }
+}
+// A field may appear on several pages. Keep its stable ID (including plain
+// text PDF bindings), and update every component in the same undo step.
+export function changeFieldType(
+  d: Definition,
+  id: string,
+  type: "text" | "choice",
+) {
+  const index = d.model.fields.findIndex((f) => f.id === id);
+  const f = d.model.fields[index];
+  if (!d.tables.collections || !f || f.type === "roll" || f.type === type)
+    return;
+  if (f.type === "choice") bindTable(d, id, "");
+  if (d.model.nameField === id) delete d.model.nameField;
+  const common = { id, label: f.label, required: f.required };
+  d.model.fields[index] =
+    type === "choice" ? { ...common, type } : { ...common, type, limit: 50 };
+  for (const page of d.pages)
+    page.components = page.components.map((c) =>
+      (c.type === "input" || c.type === "choice") && c.bind === id
+        ? { type: type === "text" ? "input" : "choice", bind: id }
+        : c,
+    );
 }

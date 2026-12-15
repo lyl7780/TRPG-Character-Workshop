@@ -36,7 +36,6 @@ for (const name of [
   "sea.svg",
   "woods.svg",
   "observatory.svg",
-  "starlight.trpgmod",
 ])
   add(name);
 for (const asset of readdirSync("dist/assets")) {
@@ -51,10 +50,12 @@ const vite = await createServer({
   server: { middlewareMode: true, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-let sample;
+const presets = JSON.parse(read("presets.json"));
+const examples = {};
 try {
   const { loadMod } = await vite.ssrLoadModule("/src/loader.ts");
-  const { complete } = await vite.ssrLoadModule("/tests/scenario.ts");
+  const { create, dispatch, current } =
+    await vite.ssrLoadModule("/src/engine.ts");
   const { packCharacter } = await vite.ssrLoadModule("/src/backup.ts");
   for (const entry of catalog) {
     if (!entry.file.endsWith(".trpgmod")) throw Error("Invalid package");
@@ -71,11 +72,42 @@ try {
         throw Error("Invalid preset image");
       add(entry.cover);
     }
+    // Only explicitly declared fixtures can provide examples. Player storage
+    // and arbitrary working-copy archives are never read by this process.
+    const preset = presets.find((p) => p.file === entry.file);
+    if (preset?.sample) {
+      if (
+        !/^[\w-]+$/.test(preset.source) ||
+        !/^[-\w]+[.]json$/.test(preset.sample)
+      )
+        throw Error("Invalid sample path");
+      const item = JSON.parse(
+        read(join("examples", preset.source, preset.sample)),
+      );
+      if (!/^[\p{L}\p{N}_.-]+[.]trpgchar$/u.test(item.filename))
+        throw Error("Invalid sample filename");
+      let draft = create(m, item.id);
+      for (const action of item.actions) {
+        draft = dispatch(
+          m,
+          draft,
+          {
+            ...action,
+            draftId: draft.draftId,
+            actionId: "a" + draft.revision,
+            expectedRevision: draft.revision,
+          },
+          () => item.dice.shift(),
+        ).draft;
+      }
+      if (current(m, draft).node.type !== "end" || item.dice.length)
+        throw Error("Incomplete sample");
+      const name = "示例/" + item.filename;
+      if (examples[name]) throw Error("Duplicate sample");
+      examples[name] = packCharacter(draft, true, files[entry.file]);
+      examples["示例/" + entry.file] = files[entry.file];
+    }
   }
-  const pkg = files["starlight.trpgmod"];
-  const mod = await loadMod(pkg);
-  // Never pick up player files, even when publishing from a working checkout.
-  sample = packCharacter(complete(mod), true, pkg);
 } finally {
   await vite.close();
 }
@@ -87,8 +119,7 @@ function text(file) {
 }
 const published = [];
 function publish(platform, entries) {
-  entries["示例/林澈-V1.trpgchar"] = sample;
-  entries["示例/starlight.trpgmod"] = files["starlight.trpgmod"];
+  Object.assign(entries, examples);
   entries.SHA256SUMS = Buffer.from(
     Object.entries(entries)
       .map(([key, b]) => hash(b) + "  " + key + "\n")

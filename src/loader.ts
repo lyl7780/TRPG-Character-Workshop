@@ -4,9 +4,16 @@ import {
   poolRules,
   originalDice,
   diceRange,
-  choiceGroup,
   poolProblem,
 } from "./mechanics";
+import {
+  dataIssue,
+  numericRows,
+  optionsFor,
+  sourceTable,
+  selectionIssue,
+} from "./data";
+import { decodeRules, decodeTables } from "./wire";
 import { compileModifier } from "./formula";
 import { parse, type Mod, type Definition } from "./contracts";
 
@@ -27,6 +34,50 @@ export function validate(d: Definition) {
       ref(file, path + i, !seen.has(item));
       seen.add(item);
     });
+  }
+  const native = m.specVersion === "0.2.4";
+  const numbers = numericRows(d);
+  ref("manifest", "specVersion", native === !!tables.collections);
+  if (native) {
+    ref(
+      "tables",
+      "collections",
+      !tables.skills.length && !tables.choices.length,
+    );
+    const issue = dataIssue(d);
+    if (issue) throw Error(issue);
+    ref(
+      "rules",
+      "rolls",
+      !r.inactiveRoll ||
+        (!r.extraRolls?.length && !model.fields.some((f) => f.type === "roll")),
+    );
+    ref(
+      "rules",
+      "pools",
+      !r.inactivePool ||
+        (!r.extraPools?.length && !r.pool.budget && !r.pool.targets),
+    );
+  } else {
+    ref(
+      "manifest",
+      "specVersion",
+      !model.nameField &&
+        !model.subtitleField &&
+        !r.inactivePool &&
+        !r.inactiveRoll &&
+        !model.fields.some(
+          (f) =>
+            f.type === "choice" &&
+            (f.table || f.minSelections || f.maxSelections),
+        ) &&
+        !r.effects.some((e) => e.field) &&
+        !r.modifiers?.some((v) => v.selected) &&
+        !pdf.bindings.some((b) => b.type !== "checkbox" && b.column) &&
+        ![r.pool, ...(r.extraPools ?? [])].some(
+          (p) => !!p.table || (p.targets?.length ?? 0) > 120,
+        ),
+    );
   }
   unique(
     "model",
@@ -59,12 +110,22 @@ export function validate(d: Definition) {
     pdf.bindings.map((x) => x.field),
   );
   const field = (id: string) => model.fields.find((x) => x.id === id);
-  const skill = (id: string) => tables.skills.some((x) => x.id === id);
+  const skill = (id: string) => numbers.some((x) => x.id === id);
   const choice = (id: string) => tables.choices.some((x) => x.id === id);
   tables.skills.forEach((s, i) =>
     ref("tables", "skills/" + i + "/id", !field(s.id)),
   );
-  const multi = m.specVersion === "0.2.3";
+  ref(
+    "model",
+    "nameField",
+    !model.nameField || field(model.nameField)?.type === "text",
+  );
+  ref(
+    "model",
+    "subtitleField",
+    !model.subtitleField || !!field(model.subtitleField),
+  );
+  const multi = native || m.specVersion === "0.2.3";
   const flexible = multi || m.specVersion === "0.2.2";
   const rolls = rollRules(r);
   const pools = poolRules(r);
@@ -97,7 +158,7 @@ export function validate(d: Definition) {
   );
   rolls.forEach((v, i) => {
     const path = i ? "extraRolls/" + (i - 1) : "roll";
-    if (i || v.skill)
+    if (native || i || v.skill)
       ref("rules", path + "/target", field(v.target)?.type === "roll");
     if (v.skill) {
       ref("rules", path + "/skill", skill(v.skill));
@@ -115,9 +176,18 @@ export function validate(d: Definition) {
   });
   pools.forEach((p, i) => {
     const path = i ? "extraPools/" + (i - 1) : "pool";
+    ref(
+      "rules",
+      path + "/table",
+      !p.table ||
+        tables.collections?.some(
+          (t) => t.id === p.table && t.kind === "numbers",
+        ),
+    );
+    const allowed = new Set(numericRows(d, p.table).map((row) => row.id));
     unique("rules", path + "/targets/", p.targets?.map((t) => t.skill) ?? []);
     p.targets?.forEach((t, j) =>
-      ref("rules", path + "/targets/" + j, skill(t.skill)),
+      ref("rules", path + "/targets/" + j, allowed.has(t.skill)),
     );
     if (multi) {
       const issue = poolProblem(d, p);
@@ -137,8 +207,7 @@ export function validate(d: Definition) {
       ref(
         "model",
         "fields/" + i + "/id",
-        (multi || v.id === r.choice) &&
-          tables.choices.some((c) => (c.group ?? r.choice) === v.id),
+        (multi || v.id === r.choice) && !selectionIssue(d, v),
       );
     if (v.type === "roll")
       ref(
@@ -149,24 +218,26 @@ export function validate(d: Definition) {
   });
   const hasRoll = field(r.roll.target)?.type === "roll",
     hasChoice = field(r.choice)?.type === "choice";
-  ref(
-    "rules",
-    "roll/target",
-    hasRoll ||
-      (flexible &&
-        !field(r.roll.target) &&
-        !model.fields.some((f) => f.type === "roll")),
-  );
-  ref(
-    "rules",
-    "choice",
-    hasChoice ||
-      (flexible &&
-        !field(r.choice) &&
-        !model.fields.some((f) => f.type === "choice")),
-  );
-  ref("tables", "skills", tables.skills.length || (flexible && !r.pool.budget));
-  ref("tables", "choices", tables.choices.length || (flexible && !hasChoice));
+  if (!native) {
+    ref(
+      "rules",
+      "roll/target",
+      hasRoll ||
+        (flexible &&
+          !field(r.roll.target) &&
+          !model.fields.some((f) => f.type === "roll")),
+    );
+    ref(
+      "rules",
+      "choice",
+      hasChoice ||
+        (flexible &&
+          !field(r.choice) &&
+          !model.fields.some((f) => f.type === "choice")),
+    );
+    ref("tables", "skills", numbers.length || (flexible && !r.pool.budget));
+    ref("tables", "choices", tables.choices.length || (flexible && !hasChoice));
+  }
   ref(
     "pdf",
     "bindings",
@@ -176,7 +247,13 @@ export function validate(d: Definition) {
   );
   ref("pdf", "bindings", flexible || pdf.bindings.length <= 120);
   r.effects.forEach((e, i) => {
-    ref("rules", "effects/" + i + "/source", choice(e.source));
+    ref(
+      "rules",
+      "effects/" + i + "/source",
+      native
+        ? e.field && optionsFor(d, e.field).some((row) => row.id === e.source)
+        : choice(e.source),
+    );
     ref("rules", "effects/" + i + "/target", skill(e.target));
   });
   if (
@@ -201,7 +278,18 @@ export function validate(d: Definition) {
     const path = "modifiers/" + i;
     ref("rules", path + "/id", !choice(item.id));
     ref("rules", path + "/target", skill(item.target));
-    ref("rules", path + "/identity", !item.identity || choice(item.identity));
+    ref(
+      "rules",
+      path + "/identity",
+      !item.identity || (!native && choice(item.identity)),
+    );
+    const selected = item.selected;
+    ref(
+      "rules",
+      path + "/selected",
+      !selected ||
+        optionsFor(d, selected.field).some((row) => row.id === selected.row),
+    );
     ref("rules", path + "/label", item.label.trim());
     ref(
       "rules",
@@ -227,7 +315,7 @@ export function validate(d: Definition) {
         "pages",
         i + "/components/" + j + "/bind",
         c.type === "pool"
-          ? pools.some((v) => v.id === c.bind) && tables.skills.length > 0
+          ? pools.some((v) => v.id === c.bind) && numbers.length > 0
           : c.type === "input"
             ? field(c.bind)?.type === "text"
             : c.type === "roll"
@@ -273,11 +361,15 @@ export function validate(d: Definition) {
       "bindings/" + i + "/source",
       b.type === "checkbox"
         ? field(b.source)?.type === "choice" &&
-            choiceGroup(d, b.equals) === b.source &&
-            choice(b.equals)
+            optionsFor(d, b.source).some((r) => r.id === b.equals)
         : b.type === "integer"
-          ? skill(b.source) || field(b.source)?.type === "roll"
-          : field(b.source)?.type === "text",
+          ? !b.column && (skill(b.source) || field(b.source)?.type === "roll")
+          : native && field(b.source)?.type === "choice"
+            ? !b.column ||
+              sourceTable(d, b.source)?.columns.some(
+                (c) => c.id === b.column && c.shown !== false,
+              )
+            : !b.column && field(b.source)?.type === "text",
     );
   });
 }
@@ -305,7 +397,7 @@ export function readArchive(bytes: Uint8Array) {
 }
 export async function loadMod(bytes: Uint8Array): Promise<Mod> {
   const files = readArchive(bytes);
-  function read<K extends keyof Definition>(key: K, path: string) {
+  function readJSON(path: string) {
     if (!files[path]) throw Error("MOD_MISSING " + path);
     let value: unknown;
     try {
@@ -315,15 +407,24 @@ export async function loadMod(bytes: Uint8Array): Promise<Mod> {
     } catch {
       throw Error("MOD_JSON " + path);
     }
-    return parse(key, path, value);
+    return value;
+  }
+  function read<K extends keyof Definition>(key: K, path: string) {
+    return parse(key, path, readJSON(path));
   }
   const manifest = read("manifest", "manifest.json"),
     p = manifest.files;
   const def = {
     manifest,
     model: read("model", p.model),
-    rules: read("rules", p.rules),
-    tables: read("tables", p.tables),
+    rules:
+      manifest.specVersion === "0.2.4"
+        ? decodeRules(readJSON(p.rules), p.rules)
+        : read("rules", p.rules),
+    tables:
+      manifest.specVersion === "0.2.4"
+        ? decodeTables(readJSON(p.tables), p.tables)
+        : read("tables", p.tables),
     pages: read("pages", p.pages),
     flows: read("flows", p.flows),
     pdf: read("pdf", p.pdf),

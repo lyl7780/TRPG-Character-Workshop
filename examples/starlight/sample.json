@@ -1,0 +1,25 @@
+{
+  "id": "lin",
+  "filename": "林澈-V1.trpgchar",
+  "dice": [4, 3, 5],
+  "actions": [
+    { "action": "input.set", "payload": { "target": "name", "value": "林澈" } },
+    { "action": "roll", "payload": { "target": "inspiration" } },
+    { "action": "exit", "payload": { "port": "confirm" } },
+    {
+      "action": "choice.set",
+      "payload": { "target": "identity", "value": "identity.observer" }
+    },
+    { "action": "exit", "payload": { "port": "confirm" } },
+    {
+      "action": "allocation.set",
+      "payload": { "pool": "study", "target": "skill.observe", "amount": 4 }
+    },
+    {
+      "action": "allocation.set",
+      "payload": { "pool": "study", "target": "skill.note", "amount": 2 }
+    },
+    { "action": "exit", "payload": { "port": "confirm" } },
+    { "action": "exit", "payload": { "port": "confirm" } }
+  ]
+}

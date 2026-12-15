@@ -37,7 +37,7 @@ export function BindingBatch({ p, info, change, close }: Props) {
   const usedChecks = new Set(
     d.pdf.bindings.filter((b) => b.type === "checkbox").map(sourceId),
   );
-  const groups = ["掷骰", "文本", "技能", "选项"].map((kind) => ({
+  const groups = ["掷骰", "文本", "数值项", "选择结果", "选项"].map((kind) => ({
     kind,
     rows:
       kind === "选项"

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
+export { Data } from "./RuleData";
 import { Modifiers } from "./Modifiers";
 import { Plus, Trash2, ChevronRight } from "lucide-react";
-import { choiceGroup, rollRules, poolRules } from "../mechanics";
+import { rollRules, poolRules } from "../mechanics";
 import { PoolSettings, RollSettings } from "./RuleSettings";
-import { choiceRow, removeSkillReferences, skillRow } from "./components";
+
 export { Pages } from "./Pages";
 import { type Project, type Change, nextVersion } from "./project";
 
@@ -111,170 +112,47 @@ export function Info({ p, change }: Props) {
           </label>
         </div>
       </div>
-    </div>
-  );
-}
-export function Data({ p, change }: Props) {
-  const [key, table] = useState<"skills" | "choices">("skills");
-  const skill = key === "skills";
-  const d = p.def;
-  const [group, selectGroup] = useState("");
-  const groups = d.model.fields.filter((f) => f.type === "choice");
-  const selected = groups.find((g) => g.id === group)?.id ?? d.rules.choice;
-  return (
-    <div className="studioForm">
-      <div className="row">
-        <h2>规则数据</h2>
-        <span className="space" />
-        <button
-          disabled={d.tables[key].length >= 120}
-          onClick={() =>
-            change(({ def }) => {
-              if (skill) def.tables.skills.push(skillRow(def, "新技能"));
-              else def.tables.choices.push(choiceRow(def, selected, "新身份"));
-            })
-          }
-        >
-          <Plus />
-          {skill ? "添加技能" : "添加身份"}
-        </button>
-      </div>
-      <div className="panelTabs">
-        <button aria-pressed={skill} onClick={() => table("skills")}>
-          技能表 · {d.tables.skills.length}
-        </button>
-        <button aria-pressed={!skill} onClick={() => table("choices")}>
-          身份表 · {d.tables.choices.length}
-        </button>
-      </div>
-      {!skill && groups.length > 1 && (
-        <label>
-          选择字段
-          <select
-            value={selected}
-            onChange={(e) => selectGroup(e.target.value)}
-          >
-            {groups.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {d.tables[key].map((row, i) => {
-        if (!skill && choiceGroup(d, row.id) !== selected) return null;
-        const used =
-          (skill &&
-            (rollRules(d.rules).some((r) => r.skill === row.id) ||
-              poolRules(d.rules).some((v) =>
-                v.targets?.some((t) => t.skill === row.id),
-              ))) ||
-          d.rules.modifiers?.some((e) =>
-            skill ? e.target === row.id : e.identity === row.id,
-          ) ||
-          d.rules.effects.some(
-            (e) => e.source === row.id || e.target === row.id,
-          ) ||
-          d.pdf.bindings.some(
-            (b) =>
-              b.source === row.id ||
-              (b.type === "checkbox" && b.equals === row.id),
-          );
-        return (
-          <div className="formCard" key={row.id}>
-            <div className="row">
-              <small>{row.id}</small>
-              <span className="space" />
-              <button
-                aria-label={"删除" + row.name}
-                disabled={
-                  d.tables[key].length === 1 &&
-                  !["0.2.2", "0.2.3"].includes(d.manifest.specVersion)
-                }
-                onClick={() => {
-                  if (
-                    used &&
-                    !window.confirm(
-                      "删除此项也会移除相关的加值、组件设置和 PDF 绑定，继续吗？",
-                    )
-                  )
-                    return;
-                  change((p) => {
-                    const d = p.def;
-                    d.tables[key].splice(i, 1);
-                    if (skill) removeSkillReferences(d, row.id);
-                    if (d.rules.modifiers)
-                      d.rules.modifiers = d.rules.modifiers.filter((e) =>
-                        skill ? e.target !== row.id : e.identity !== row.id,
-                      );
-                    d.rules.effects = d.rules.effects.filter(
-                      (e) => e.source !== row.id && e.target !== row.id,
-                    );
-                    d.pdf.bindings = d.pdf.bindings.filter(
-                      (b) =>
-                        b.source !== row.id &&
-                        (b.type !== "checkbox" || b.equals !== row.id),
-                    );
-                  });
-                }}
-              >
-                <Trash2 />
-              </button>
-            </div>
-            <div className="formPair">
-              <label>
-                {skill ? "技能" : "身份"}名称
-                <input
-                  value={row.name}
-                  maxLength={100}
-                  onChange={(e) =>
-                    change((p) => {
-                      p.def.tables[key][i].name = e.target.value;
-                    })
-                  }
-                />
-              </label>
-              {"base" in row && (
-                <label>
-                  基础值
-                  <input
-                    type="number"
-                    min="0"
-                    max="10000"
-                    value={row.base}
-                    onChange={(e) =>
-                      change((p) => {
-                        p.def.tables.skills[i].base = numberValue(
-                          e.target.value,
-                        );
-                      })
-                    }
-                  />
-                </label>
-              )}
-            </div>
-            <label>
-              {skill ? "技能" : "身份"}说明
-              <textarea
-                rows={2}
-                value={row.description}
-                maxLength={500}
+      <h3>角色显示</h3>
+      <div className="formCard">
+        <div className="formPair">
+          {(["nameField", "subtitleField"] as const).map((key) => (
+            <label key={key}>
+              {key === "nameField" ? "角色名称来源" : "副标题来源"}
+              <select
+                value={p.def.model[key] ?? ""}
                 onChange={(e) =>
-                  change((p) => {
-                    p.def.tables[key][i].description = e.target.value;
+                  change(({ def }) => {
+                    if (e.target.value) def.model[key] = e.target.value;
+                    else delete def.model[key];
                   })
                 }
-              />
+              >
+                <option value="">
+                  {key === "nameField" ? "未命名角色" : "不显示"}
+                </option>
+                {p.def.model.fields
+                  .filter((f) => key !== "nameField" || f.type === "text")
+                  .map((f) => (
+                    <option value={f.id} key={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+              </select>
             </label>
-          </div>
-        );
-      })}
+          ))}
+        </div>
+        <small>
+          角色仓库、角色页和 PDF
+          文件名共用名称字段。调整页面或字段顺序不会改变它。
+        </small>
+      </div>
     </div>
   );
 }
 export function Rules({ p, change }: Props) {
-  const { tables: t, rules: r } = p.def;
+  const r = p.def.rules;
+  const numbers = numericRows(p.def);
+  const options = optionEntries(p.def);
   return (
     <div className="studioForm">
       <h2>计算与条件</h2>
@@ -289,22 +167,26 @@ export function Rules({ p, change }: Props) {
           <RollSettings p={p} change={change} id={rule.target} />
         </div>
       ))}
-      {poolRules(r).map((pool) => (
-        <div key={pool.id} className="formCard">
-          <b>点数分配 · {pool.label}</b>
-          <PoolSettings p={p} change={change} id={pool.id} />
-        </div>
-      ))}
+      {!r.inactivePool &&
+        poolRules(r).map((pool) => (
+          <div key={pool.id} className="formCard">
+            <b>点数分配 · {pool.label}</b>
+            <PoolSettings p={p} change={change} id={pool.id} />
+          </div>
+        ))}
       <div className="row">
-        <h3>身份加值</h3>
+        <h3>选项加值</h3>
         <span className="space" />
         <button
-          disabled={!t.skills.length || !t.choices.length}
+          disabled={
+            !numbers.length || !options.length || r.effects.length >= 240
+          }
           onClick={() =>
             change((p) => {
               p.def.rules.effects.push({
-                source: t.choices[0].id,
-                target: t.skills[0].id,
+                source: options[0].row,
+                field: options[0].field,
+                target: numbers[0].id,
                 add: 1,
               });
             })
@@ -315,30 +197,34 @@ export function Rules({ p, change }: Props) {
         </button>
       </div>
       <p>
-        技能总值 = 基础值 + 各池投入 + 身份加值 + 绑定骰点 + 已触发的条件加值
+        数值总和 = 基础值 + 各池投入 + 选项加值 + 绑定骰点 + 已触发的条件加值
       </p>
       {r.effects.map((e, i) => (
         <div key={i} className="formCard effectLine">
           <label>
-            选择身份
+            触发选项
             <select
-              value={e.source}
+              value={optionKey(e.field!, e.source)}
               onChange={(ev) =>
                 change((p) => {
-                  p.def.rules.effects[i].source = ev.target.value;
+                  const o = options.find((x) => x.key === ev.target.value)!;
+                  Object.assign(p.def.rules.effects[i], {
+                    field: o.field,
+                    source: o.row,
+                  });
                 })
               }
             >
-              {t.choices.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+              {options.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
                 </option>
               ))}
             </select>
           </label>
           <ChevronRight />
           <label>
-            影响技能
+            目标数值项
             <select
               value={e.target}
               onChange={(ev) =>
@@ -347,9 +233,9 @@ export function Rules({ p, change }: Props) {
                 })
               }
             >
-              {t.skills.map((s) => (
+              {numbers.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}
+                  {numericLabel(p.def, s.id)}
                 </option>
               ))}
             </select>

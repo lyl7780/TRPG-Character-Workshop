@@ -1,3 +1,4 @@
+import { characterName, numericRows } from "./data";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -69,7 +70,7 @@ type Panel =
   | { type: "import"; data: Backup; mod?: Mod };
 type Data = Awaited<ReturnType<typeof library>>;
 function nameOf(d: Draft) {
-  return String(d.snapshot.fields[0].value || "未命名角色");
+  return characterName(d.snapshot);
 }
 function time(at: number) {
   return at
@@ -764,7 +765,7 @@ export function Workshop({
                   <dt>内容</dt>
                   <dd>
                     {panel.mod.pages.length} 个页面 ·{" "}
-                    {panel.mod.tables.skills.length} 项技能
+                    {numericRows(panel.mod).length} 个数值项
                   </dd>
                 </div>
               </dl>
@@ -909,7 +910,7 @@ export function Workshop({
                   name="tags"
                   maxLength={160}
                   defaultValue={panel.card.tags?.join("，")}
-                  placeholder="用逗号分隔，如周五团，调查员"
+                  placeholder="用逗号分隔，如周五团，长期团"
                 />
               </label>
               <button className="primary" disabled={busy}>

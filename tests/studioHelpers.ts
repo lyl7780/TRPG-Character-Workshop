@@ -19,7 +19,9 @@ export async function start(p: Page) {
   p.on("pageerror", (e) => console.error(e.message));
   await p.goto("/");
   await btn(p, "Studio").click();
-  await btn(p, "从星灯模板新建").click();
+  await btn(p, "从模板新建").click();
+  await btn(p, "选择站点预设 · 星灯档案").click();
+  await btn(p, "用此模板创建").click();
   await expect(btn(p, "节点 基本资料")).toBeVisible();
 }
 export const panel = (p: Page, name: string) =>

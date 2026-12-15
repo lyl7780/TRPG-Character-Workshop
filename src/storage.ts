@@ -1,3 +1,4 @@
+import { characterName } from "./data";
 import Dexie, { type Table } from "dexie";
 import {
   type Draft,
@@ -103,6 +104,15 @@ function entry(m: Mod): Entry {
     label: title,
   }));
   return { ...m.lock, name, description, license, steps };
+}
+export async function installedTemplates() {
+  return db.catalog.toArray();
+}
+export async function templateBytes(digest: string) {
+  const bytes = await db.packages.get(digest);
+  if (!bytes || (await loadMod(bytes)).lock.digest !== digest)
+    throw Error("本机规则已移除或校验失败");
+  return bytes;
 }
 export async function library() {
   const known = new Set(await db.catalog.toCollection().primaryKeys());
@@ -330,7 +340,7 @@ export async function duplicate(id: string) {
     const pending = await db.drafts.get(id);
     const src = pending ?? (await db.versions.get(id));
     if (!src) throw Error("SAVE_MISSING");
-    const label = String(src.snapshot.fields[0]?.value || "未命名角色");
+    const label = characterName(src.snapshot);
     const used = new Set((await db.organizer.toArray()).map((o) => o.alias));
     let n = 1;
     const prefix = label.slice(0, 28) + " · 副本 ";

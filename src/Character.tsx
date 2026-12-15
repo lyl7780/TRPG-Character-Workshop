@@ -1,3 +1,9 @@
+import {
+  characterName,
+  subtitleField,
+  numericLabel,
+  legacyOption,
+} from "./data";
 import { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -208,15 +214,14 @@ export function Character({
   const [selected, setSelected] = useState(0);
   const { fields, skills } = d.snapshot;
   const skill = skills[selected];
-  const choice = m.tables.choices.find(
-    (c) => c.id === d.inputs[m.rules.choice],
-  );
+  const subtitle =
+    fields[m.model.fields.findIndex((f) => f.id === subtitleField(m))]?.value;
   const stats = rollRules(m.rules).filter((r) =>
     m.model.fields.some((f) => f.id === r.target),
   );
   const pools = poolRules(m.rules);
   const roll = stats.length ? effectiveRoll(stats[0], d.rolls) : undefined;
-  const name = fields[0].value || "未命名角色";
+  const name = characterName(d.snapshot);
   return (
     <div className="characterPage">
       <div className="roleTop">
@@ -260,7 +265,8 @@ export function Character({
           <span>正式版 V{version}</span>
         </div>
         <small>
-          {choice && choice.name + " · "}规则 v{m.lock.version}
+          {subtitle !== undefined && subtitle !== "" && subtitle + " · "}规则 v
+          {m.lock.version}
         </small>
       </article>
       <div className="roleTabs">
@@ -345,7 +351,13 @@ export function Character({
             <>
               <section>
                 <div className="row">
-                  <h2>技能</h2>
+                  <h2>
+                    {m.tables.collections?.filter((t) => t.kind === "numbers")
+                      .length === 1
+                      ? m.tables.collections.find((t) => t.kind === "numbers")!
+                          .name
+                      : "数值明细"}
+                  </h2>
                   <span className="space" />
                   <div>
                     {pools.map((pool) => (
@@ -365,7 +377,7 @@ export function Character({
                   >
                     <BookOpen />
                     <span>
-                      {s.name}
+                      {numericLabel(m, s.id)}
                       <small>{s.description}</small>
                     </span>
                     <strong>{s.total}</strong>
@@ -380,15 +392,15 @@ export function Character({
                 </h2>
                 <dl>
                   <div>
-                    <dt>技能基础值</dt>
+                    <dt>基础值</dt>
                     <dd>{skill.base}</dd>
                   </div>
                   {skill.sources.map((source, i) => (
                     <div key={i}>
                       <dt>
-                        {sourceName(m, source.source)} ·{" "}
-                        {m.tables.choices.some((c) => c.id === source.source)
-                          ? "身份修正"
+                        {sourceName(m, source.source, source.field)} ·{" "}
+                        {source.field || legacyOption(m, source.source)
+                          ? "选项修正"
                           : stats.some((r) => r.skill && r.id === source.source)
                             ? "骰点"
                             : "条件加值"}
@@ -400,7 +412,7 @@ export function Character({
                     </div>
                   ))}
                   {pools
-                    .filter((pool) => eligible(pool, skill.id))
+                    .filter((pool) => eligible(m, pool, skill.id))
                     .map((pool) => (
                       <div key={pool.id}>
                         <dt>{pool.label}投入</dt>

@@ -1,3 +1,4 @@
+import { numericRows, optionsFor, legacyOption } from "./data";
 import type { Definition } from "./contracts";
 import { evaluateDice, type Roller } from "./dice";
 
@@ -12,14 +13,15 @@ export type Accounts = {
 };
 
 export const originalDice = /^[1-9]\d?d([2-9]|[1-9]\d{1,2})$/;
-export const rollRules = (rules: Rules) => [
-  rules.roll,
-  ...(rules.extraRolls ?? []),
-];
-export const poolRules = (rules: Rules): Pool[] => [
-  { ...rules.pool, spendAll: rules.validation.spendAll },
-  ...(rules.extraPools ?? []),
-];
+export const rollRules = (rules: Rules) =>
+  rules.inactiveRoll ? [] : [rules.roll, ...(rules.extraRolls ?? [])];
+export const poolRules = (rules: Rules): Pool[] =>
+  rules.inactivePool
+    ? []
+    : [
+        { ...rules.pool, spendAll: rules.validation.spendAll },
+        ...(rules.extraPools ?? []),
+      ];
 
 // Creation rolls must always give a nonnegative integer within the bounds of
 // formula.ts. On sums/products of nonnegative terms the all-max roll is a bound.
@@ -74,14 +76,21 @@ export function balance(rules: Rules, draft: Accounts, pool: PoolRule) {
     Object.values(account(rules, draft, pool.id)).reduce((n, v) => n + v, 0)
   );
 }
-// No target list means all current and future skills. An empty list means none.
+// An omitted list includes all future numeric records in the chosen table.
 export function limitFor(pool: PoolRule, skill: string) {
   if (!pool.targets) return pool.budget;
   const item = pool.targets.find((t) => t.skill === skill);
   return item ? Math.min(pool.budget, item.max ?? pool.budget) : 0;
 }
-export function eligible(pool: PoolRule, skill: string) {
-  return !pool.targets || pool.targets.some((t) => t.skill === skill);
+export function eligible(def: Definition, pool: PoolRule, record: string) {
+  if (
+    pool.table &&
+    !def.tables.collections
+      ?.find((t) => t.id === pool.table && t.kind === "numbers")
+      ?.rows.some((r) => !r.archived && r.id === record)
+  )
+    return false;
+  return !pool.targets || pool.targets.some((t) => t.skill === record);
 }
 export function poolProblem(def: Definition, pool: Pool) {
   if (!pool.label.trim()) return "请填写点数池名称";
@@ -94,27 +103,32 @@ export function poolProblem(def: Definition, pool: Pool) {
   if (!placed && pool.id !== def.rules.pool.id)
     return "请在页面布局中放置或删除点数池" + caption;
   if (!placed && !pool.budget) return "";
-  const skills = def.tables.skills.filter((s) => eligible(pool, s.id));
-  if (!skills.length) return "请为" + caption + "添加或勾选可分配的技能";
+  const skills = numericRows(def).filter((s) => eligible(def, pool, s.id));
+  if (!skills.length) return "请为" + caption + "添加或勾选可分配的数值项";
   const capacity = skills.reduce((n, s) => n + limitFor(pool, s.id), 0);
   if (pool.spendAll && capacity < pool.budget)
     return (
       caption +
       "必须用完 " +
       pool.budget +
-      " 点，当前技能最多能分配 " +
+      " 点，当前数值项最多能分配 " +
       capacity +
       " 点"
     );
   return "";
 }
 
-export function choiceGroup(def: Definition, id: string) {
-  return def.tables.choices.find((c) => c.id === id)?.group ?? def.rules.choice;
-}
-export function sourceName(def: Definition, id: string) {
+export function sourceName(def: Definition, id: string, field?: string) {
+  if (field) {
+    const label = def.model.fields.find((f) => f.id === field)?.label ?? field;
+    return (
+      label +
+      " · " +
+      (optionsFor(def, field).find((r) => r.id === id)?.name ?? id)
+    );
+  }
   const name =
-    def.tables.choices.find((c) => c.id === id)?.name ??
+    legacyOption(def, id)?.name ??
     def.rules.modifiers?.find((r) => r.id === id)?.label;
   if (name) return name;
   const roll = rollRules(def.rules).find((r) => r.skill && r.id === id);

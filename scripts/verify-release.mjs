@@ -292,7 +292,9 @@ await portable(async () => {
     await click(p, "确认安装");
     await expect(p.getByRole("button", { name: "开始车卡" })).toBeVisible();
     await p.goto(local + "#/studio");
-    await click(p, "从星灯模板新建");
+    await click(p, "从模板新建");
+    await click(p, "选择站点预设 · 星灯档案");
+    await click(p, "用此模板创建");
     await checkStudioPaper(p);
     const mod = p.waitForEvent("download");
     await click(p, "导出 MOD");
@@ -365,7 +367,9 @@ try {
     );
     await p.screenshot({ path: "output/studio/deploy.png", fullPage: true });
     await click(p, "Studio");
-    await click(p, "从星灯模板新建");
+    await click(p, "从模板新建");
+    await click(p, "选择站点预设 · 星灯档案");
+    await click(p, "用此模板创建");
     await expect(p.locator(".graphNode")).toHaveCount(7);
     await p.reload();
     await expect(p.locator(".graphNode")).toHaveCount(7);

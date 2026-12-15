@@ -1,3 +1,5 @@
+import { TemplatePicker } from "./TemplatePicker";
+import { upgradeTables } from "./records";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -68,6 +70,7 @@ function Brand() {
   );
 }
 function Library() {
+  const [choosing, choose] = useState(false);
   const [list, setList] = useState<Entry[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -78,7 +81,7 @@ function Library() {
       .then(setList)
       .catch((e) => setError(message(e)));
   }, []);
-  async function create(source?: File | Entry | "blank") {
+  async function create(source: File | Entry | "blank") {
     setBusy(true);
     setError("");
     try {
@@ -92,14 +95,10 @@ function Library() {
         else if (source.name.endsWith(".trpgproject")) p = unpackProject(bytes);
         else if (source.name.endsWith(".trpgmod")) p = await fromMod(bytes);
         else throw Error("请选择 .trpgproject 工程或 .trpgmod 规则包");
-      } else if (source) {
+      } else {
         p = (await readProject(source.id)).project;
         p.def.manifest.id = uid("local.mod");
         p.def.manifest.name = (p.def.manifest.name + " · 副本").slice(0, 100);
-      } else {
-        const response = await fetch("./starlight.trpgmod");
-        if (!response.ok) throw Error("找不到基础模板，请检查站点资源。");
-        p = await fromMod(new Uint8Array(await response.arrayBuffer()), true);
       }
       to((await newProject(p)).id);
     } catch (e) {
@@ -117,6 +116,9 @@ function Library() {
           返回工坊
         </button>
       </div>
+      {choosing && (
+        <TemplatePicker projects={list} close={() => choose(false)} open={to} />
+      )}
       <main>
         <div className="studioIntro">
           <small>MOD 创作工作区</small>
@@ -135,9 +137,9 @@ function Library() {
               <FolderPlus />
               新建空白工程
             </button>
-            <button disabled={busy} onClick={() => void create()}>
+            <button disabled={busy} onClick={() => choose(true)}>
               <Plus />
-              从星灯模板新建
+              从模板新建
             </button>
             <button disabled={busy} onClick={() => form.current?.click()}>
               <Plus />
@@ -249,7 +251,14 @@ function Editor({
 }: {
   initial: Awaited<ReturnType<typeof readProject>>;
 }) {
-  const [p, set] = useState(initial.project);
+  const [p, set] = useState(() => {
+    const project = {
+      ...initial.project,
+      def: structuredClone(initial.project.def),
+    };
+    upgradeTables(project.def);
+    return project;
+  });
   const [tab, open] = useState<Tab>(
     p.def.pdf.mode === "none" || p.def.pdf.bindings.length
       ? "车卡流程"
@@ -472,8 +481,14 @@ function Editor({
             {[
               [p.def.flows.nodes.length, "节点"],
               [p.def.pages.length, "页面"],
-              [p.def.tables.skills.length, "技能"],
-              [p.def.tables.choices.length, "身份"],
+              [p.def.tables.collections!.length, "数据表"],
+              [
+                p.def.tables.collections!.reduce(
+                  (n, t) => n + t.rows.length,
+                  0,
+                ),
+                "记录",
+              ],
             ].map(([n, t]) => (
               <small key={t}>
                 {t}

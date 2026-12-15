@@ -12,7 +12,22 @@ import {
   type PoolRule,
   type RollRule,
 } from "../mechanics";
-import { choiceRow, skillRow } from "./components";
+import {
+  numericRows,
+  numericLabel,
+  minimumPicks,
+  sourceTable,
+  selection,
+  optionsFor,
+} from "../data";
+import {
+  canAdd,
+  addRecord,
+  newTable,
+  bindTable,
+  optionUses,
+  quickOption,
+} from "./records";
 import { type Change, type Project, requireSpec } from "./project";
 
 type Props = { p: Project; change: Change; id: string };
@@ -58,27 +73,175 @@ function QuickAdd({
   );
 }
 export function ChoiceSettings({ p, change, id }: Props) {
-  const list = p.def.tables.choices.filter(
-    (c) => (c.group ?? p.def.rules.choice) === id,
-  );
+  const d = p.def;
+  const table = sourceTable(d, id);
+  const tables = d.tables.collections ?? [];
+  const f = selection(d, id)!;
+  const list = optionsFor(d, id);
+  const [adding, show] = useState(false);
+  const [title, rename] = useState("");
+  const max = f.maxSelections ?? 1;
+  const useCount = d.model.fields.filter(
+    (v) => v.type === "choice" && v.table === table?.id,
+  ).length;
+  function switchTo(value: string, create = false) {
+    const affected = optionUses(d, id);
+    if (
+      affected.length &&
+      !window.confirm(
+        "切换来源将解除本字段的 " +
+          affected.length +
+          " 项关联（" +
+          affected.join("、") +
+          "）。原表和其他字段会保留。继续吗？",
+      )
+    )
+      return;
+    change(({ def }) =>
+      bindTable(def, id, create ? newTable(def, value).id : value),
+    );
+    show(false);
+    rename("");
+  }
   return (
-    <div className="settingBlock">
+    <div className="settingBlock dataSourceSettings">
+      <div className="portRow">
+        <label>
+          来源数据表
+          <select
+            value={f.table ?? ""}
+            onChange={(e) => switchTo(e.target.value)}
+          >
+            <option value="">选择已有表，或新建数据表</option>
+            {tables.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          aria-pressed={adding}
+          disabled={tables.length >= 120}
+          onClick={() => show(!adding)}
+        >
+          <Plus />
+          新建表
+        </button>
+      </div>
+      {adding && (
+        <div className="quickAdd">
+          <input
+            aria-label="新表名称"
+            placeholder="填写数据表名称"
+            maxLength={100}
+            value={title}
+            onChange={(e) => rename(e.target.value)}
+          />
+          <button
+            onClick={() => switchTo(title, true)}
+            disabled={
+              !title.trim() || tables.some((t) => t.name === title.trim())
+            }
+          >
+            创建并使用
+          </button>
+        </div>
+      )}
+      <div className={"formPair " + (max > 1 ? "textProps" : "")}>
+        <label>
+          选择方式
+          <select
+            value={max > 1 ? "many" : "one"}
+            onChange={(e) =>
+              change(({ def }) => {
+                const field = selection(def, id)!;
+                if (e.target.value === "many") field.maxSelections = 2;
+                else {
+                  delete field.maxSelections;
+                  delete field.minSelections;
+                }
+              })
+            }
+          >
+            <option value="one">单选</option>
+            <option value="many">多选</option>
+          </select>
+        </label>
+        {max > 1 && (
+          <label>
+            最少选择
+            <input
+              type="number"
+              min={0}
+              max={max}
+              value={minimumPicks(f)}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) =>
+                change(({ def }) => {
+                  const field = selection(def, id)!;
+                  const min = numeric(e.target.value, max);
+                  field.required = min > 0;
+                  if (min > 1) field.minSelections = min;
+                  else delete field.minSelections;
+                })
+              }
+            />
+          </label>
+        )}
+        {max > 1 && (
+          <label>
+            最多可选
+            <input
+              type="number"
+              min={2}
+              max={120}
+              value={max}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) =>
+                change(({ def }) => {
+                  const field = selection(def, id)!;
+                  field.maxSelections = Math.max(
+                    2,
+                    numeric(e.target.value, 120),
+                  );
+                  if (field.minSelections)
+                    field.minSelections = Math.min(
+                      field.maxSelections,
+                      field.minSelections,
+                    );
+                })
+              }
+            />
+          </label>
+        )}
+      </div>
       <b>可选项 · {list.length}</b>
       <div className="optionList">
-        {list.map((c) => (
+        {list.slice(0, 12).map((c) => (
           <span key={c.id}>{c.name}</span>
         ))}
+        {list.length > 12 && <small>另有 {list.length - 12} 条</small>}
       </div>
       <QuickAdd
         label="选项"
-        disabled={p.def.tables.choices.length >= 120}
+        disabled={!canAdd(d, table)}
         add={(name) =>
           change(({ def }) => {
-            def.tables.choices.push(choiceRow(def, id, name));
+            quickOption(def, id, name);
           })
         }
       />
-      <small>选项名称和说明可在“规则数据”的身份表中编辑。</small>
+      <small>
+        {table
+          ? "在“规则数据”维护「" +
+            table.name +
+            "」。" +
+            (useCount > 1
+              ? "此表由 " + useCount + " 个字段共用，新增记录会同步生效。"
+              : "")
+          : "直接添加首个选项会创建同名数据表。"}
+      </small>
     </div>
   );
 }
@@ -96,7 +259,7 @@ function DiceHint({ expression }: { expression: string }) {
   }
 }
 export function RollSettings({ p, change, id }: Props) {
-  const { rules, tables } = p.def;
+  const { rules } = p.def;
   const rule = rollRules(rules).find((r) => r.target === id);
   if (!rule) return <small role="alert">找不到此字段的掷骰设置。</small>;
   function update(edit: (r: RollRule) => void) {
@@ -152,7 +315,7 @@ export function RollSettings({ p, change, id }: Props) {
       <DiceHint expression={rule.expression} />
       <div className="formPair">
         <label>
-          结果加到技能
+          结果加到数值项
           <select
             value={rule.skill ?? ""}
             disabled={
@@ -166,9 +329,9 @@ export function RollSettings({ p, change, id }: Props) {
             }
           >
             <option value="">只记录此字段</option>
-            {tables.skills.map((s) => (
+            {numericRows(p.def).map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {numericLabel(p.def, s.id)}
               </option>
             ))}
           </select>
@@ -211,16 +374,16 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
         </button>
       </div>
       <small>
-        只试算本池，调整预算、技能范围或离开页面后清空，不写入角色。
+        只试算本池，调整预算、数值项范围或离开页面后清空，不写入角色。
       </small>
-      {p.def.tables.skills
-        .filter((s) => eligible(pool, s.id))
+      {numericRows(p.def)
+        .filter((s) => eligible(p.def, pool, s.id))
         .map((s) => {
           const n = spent[s.id] ?? 0;
           return (
             <div key={s.id} className="previewItem">
               <div>
-                <b>{s.name}</b>
+                <b>{numericLabel(p.def, s.id)}</b>
                 <small>
                   基础 {s.base} ＋ 投入 {n} ＝ {s.base + n}
                 </small>
@@ -228,7 +391,7 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
               <PointsInput
                 value={n}
                 max={Math.min(n + left, limitFor(pool, s.id))}
-                name={s.name}
+                name={numericLabel(p.def, s.id)}
                 apply={(v) => set((prev) => ({ ...prev, [s.id]: v }))}
               />
             </div>
@@ -239,14 +402,17 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
 }
 
 export function PoolSettings({ p, change, id }: Props) {
-  const {
-    rules,
-    tables: { skills },
-  } = p.def;
+  const { rules } = p.def;
+  const tables =
+    p.def.tables.collections?.filter((t) => t.kind === "numbers") ?? [];
+  const [tableId, selectTable] = useState("");
   const [preview, show] = useState(false);
   const pool = poolRules(rules).find((p) => p.id === id);
   if (!pool) return <small role="alert">找不到绑定的点数池。</small>;
-  const enabled = skills.filter((s) => eligible(pool, s.id));
+  const table =
+    tables.find((t) => t.id === (pool.table ?? tableId)) ?? tables[0];
+  const skills = numericRows(p.def, pool.table);
+  const enabled = skills.filter((s) => eligible(p.def, pool, s.id));
   const capacity = enabled.reduce(
     (total, s) => total + limitFor(pool, s.id),
     0,
@@ -291,6 +457,36 @@ export function PoolSettings({ p, change, id }: Props) {
           />
         </label>
       </div>
+      {!!tables.length && (
+        <label>
+          分配来源
+          <select
+            value={pool.table ?? ""}
+            onChange={(e) => {
+              const table = e.target.value;
+              if (
+                pool.targets &&
+                !window.confirm(
+                  "切换数值表会重置本池的勾选范围与单项上限。继续吗？",
+                )
+              )
+                return;
+              update((v) => {
+                if (table) v.table = table;
+                else delete v.table;
+                delete v.targets;
+              });
+            }}
+          >
+            <option value="">所有数值表</option>
+            {tables.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="row poolSettingsLine">
         <label className="studioCheck">
           <input
@@ -332,7 +528,7 @@ export function PoolSettings({ p, change, id }: Props) {
       )}
       <div className="row">
         <b>
-          可分配技能 · {enabled.length} / {skills.length}
+          可分配数值项 · {enabled.length} / {skills.length}
         </b>
         <span className="space" />
         <button
@@ -358,17 +554,19 @@ export function PoolSettings({ p, change, id }: Props) {
       </div>
       {!skills.length ? (
         <small>
-          还没有技能。在下方直接添加，或前往“规则数据”编辑基础值和说明。
+          还没有数值项。在下方直接添加，或前往“规则数据”编辑基础值和说明。
         </small>
       ) : (
         <>
           <small>
-            {pool.targets ? "只允许勾选的技能。" : "默认包含以后新增的技能。"}
+            {pool.targets
+              ? "只允许勾选的数值项。"
+              : "默认包含以后新增的数值项。"}
             每项上限留空时可分配到池内全部点数。
           </small>
           <div className="skillTargets">
             {skills.map((s) => {
-              const checked = eligible(pool, s.id);
+              const checked = eligible(p.def, pool, s.id);
               const item = pool.targets?.find((t) => t.skill === s.id);
               return (
                 <div key={s.id}>
@@ -390,7 +588,7 @@ export function PoolSettings({ p, change, id }: Props) {
                         })
                       }
                     />
-                    <span>{s.name}</span>
+                    <span>{numericLabel(p.def, s.id)}</span>
                   </label>
                   <label>
                     上限
@@ -422,13 +620,30 @@ export function PoolSettings({ p, change, id }: Props) {
           </div>
         </>
       )}
+      {!pool.table && tables.length > 1 && (
+        <label>
+          新增记录写入
+          <select
+            value={table.id}
+            onChange={(e) => selectTable(e.target.value)}
+          >
+            {tables.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <QuickAdd
-        label="技能"
-        disabled={skills.length >= 120}
+        label="数值项"
+        disabled={skills.length >= 500 || !canAdd(p.def, table)}
         add={(name) =>
           change(({ def }) => {
-            const row = skillRow(def, name);
-            def.tables.skills.push(row);
+            const dest =
+              def.tables.collections!.find((t) => t.id === table?.id) ??
+              newTable(def, "数值", "numbers");
+            const row = addRecord(dest, name);
             const r = def.rules;
             const pool =
               r.pool.id === id
@@ -445,7 +660,7 @@ export function PoolSettings({ p, change, id }: Props) {
         capacity < pool.budget && (
           <small role="alert">
             要求用完 {pool.budget} 点，当前最多能分配 {capacity}{" "}
-            点。请添加技能、提高上限或调整总点数。
+            点。请添加数值项、提高上限或调整总点数。
           </small>
         )
       )}

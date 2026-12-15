@@ -1,0 +1,128 @@
+{
+  "profile": {
+    "name": "基础资料页",
+    "description": "一个资料页面和结束节点。适合从少量文本开始，也可以随时加入 PDF。",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 50
+      }
+    ],
+    "nameField": "name",
+    "tables": [],
+    "pages": [
+      {
+        "id": "profile",
+        "title": "角色信息",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          }
+        ]
+      }
+    ]
+  },
+  "shared": {
+    "name": "共用选项与多选",
+    "description": "用一张示例表填写偏好和备选，演示单选、多选、自定义列与核对页面。",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "称呼",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "first",
+        "type": "choice",
+        "label": "首选路线",
+        "required": true,
+        "table": "routes"
+      },
+      {
+        "id": "other",
+        "type": "choice",
+        "label": "备选路线",
+        "required": false,
+        "table": "routes",
+        "maxSelections": 2
+      }
+    ],
+    "nameField": "name",
+    "subtitleField": "first",
+    "tables": [
+      {
+        "id": "routes",
+        "name": "路线",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "days",
+            "label": "预计天数",
+            "type": "integer"
+          }
+        ],
+        "rows": [
+          {
+            "id": "river",
+            "name": "沿河",
+            "description": "沿水路抵达渡口。",
+            "values": {
+              "days": 2
+            }
+          },
+          {
+            "id": "hill",
+            "name": "越岭",
+            "description": "翻过山脊，途经旧驿站。",
+            "values": {
+              "days": 3
+            }
+          },
+          {
+            "id": "wood",
+            "name": "穿林",
+            "description": "沿林间小道前进。",
+            "values": {
+              "days": 4
+            }
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "id": "profile",
+        "title": "行程安排",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "first"
+          },
+          {
+            "type": "choice",
+            "bind": "other"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对资料",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ]
+  }
+}

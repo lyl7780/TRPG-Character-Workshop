@@ -1,3 +1,4 @@
+import { characterName } from "./data";
 import { useState } from "react";
 import {
   Archive,
@@ -52,13 +53,13 @@ export function Warehouse({
   const entry = (card: Card) =>
     entries.find((e) => e.digest === card.draft.lock.digest);
   const title = (card: Card) =>
-    card.alias || String(card.draft.snapshot.fields[0]?.value || "未命名角色");
+    card.alias || characterName(card.draft.snapshot);
   const items = cards
     .filter(categories[selection][2])
     .filter((c) =>
       [
         title(c),
-        c.draft.snapshot.fields[0]?.value,
+        characterName(c.draft.snapshot),
         entry(c)?.name,
         c.draft.lock.id,
         ...(c.tags ?? []),

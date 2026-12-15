@@ -1,1 +1,8 @@
-[{ "file": "starlight.trpgmod", "cover": "cover.svg" }]
+[
+  {
+    "file": "starlight.trpgmod",
+    "source": "starlight",
+    "cover": "cover.svg",
+    "sample": "sample.json"
+  }
+]

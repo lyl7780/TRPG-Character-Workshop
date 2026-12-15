@@ -535,7 +535,10 @@ export function Flow({
               </>
             )}
             {active.type === "end" && (
-              <p>完成必填与点数检查后，玩家可以保存角色并导出 PDF。</p>
+              <p>
+                通过校验后，玩家可以保存角色
+                {d.pdf.mode === "editable" ? "并导出 PDF" : ""}。
+              </p>
             )}
             {outputs.length > 0 && (
               <>

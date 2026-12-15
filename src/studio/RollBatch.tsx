@@ -1,3 +1,4 @@
+import { numericRows, numericLabel } from "../data";
 import { useState, useRef, useEffect } from "react";
 import { Dices, X } from "lucide-react";
 import type { Page } from "../contracts";
@@ -25,7 +26,7 @@ export function RollBatch({
   const [formula, edit] = useState("3d6");
   const [rerolls, allow] = useState(1);
   const [highest, keep] = useState(false);
-  const available = d.tables.skills.filter(
+  const available = numericRows(d).filter(
     (s) => !rollRules(d.rules).some((r) => r.skill === s.id),
   );
   const room = 120 - Math.max(d.model.fields.length, page.components.length);
@@ -96,13 +97,13 @@ export function RollBatch({
               aria-pressed={source === "skill"}
               onClick={() => select("skill")}
             >
-              从技能表选择
+              从数值表选择
             </button>
             <button
               aria-pressed={source === "field"}
               onClick={() => select("field")}
             >
-              输入属性名称
+              输入掷骰名称
             </button>
           </div>
           {source === "skill" ? (
@@ -124,15 +125,15 @@ export function RollBatch({
                 >
                   {picked.length === available.length && picked.length
                     ? "取消全选"
-                    : "全选技能"}
+                    : "全选数值项"}
                 </button>
               </div>
               <small>
-                每项结果独立加到对应技能。已绑定掷骰的技能不再列出。
+                每项结果独立加到对应数值项。已绑定掷骰的数值项不再列出。
               </small>
               {!available.length ? (
                 <p>
-                  没有可添加的技能。可先到“规则数据”添加技能，或改用“输入属性名称”。
+                  没有可添加的数值项。可先到“规则数据”添加数值项，或改用“输入掷骰名称”。
                 </p>
               ) : (
                 <div className="batchSkills">
@@ -149,7 +150,7 @@ export function RollBatch({
                           )
                         }
                       />
-                      <span>{s.name}</span>
+                      <span>{numericLabel(d, s.id)}</span>
                     </label>
                   ))}
                 </div>
@@ -158,17 +159,17 @@ export function RollBatch({
           ) : (
             <>
               <label>
-                属性名称
+                掷骰名称
                 <textarea
                   rows={3}
                   maxLength={12120}
                   value={names}
                   onChange={(e) => write(e.target.value)}
-                  placeholder="力量、敏捷、体质、智力、感知、魅力"
+                  placeholder="每行一个名称，或用顿号分隔"
                 />
               </label>
               <small>
-                用顿号、逗号或换行分隔。每项生成一个独立字段，之后可单独绑定技能或
+                用顿号、逗号或换行分隔。每项生成一个独立字段，之后可单独绑定数值项或
                 PDF。
               </small>
             </>

@@ -11,8 +11,8 @@ const local = (s: unknown, ext: string) =>
   typeof s === "string" &&
   /^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.[a-z0-9]+$/.test(s) &&
   s.endsWith(ext);
-export async function presets() {
-  const response = await fetch("./catalog.json", { cache: "no-store" });
+export async function presets(signal?: AbortSignal) {
+  const response = await fetch("./catalog.json", { cache: "no-store", signal });
   if (!response.ok) throw Error("目录读取失败");
   const list = await response.json();
   if (
@@ -34,13 +34,16 @@ export async function presets() {
     skipped: Number(response.headers.get("X-TCW-Skipped")),
   };
 }
-export async function inspectPackage(source: File | Preset) {
+export async function inspectPackage(
+  source: File | Preset,
+  signal?: AbortSignal,
+) {
   let bytes: Uint8Array;
   if (source instanceof File) {
     if (source.size > 12_000_000) throw Error("规则包超过 12 MB");
     bytes = new Uint8Array(await source.arrayBuffer());
   } else {
-    const response = await fetch("./" + source.file);
+    const response = await fetch("./" + source.file, { signal });
     if (!response.ok) throw Error("规则包文件读取失败");
     bytes = new Uint8Array(await response.arrayBuffer());
   }

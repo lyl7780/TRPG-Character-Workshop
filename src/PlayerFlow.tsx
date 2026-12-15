@@ -1,3 +1,13 @@
+import { useState } from "react";
+import {
+  minimumPicks,
+  numericLabel,
+  optionsFor,
+  selectedIds,
+  sourceTable,
+  cellText,
+  type Selection,
+} from "./data";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, Dices, BookOpen } from "lucide-react";
 import { type Action, current, problems, editRoute } from "./engine";
@@ -18,7 +28,7 @@ export function Summary({ ws }: { ws: Workspace }) {
       ))}
       {s.skills.map((x) => (
         <div key={x.id}>
-          <dt>{x.name}</dt>
+          <dt>{numericLabel(ws.mod, x.id)}</dt>
           <dd>{x.total}</dd>
         </div>
       ))}
@@ -26,6 +36,131 @@ export function Summary({ ws }: { ws: Workspace }) {
   );
 }
 
+function ChoicePanel({
+  ws,
+  field,
+  heading,
+  locked,
+  send,
+}: {
+  ws: Workspace;
+  field: Selection;
+  heading: boolean;
+  locked: boolean;
+  send: (action: Action) => void;
+}) {
+  const [query, search] = useState("");
+  const [review, setReview] = useState(false);
+  const { mod, draft } = ws;
+  const target = field.id;
+  const table = sourceTable(mod, target);
+  const options = optionsFor(mod, target);
+  const max = field.maxSelections ?? 1;
+  const picked = selectedIds(draft, target);
+  const searchable = options.length > 8;
+  const term = review ? "" : query.trim().toLocaleLowerCase();
+  const visible = review
+    ? options
+        .filter((row) => picked.includes(row.id))
+        .sort((a, b) => picked.indexOf(a.id) - picked.indexOf(b.id))
+    : options;
+  const rows = visible
+    .map((row) => ({
+      row,
+      cells:
+        table?.columns
+          .filter((c) => c.shown !== false)
+          .map((c) => ({
+            id: c.id,
+            label: c.label,
+            value: cellText(mod, row, c),
+          }))
+          .filter((c) => c.value) ?? [],
+    }))
+    .filter(
+      ({ row, cells }) =>
+        !term ||
+        [row.name, row.description, ...cells.map((c) => c.value)]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(term),
+    );
+  return (
+    <div role="group" aria-label={field.label} className="choicePanel">
+      {heading && <h3>{field.label}</h3>}
+      {(max > 1 || !field.required) && (
+        <div className="row">
+          <small aria-live="polite">
+            {field.required
+              ? minimumPicks(field) === max
+                ? "需选 " + max + " 项"
+                : "至少选 " + minimumPicks(field) + " 项"
+              : "选填"}{" "}
+            · 已选 {picked.length} / {max}
+          </small>
+          <span className="space" />
+          {searchable && max > 1 && (
+            <button
+              aria-pressed={review}
+              disabled={!picked.length && !review}
+              onClick={() => setReview(!review)}
+            >
+              {review ? "返回列表" : "只看已选"}
+            </button>
+          )}
+          <button
+            disabled={locked || !picked.length}
+            onClick={() => {
+              setReview(false);
+              send({ action: "choice.clear", payload: { target } });
+            }}
+          >
+            清空选择
+          </button>
+        </div>
+      )}
+      {searchable && !review && (
+        <input
+          type="search"
+          aria-label={"筛选" + field.label}
+          placeholder="搜索名称、说明或列内容"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      )}
+      {!rows.length && <small>没有匹配的记录。</small>}
+      <div className={searchable ? "optionScroll" : undefined}>
+        {rows.map(({ row, cells }) => {
+          const active = picked.includes(row.id);
+          return (
+            <button
+              key={row.id}
+              disabled={locked || (!active && max > 1 && picked.length >= max)}
+              aria-pressed={active}
+              className="option"
+              onClick={() => {
+                if (review && picked.length === 1) setReview(false);
+                send({
+                  action: "choice.set",
+                  payload: { target, value: row.id },
+                });
+              }}
+            >
+              {active && <Check aria-hidden />}
+              {row.name}
+              {row.description && <span>{row.description}</span>}
+              {cells.map((c) => (
+                <small key={c.id}>
+                  {c.label} · {c.value}
+                </small>
+              ))}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 export function PlayerFlow({
   ws,
   locked = false,
@@ -191,35 +326,19 @@ export function PlayerFlow({
                 }
                 case "choice":
                   return (
-                    <div
-                      key={target}
-                      role="group"
-                      aria-label={f?.label}
-                      className="choicePanel"
-                    >
-                      {(m.model.fields.filter((v) => v.type === "choice")
-                        .length > 1 ||
-                        page.title !== f?.label) && <h3>{f?.label}</h3>}
-                      {m.tables.choices
-                        .filter((v) => (v.group ?? m.rules.choice) === target)
-                        .map((v) => (
-                          <button
-                            key={v.id}
-                            disabled={locked}
-                            aria-pressed={d.inputs[target] === v.id}
-                            className="option"
-                            onClick={() =>
-                              send({
-                                action: "choice.set",
-                                payload: { target, value: v.id },
-                              })
-                            }
-                          >
-                            {v.name}
-                            <span>{v.description}</span>
-                          </button>
-                        ))}
-                    </div>
+                    f?.type === "choice" && (
+                      <ChoicePanel
+                        key={node.id + ":" + target}
+                        ws={ws}
+                        field={f}
+                        send={send}
+                        locked={locked || failed}
+                        heading={
+                          m.model.fields.filter((v) => v.type === "choice")
+                            .length > 1 || page.title !== f.label
+                        }
+                      />
+                    )
                   );
                 case "roll": {
                   const rule = rolls.find((r) => r.target === target)!;
@@ -229,7 +348,7 @@ export function PlayerFlow({
                       rule={rule}
                       label={f!.label}
                       skill={
-                        m.tables.skills.find((s) => s.id === rule.skill)?.name
+                        rule.skill ? numericLabel(m, rule.skill) : undefined
                       }
                       records={d.rolls.filter((v) => v.id === rule.id)}
                       locked={locked || failed}
@@ -285,7 +404,9 @@ export function PlayerFlow({
           ) : (
             <Summary ws={ws} />
           )}
-          <small>掷骰记录 · {d.rolls.length} 次</small>
+          {m.model.fields.some((f) => f.type === "roll") && (
+            <small>掷骰记录 · {d.rolls.length} 次</small>
+          )}
         </aside>
       </div>
     </>
