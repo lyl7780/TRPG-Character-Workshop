@@ -1,36 +1,12 @@
-import { test, expect, type Page } from "@playwright/test";
-import { preview, type PreviewServer } from "vite";
-import { mkdirSync, readFileSync } from "node:fs";
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { loadMod } from "../src/loader";
 import { unpackProject } from "../src/studio/project";
 import { PDFDocument } from "pdf-lib";
 import { unzipSync } from "fflate";
-let server: PreviewServer;
-test.beforeAll(async () => {
-  mkdirSync("output/studio", { recursive: true });
-  server = await preview({
-    preview: { host: "127.0.0.1", port: 4173, strictPort: true },
-  });
-});
-test.afterAll(async () => {
-  await server?.close();
-});
-const btn = (p: Page, name: string) =>
-  p.getByRole("button", { name, exact: true });
-async function start(p: Page) {
-  p.on("pageerror", (e) => console.error(e.message));
-  await p.goto("/");
-  await btn(p, "Studio").click();
-  await btn(p, "从星灯模板新建").click();
-  await expect(btn(p, "节点 基本资料")).toBeVisible();
-}
-const panel = (p: Page, name: string) =>
-  p.locator(".studioRail").getByRole("button", { name, exact: true }).click();
-async function download(p: Page, name: string, file: string) {
-  const result = p.waitForEvent("download", { timeout: 12000 });
-  await btn(p, name).click();
-  await (await result).saveAs(file);
-}
+import { studioServer, btn, start, panel, download } from "./studioHelpers";
+
+studioServer();
 test("Studio flow, data, playtest, backup and install published version in a clean workspace", async ({
   page: p,
   browser,
@@ -96,6 +72,9 @@ test("Studio flow, data, playtest, backup and install published version in a cle
     .filter({ hasText: "故乡" })
     .getAttribute("value");
   await field.selectOption(id!);
+  await btn(p, "适合整页").click();
+  await btn(p, "纸面字段 Hero.Name").click();
+  await expect(p.getByLabel("绑定 Hero.Name")).toBeFocused();
   await p.screenshot({ path: "output/studio/mapping.png" });
   await expect(p.locator(".saveState")).toHaveText("已保存");
   await p.reload();

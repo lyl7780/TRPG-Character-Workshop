@@ -14,8 +14,67 @@ import {
 } from "../src/studio/project";
 import { blankProject, startWithForm } from "../src/studio/start";
 import { PDFDocument, PDFName } from "pdf-lib";
-import { checkBindings } from "../src/pdf";
+import { checkBindings, templateInfo } from "../src/pdf";
+import { reviewBindings } from "../src/pdfPlan";
+import { bindField, bindingLimit } from "../src/studio/mappingData";
 const template = readFileSync("public/starlight.trpgmod");
+it("reviews exact binding matches without mutating the old project or accepting silent type changes", async () => {
+  const p = await fromMod(template);
+  const { fields } = await templateInfo(p.template);
+  const shifted = fields
+    .filter((f) => f.name !== "Hero.Story")
+    .map((f) => ({
+      ...f,
+      checkbox: f.name === "Hero.Observer" ? false : f.checkbox,
+      readOnly: f.name === "Hero.Name" || f.readOnly,
+      required: f.name === "Hero.Observer",
+    }));
+  const before = structuredClone(p.def.pdf.bindings);
+  const review = reviewBindings(shifted, p.def.pdf.bindings);
+  expect(review.unmatched.map((b) => b.field).sort()).toEqual([
+    "Hero.Observer",
+    "Hero.Story",
+  ]);
+  expect(review.locked.map((b) => b.field)).toEqual(["Hero.Name"]);
+  expect(review.matched.find((b) => b.field === "Hero.Name")?.readOnly).toBe(
+    true,
+  );
+  expect(review.missing.map((f) => f.name)).toEqual(["Hero.Observer"]);
+  expect(p.def.pdf.bindings).toEqual(before);
+});
+it("handles many bindings without changing older rules or downgrading the spec", async () => {
+  const p = await fromMod(template);
+  const d = p.def;
+  const field = (await templateInfo(p.template)).fields.find(
+    (f) => f.name === "Hero.Name",
+  )!;
+  d.pdf.bindings = [];
+  for (let i = 0; i < 121; i++)
+    bindField(d, { ...field, name: "slot." + i }, "name");
+  expect(d.manifest.specVersion).toBe("0.2.2");
+  expect((await compile(p)).mod.pdf.bindings).toHaveLength(121);
+  d.manifest.specVersion = "0.2.3";
+  bindField(d, { ...field, readOnly: true }, "name");
+  bindField(d, field, "skill.observe");
+  expect(d.pdf.bindings.at(-1)).toMatchObject({
+    type: "integer",
+    source: "skill.observe",
+    readOnly: true,
+  });
+  bindField(d, field, "");
+  expect(d.pdf.bindings).toHaveLength(121);
+  expect(d.manifest.specVersion).toBe("0.2.3");
+  d.pdf.bindings = Array.from({ length: 1024 }, (_, i) => ({
+    type: "text",
+    source: "name",
+    field: "slot." + i,
+  }));
+  expect(bindingLimit(d, field)).toContain("1024");
+  expect(bindingLimit(d, { ...field, name: "slot.1" })).toBe("");
+  expect(bindingLimit(d, { ...field, name: "n".repeat(501) })).toContain(
+    "长度",
+  );
+});
 it("round-trips an unfinished project and excludes editor state from a stable player archive", async () => {
   const p = await fromMod(template, true);
   const first = await compile(p);

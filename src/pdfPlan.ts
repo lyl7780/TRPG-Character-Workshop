@@ -1,5 +1,33 @@
-import type { Mod } from "./contracts";
+import type { Definition, Mod } from "./contracts";
+import type { TemplateField } from "./pdf";
 import type { Draft } from "./engine";
+
+export type Binding = Definition["pdf"]["bindings"][number];
+
+// A shared field is bound once, irrespective of its number of widgets.
+export function reviewBindings(fields: TemplateField[], bindings: Binding[]) {
+  const byName = new Map(fields.map((f) => [f.name, f]));
+  const matched: Binding[] = [];
+  const unmatched: Binding[] = [];
+  const locked: Binding[] = [];
+  for (const b of bindings) {
+    const f = byName.get(b.field);
+    if (!f || f.checkbox !== (b.type === "checkbox")) unmatched.push(b);
+    else if (f.readOnly && !b.readOnly) {
+      locked.push(b);
+      matched.push({ ...b, readOnly: true });
+    } else matched.push(b);
+  }
+  const bound = new Set(matched.map((b) => b.field));
+  const missing = fields.filter((f) => f.required && !bound.has(f.name));
+  const invalid = unmatched[0] ?? locked[0];
+  const issue = invalid
+    ? "PDF 绑定不匹配 · " + invalid.field
+    : missing.length
+      ? "PDF 必填字段尚未绑定 · " + missing[0].name
+      : "";
+  return { matched, unmatched, missing, locked, issue };
+}
 
 export type ExportOptions = {
   share?: boolean;

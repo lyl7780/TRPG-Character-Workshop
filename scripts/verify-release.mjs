@@ -121,6 +121,21 @@ async function occupied() {
   }
 }
 const click = (p, name) => p.getByRole("button", { name }).click();
+async function checkStudioPaper(p) {
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "PDF 映射" })
+    .click();
+  await expect(p.locator(".mapWidget")).toHaveCount(6);
+  await click(p, "纸面字段 Hero.Name");
+  const row = p.getByLabel("绑定 Hero.Name", { exact: true });
+  await expect(row).toBeInViewport();
+  await expect(row).toHaveValue("name");
+  await row.selectOption("");
+  await expect(p.locator(".mapProgress")).toContainText("5 / 6");
+  await click(p, "撤销");
+  await expect(row).toHaveValue("name");
+}
 async function session(channel, profile, url, width, fn) {
   const context = await chromium.launchPersistentContext(join(root, profile), {
     channel,
@@ -278,6 +293,7 @@ await portable(async () => {
     await expect(p.getByRole("button", { name: "开始车卡" })).toBeVisible();
     await p.goto(local + "#/studio");
     await click(p, "从星灯模板新建");
+    await checkStudioPaper(p);
     const mod = p.waitForEvent("download");
     await click(p, "导出 MOD");
     const file = join(root, "studio.trpgmod");
@@ -285,7 +301,7 @@ await portable(async () => {
     assert(unzipSync(read(file))["manifest.json"]);
   });
   record(
-    "Local mods scan, invalid item warning, explicit installation and offline Studio export passed",
+    "Local mods scan, invalid item warning, explicit installation, offline Studio paper mapping and export passed",
   );
 });
 if (!existsSync(nginx))
@@ -353,9 +369,10 @@ try {
     await expect(p.locator(".graphNode")).toHaveCount(7);
     await p.reload();
     await expect(p.locator(".graphNode")).toHaveCount(7);
+    await checkStudioPaper(p);
   });
   record(
-    "Nginx HTTPS /tcw/ static package, deep links, creation, example restore and PDF passed",
+    "Nginx HTTPS /tcw/ static package, deep links, creation, example restore, PDF and Studio paper mapping passed",
   );
 } finally {
   web.child.kill();

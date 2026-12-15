@@ -72,3 +72,42 @@ if conditions.exists():
 multiple = Path('output/studio/multiple.pdf')
 if multiple.exists():
     verify(multiple, '月白', '18', inspiration='3', observe='40', note='12', checked=False)
+
+# PDF-lib also produces hierarchical field names. The name is shared across
+# two pages and the second one has a nonzero crop origin and a 90° rotation.
+mapped = Path('output/studio/mapped.pdf')
+if mapped.exists():
+    doc = PdfReader(mapped)
+    fields = doc.get_fields()
+    assert len(doc.pages) == 3 and doc.pages[1].rotation == 90
+    assert list(doc.pages[1].cropbox) == [30, 70, 430, 650]
+    score = fields['Core.Score']['/V']
+    assert 2 <= int(score) <= 12 and int(fields['Core.Score']['/Ff']) & 1
+    expected = {'Core.Name': '苏遥', 'Core.Score': score, 'Core.Role': '/Yes'}
+    assert len(fields['Core.Name']['/Kids']) == 2
+    found = {key: [] for key in expected}
+    for number, page in enumerate(doc.pages, start=1):
+        for annotation in page.get('/Annots', []):
+            widget = annotation.get_object()
+            parent = widget
+            parts = []
+            while True:
+                if '/T' in parent:
+                    parts.insert(0, parent['/T'])
+                if '/Parent' not in parent:
+                    break
+                parent = parent['/Parent']
+            key = '.'.join(parts)
+            value = expected.get(key, '')
+            assert (fields[key].get('/V') or '') == value, key
+            direct = widget.get('/Parent', annotation).get_object()
+            assert (widget.get('/V', direct.get('/V')) or '') == value, key
+            if key in expected:
+                found[key].append(number)
+                normal = widget['/AP']['/N']
+                if key == 'Core.Role':
+                    assert widget['/AS'] == value
+                    normal = normal[value]
+                assert normal.get_data(), key
+    assert found == {'Core.Name': [1, 2], 'Core.Score': [1], 'Core.Role': [1]}
+    print(mapped, 'shared fields, rotation and appearances OK')

@@ -45,11 +45,14 @@ import {
   saveProject,
 } from "./store";
 import { Flow } from "./Flow";
-import { Rules, Data, Info, Pages, Mapping } from "./Panels";
+import { Rules, Data, Info, Pages } from "./Panels";
+import { Mapping } from "./Mapping";
+import { useTemplate } from "./mappingData";
 import { Playtest } from "./Playtest";
 import { startWithForm, blankProject } from "./start";
 import "./studio.css";
 import "./components.css";
+import "./mapping.css";
 
 const to = (id = "") => {
   location.hash = "/studio" + (id ? "/" + id : "");
@@ -281,7 +284,9 @@ function Editor({
     redo: [] as Project[],
   }).current;
   const m = p.def.manifest;
-  const issue = checkProject(p.def);
+  const sheet = useTemplate(p);
+  const ruleIssue = checkProject(p.def);
+  const issue = ruleIssue || sheet.issue;
   useEffect(() => {
     if (!failure && !saving) return;
     function guard(e: BeforeUnloadEvent) {
@@ -432,7 +437,7 @@ function Editor({
         </button>
         <button
           className="studioAction"
-          disabled={busy || !!issue}
+          disabled={busy || !!ruleIssue}
           onClick={() => void output(true)}
         >
           <Play />
@@ -440,7 +445,7 @@ function Editor({
         </button>
         <button
           className="primary"
-          disabled={busy || saving || !!failure || !!issue}
+          disabled={busy || saving || !!failure || !!issue || sheet.pending}
           onClick={() => void output(false)}
         >
           <Download />
@@ -526,7 +531,14 @@ function Editor({
               )}
               {tab === "规则数据" && <Data {...props} />}
               {tab === "计算与条件" && <Rules {...props} />}
-              {tab === "PDF 映射" && <Mapping {...props} />}
+              {tab === "PDF 映射" && (
+                <Mapping
+                  {...props}
+                  sheet={sheet}
+                  pageId={page}
+                  choose={choose}
+                />
+              )}
             </div>
           )}
         </div>
@@ -552,9 +564,17 @@ function Editor({
             error ||
             issue ||
             notice ||
+            (sheet.pending && "正在检查 PDF 字段…") ||
             "流程与引用有效 · 可试跑当前规则"}
         </span>
         {failure && <button onClick={() => update(p)}>重试保存</button>}
+        {!failure &&
+          !error &&
+          !ruleIssue &&
+          sheet.issue &&
+          tab !== "PDF 映射" && (
+            <button onClick={() => open("PDF 映射")}>查看映射</button>
+          )}
         <span className="space" />
         <small>{m.id}</small>
       </div>

@@ -1,0 +1,31 @@
+import { test, expect, type Page } from "@playwright/test";
+import { preview, type PreviewServer } from "vite";
+import { mkdirSync } from "node:fs";
+export function studioServer() {
+  let server: PreviewServer;
+  test.beforeAll(async () => {
+    mkdirSync("output/studio", { recursive: true });
+    server = await preview({
+      preview: { host: "127.0.0.1", port: 4173, strictPort: true },
+    });
+  });
+  test.afterAll(async () => {
+    await server?.close();
+  });
+}
+export const btn = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+export async function start(p: Page) {
+  p.on("pageerror", (e) => console.error(e.message));
+  await p.goto("/");
+  await btn(p, "Studio").click();
+  await btn(p, "从星灯模板新建").click();
+  await expect(btn(p, "节点 基本资料")).toBeVisible();
+}
+export const panel = (p: Page, name: string) =>
+  p.locator(".studioRail").getByRole("button", { name, exact: true }).click();
+export async function download(p: Page, name: string, file: string) {
+  const result = p.waitForEvent("download", { timeout: 12000 });
+  await btn(p, name).click();
+  await (await result).saveAs(file);
+}

@@ -7,6 +7,7 @@ import {
   PDFStream,
   PDFTextField,
   PDFCheckBox,
+  type PDFField,
   type PDFFont,
 } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
@@ -14,6 +15,7 @@ import type { Mod } from "./contracts";
 import type { Draft } from "./engine";
 import {
   preset,
+  reviewBindings,
   projectFields,
   type ExportField,
   type ExportOptions,
@@ -63,6 +65,17 @@ function inspectTemplate(pdf: PDFDocument) {
   return pages;
 }
 
+function widgetLocations(field: PDFField, pages: Map<unknown, number>) {
+  const locations: Location[] = [];
+  for (const w of field.acroField.getWidgets()) {
+    const page = pages.get(w.dict);
+    const { x, y, width, height } = w.getRectangle();
+    if (page && width > 0 && height > 0 && !(w.getFlags() & 35))
+      locations.push({ page, rect: [x, y, x + width, y + height] });
+  }
+  return locations;
+}
+
 // Work only on a copy. Some producers leave a stale /V even though all
 // widgets explicitly display /Off. Never clear a visible or default check.
 async function readTemplate(template: Uint8Array, repair: boolean) {
@@ -77,10 +90,8 @@ async function readTemplate(template: Uint8Array, repair: boolean) {
     .map((f) => {
       const widgets = f.acroField.getWidgets();
       const name = f.getName();
-      if (
-        !widgets.length ||
-        widgets.some((w) => !pages.has(w.dict) || w.getFlags() & 35)
-      )
+      const locations = widgetLocations(f, pages);
+      if (!widgets.length || locations.length !== widgets.length)
         throw Error("字段缺少可见控件 · " + name);
       const checkbox = f instanceof PDFCheckBox;
       const off = PDFName.of("Off");
@@ -107,22 +118,29 @@ async function readTemplate(template: Uint8Array, repair: boolean) {
         throw Error("请使用空白模板 · " + name);
       return {
         name,
-        pages: [...new Set(widgets.map((w) => pages.get(w.dict)!))],
+        locations,
+        pages: [...new Set(locations.map((l) => l.page))].sort((a, b) => a - b),
         checkbox,
         required: f.isRequired(),
         readOnly: f.isReadOnly(),
       };
     });
-  return { fields, pdf, repaired };
-}
-export async function templateFields(template: Uint8Array) {
-  return (await readTemplate(template, false)).fields;
-}
-export async function importTemplate(template: Uint8Array) {
-  const { fields, pdf, repaired } = await readTemplate(template, true);
   if (!fields.length) throw Error("需要包含文本框或复选框的空白表单。");
   if (new Set(fields.map((f) => f.name)).size !== fields.length)
     throw Error("PDF 字段名称重复");
+  return { fields, pdf, repaired };
+}
+export async function templateInfo(template: Uint8Array) {
+  const { fields, pdf } = await readTemplate(template, false);
+  return { fields, pageCount: pdf.getPageCount() };
+}
+export type TemplateInfo = Awaited<ReturnType<typeof templateInfo>>;
+export type TemplateField = TemplateInfo["fields"][number];
+export async function templateFields(template: Uint8Array) {
+  return (await templateInfo(template)).fields;
+}
+export async function importTemplate(template: Uint8Array) {
+  const { pdf, repaired } = await readTemplate(template, true);
   if (!repaired) return template;
   const bytes = await pdf.save({ updateFieldAppearances: false });
   await templateFields(bytes);
@@ -131,20 +149,47 @@ export async function importTemplate(template: Uint8Array) {
 export async function checkBindings(m: Mod) {
   if (m.pdf.mode === "none") return;
   const fields = await templateFields(m.template);
-  if (new Set(fields.map((f) => f.name)).size !== fields.length)
-    throw Error("PDF 字段名称重复");
-  for (const b of m.pdf.bindings) {
-    const f = fields.find((f) => f.name === b.field);
-    if (
-      !f ||
-      f.checkbox !== (b.type === "checkbox") ||
-      (f.readOnly && !b.readOnly)
-    )
-      throw Error("PDF 绑定不匹配 · " + b.field);
+  const { issue } = reviewBindings(fields, m.pdf.bindings);
+  if (issue) throw Error(issue);
+}
+
+// Only wrap the appearance. Explicit breaks, spaces and the canonical field
+// value must survive editing and export. Move punctuation with its neighbour
+// when there is room, falling back to a hard break in very narrow fields.
+export function appearanceLines(
+  value: string,
+  width: number,
+  measure: (text: string) => number,
+) {
+  const lines: string[] = [];
+  for (const paragraph of value.split(/\r\n?|\n/)) {
+    if (!paragraph) {
+      lines.push("");
+      continue;
+    }
+    const chars = Array.from(paragraph);
+    const advances = chars.map(measure);
+    for (let start = 0; start < chars.length;) {
+      let end = start,
+        advance = 0;
+      while (end < chars.length && advance + advances[end] <= width)
+        advance += advances[end++];
+      if (start === end) return;
+      if (end < chars.length) {
+        let cut = end;
+        while (
+          cut > start &&
+          ("，。！？；：、）》】〕〉」』”’…,.!?;:)".includes(chars[cut]) ||
+            "（《【〔〈「『“‘(".includes(chars[cut - 1]))
+        )
+          cut--;
+        if (cut > start) end = cut;
+      }
+      lines.push(chars.slice(start, end).join(""));
+      start = end;
+    }
   }
-  for (const f of fields)
-    if (f.required && !m.pdf.bindings.some((b) => b.field === f.name))
-      throw Error("PDF 必填字段尚未绑定 · " + f.name);
+  return lines;
 }
 
 // Fit the same appearance to every widget of a shared field.
@@ -153,7 +198,8 @@ function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
   const width = Math.min(...boxes.map((b) => b.width)) - 12;
   const height = Math.min(...boxes.map((b) => b.height)) - 10;
   if (value.length > (field.getMaxLength() ?? Infinity)) return;
-  sizes: for (let pt = 14; pt >= 10; pt--) {
+  let larger: { size: number; appearance: string } | undefined;
+  for (let pt = 14; pt >= 10; pt--) {
     const size = Math.round(pt * scale);
     const lineHeight = Math.ceil(
       Math.max(font.heightAtSize(size) * 1.2, size * 1.35),
@@ -161,21 +207,18 @@ function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
     const limit = field.isMultiline()
       ? Math.floor(height / lineHeight)
       : Number(height >= font.heightAtSize(size));
-    const lines = [""];
-    let advance = 0;
-    for (const c of value.replace(/\r\n?/g, "\n")) {
-      const dx = c === "\n" ? 0 : font.widthOfTextAtSize(c, size);
-      if (dx > width) continue sizes;
-      if (c === "\n" || advance + dx > width) {
-        lines.push("");
-        advance = 0;
-        if (c === "\n") continue;
-      }
-      lines[lines.length - 1] += c;
-      advance += dx;
-    }
-    if (lines.length <= limit) return { size, appearance: lines.join("\n") };
+    const lines = appearanceLines(value, width, (c) =>
+      font.widthOfTextAtSize(c, size),
+    );
+    if (!lines || lines.length > limit) continue;
+    const layout = { size, appearance: lines.join("\n") };
+    if (larger) return lines.length === 1 ? layout : larger;
+    // Try one point smaller if it avoids a nearly empty second line.
+    if (lines.length !== 2 || lines[1].length > 2 || /[\r\n]/.test(value))
+      return layout;
+    larger = layout;
   }
+  return larger;
 }
 
 async function verify(bytes: Uint8Array, rows: ExportField[], report: Report) {
@@ -283,15 +326,11 @@ export async function preparePdf(
       issue(name, "模板中找不到对应字段。");
       continue;
     }
-    const widgets = field.acroField.getWidgets();
-    const locations: Location[] = [];
-    for (const w of widgets) {
-      const page = pages.get(w.dict);
-      const { x, y, width, height } = w.getRectangle();
-      if (page && width > 0 && height > 0 && !(w.getFlags() & 35))
-        locations.push({ page, rect: [x, y, x + width, y + height] });
-    }
-    if (!locations.length || locations.length !== widgets.length) {
+    const locations = widgetLocations(field, pages);
+    if (
+      !locations.length ||
+      locations.length !== field.acroField.getWidgets().length
+    ) {
       issue(name, "字段缺少可见的页面控件。");
       continue;
     }

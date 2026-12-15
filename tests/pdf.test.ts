@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { PDFName, PDFDocument } from "pdf-lib";
 import { loadMod } from "../src/loader";
-import { preparePdf } from "../src/pdf";
+import { appearanceLines, preparePdf } from "../src/pdf";
 import { preset, pdfFilename, projectFields } from "../src/pdfPlan";
 import { complete } from "./scenario";
 import { project } from "../src/engine";
@@ -10,6 +10,19 @@ import { project } from "../src/engine";
 const mod = await loadMod(readFileSync("public/starlight.trpgmod"));
 const face = readFileSync("public/form.ttf");
 const draft = complete(mod);
+
+it("wraps CJK punctuation with adjacent text without dropping explicit breaks or splitting characters", () => {
+  const lines = (s: string, width = 4) => appearanceLines(s, width, () => 1);
+  expect(lines("远行手记。")).toEqual(["远行手", "记。"]);
+  expect(lines("翻开了《手记》")).toEqual(["翻开了", "《手记》"]);
+  expect(lines("山  海\r\n\r\n🌙星")).toEqual(["山  海", "", "🌙星"]);
+  expect(lines("风。", 1)).toEqual(["风", "。"]);
+  expect(lines("雨", 0)).toBeUndefined();
+  expect(appearanceLines("A月光", 3, (c) => (c === "A" ? 1 : 2))).toEqual([
+    "A月",
+    "光",
+  ]);
+});
 
 it("A10 omits text before serialization, including edits, and clears deselected checkboxes and numbers", async () => {
   const d = structuredClone(draft);

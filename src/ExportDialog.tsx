@@ -22,10 +22,9 @@ import {
   pdfFilename,
   type ExportOptions,
 } from "./pdfPlan";
-import type { renderPdf } from "./renderPdf";
+import { usePdfPage, widgetStyle } from "./usePdfPage";
 import "./export.css";
 
-type View = Awaited<ReturnType<typeof renderPdf>>;
 type Result = { options: ExportOptions; report?: Report; error?: string };
 
 export function ExportDialog({
@@ -37,16 +36,10 @@ export function ExportDialog({
 }) {
   const { mod, draft, version } = ws;
   const dialog = useRef<HTMLDialogElement>(null);
-  const paper = useRef<HTMLDivElement>(null);
   const font = useRef<Uint8Array>(undefined);
   const [options, setOptions] = useState(() => preset(mod));
   const [result, setResult] = useState<Result>();
   const [page, setPage] = useState(1);
-  const [rendered, setRendered] = useState<{
-    bytes: Uint8Array;
-    page: number;
-    view: View;
-  }>();
   const [selected, setSelected] = useState("");
   const [editing, setEditing] = useState("");
   const [zoom, setZoom] = useState(100);
@@ -58,10 +51,8 @@ export function ExportDialog({
   const current = result?.options === options ? result : undefined;
   const report = current?.report;
   const bytes = report?.bytes;
-  const view =
-    rendered?.bytes === bytes && rendered?.page === page
-      ? rendered.view
-      : undefined;
+  const { paper, view, error: previewError } = usePdfPage(bytes, page);
+  const error = current?.error ?? previewError;
   const shared = !!options.share || options.excluded.size > 0;
   const issues = report?.issues ?? [];
 
@@ -104,28 +95,6 @@ export function ExportDialog({
     };
   }, [options, mod, draft, count]);
   useEffect(() => {
-    if (!bytes) return;
-    const ctl = new AbortController();
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-label", "第 " + page + " 页预览");
-    void import("./renderPdf")
-      .then(async ({ renderPdf }) => {
-        if (ctl.signal.aborted) return;
-        const view = await renderPdf(bytes, page, canvas, ctl.signal);
-        if (ctl.signal.aborted) return;
-        paper.current!.replaceChildren(canvas);
-        setRendered({ bytes, page, view });
-      })
-      .catch(() => {
-        if (!ctl.signal.aborted)
-          setResult({ options, error: "预览加载失败，请重试。" });
-      });
-    return () => {
-      ctl.abort();
-      canvas.remove();
-    };
-  }, [bytes, page, options]);
-  useEffect(() => {
     if (view && selected)
       dialog.current
         ?.querySelector(".pdfMark")
@@ -136,7 +105,6 @@ export function ExportDialog({
     setOptions(next);
     setSelected("");
     setPage(1);
-    setRendered(undefined);
   }
   function edit(field: string, value?: string) {
     const edits = new Map(options.edits);
@@ -167,7 +135,7 @@ export function ExportDialog({
   }
   const status = !count
     ? "请至少选择一个字段"
-    : current?.error
+    : error
       ? "导出失败"
       : issues.length
         ? issues.length + " 项需要处理"
@@ -176,7 +144,7 @@ export function ExportDialog({
           : report
             ? "正在绘制预览…"
             : "正在检查字段…";
-  const failed = !count || !!current?.error || issues.length > 0;
+  const failed = !count || !!error || issues.length > 0;
   return (
     <dialog
       ref={dialog}
@@ -262,9 +230,9 @@ export function ExportDialog({
               <div className="pdfNotice">
                 {failed ? <TriangleAlert /> : <FileText />}
                 <b>{status}</b>
-                {current?.error && (
+                {error && (
                   <>
-                    <p role="alert">{current.error}</p>
+                    <p role="alert">{error}</p>
                     <button onClick={() => change({ ...options })}>
                       <RotateCcw />
                       重新生成
@@ -298,23 +266,13 @@ export function ExportDialog({
                 report?.locations
                   .get(selected)
                   ?.filter((l) => l.page === page)
-                  .map(({ rect }, i) => {
-                    const v = view.viewport;
-                    const [x, y, endX, endY] =
-                      v.convertToViewportRectangle(rect);
-                    return (
-                      <div
-                        key={i}
-                        className="pdfMark"
-                        style={{
-                          left: (Math.min(x, endX) / v.width) * 100 + "%",
-                          top: (Math.min(y, endY) / v.height) * 100 + "%",
-                          width: (Math.abs(endX - x) / v.width) * 100 + "%",
-                          height: (Math.abs(endY - y) / v.height) * 100 + "%",
-                        }}
-                      />
-                    );
-                  })}
+                  .map(({ rect }, i) => (
+                    <div
+                      key={i}
+                      className="pdfMark"
+                      style={widgetStyle(view, rect)}
+                    />
+                  ))}
             </div>
           </div>
         </div>
