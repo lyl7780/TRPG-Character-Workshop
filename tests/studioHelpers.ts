@@ -31,3 +31,16 @@ export async function download(p: Page, name: string, file: string) {
   await btn(p, name).click();
   await (await result).saveAs(file);
 }
+export async function table(p: Page, name: string, numeric = false) {
+  await btn(p, "新建数据表").click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByLabel("数据表名称").fill(name);
+  if (numeric) await dialog.getByRole("button", { name: /数值表/ }).click();
+  await btn(p, "创建数据表").click();
+  await expect(p.getByLabel("数据表名称")).toHaveValue(name);
+}
+export async function paste(p: Page, source: string) {
+  await btn(p, "批量添加").click();
+  await p.getByLabel("粘贴记录").fill(source);
+  await btn(p, "确认添加").click();
+}

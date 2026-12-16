@@ -21,7 +21,7 @@ import {
   type Table,
   type Column,
 } from "../data";
-import { type Change, type Project, uid } from "./project";
+import { type Change, type Project, type Destination, uid } from "./project";
 import {
   addRecord,
   canAdd,
@@ -224,7 +224,7 @@ function Columns({ table, p, change }: TableProps) {
       {table.columns.map((c) => {
         const uses = columnUses(p.def, table, c);
         return (
-          <div className="columnRow" key={c.id}>
+          <div className="columnRow" key={c.id} data-anchor={"column:" + c.id}>
             <label>
               列名
               <input
@@ -540,10 +540,19 @@ function RecordEditor({ table, row, p, change }: RecordProps) {
   );
 }
 
-function TableEditor({ p, table, change }: TableProps) {
-  const [id, choose] = useState("");
+function TableEditor({
+  p,
+  table,
+  change,
+  initial,
+}: TableProps & { initial?: Destination }) {
+  const [id, choose] = useState(initial?.row ?? "");
   const [tab, switchTab] = useState<"records" | "columns" | "archived">(
-    "records",
+    initial?.column
+      ? "columns"
+      : table.rows.some((r) => r.id === initial?.row && r.archived)
+        ? "archived"
+        : "records",
   );
   const [query, search] = useState("");
   const [editing, pin] = useState("");
@@ -747,8 +756,12 @@ function TableEditor({ p, table, change }: TableProps) {
   );
 }
 
-export function Data({ p, change }: Props) {
-  const [id, choose] = useState("");
+export function Data({
+  p,
+  change,
+  initial,
+}: Props & { initial?: Destination }) {
+  const [id, choose] = useState(initial?.table ?? "");
   const [adding, open] = useState(false);
   const tables = p.def.tables.collections!;
   const table = tables.find((t) => t.id === id) ?? tables[0];
@@ -793,7 +806,13 @@ export function Data({ p, change }: Props) {
               </button>
             ))}
           </div>
-          <TableEditor p={p} table={table} key={table.id} change={change} />
+          <TableEditor
+            p={p}
+            table={table}
+            key={table.id}
+            change={change}
+            initial={initial?.table === table.id ? initial : undefined}
+          />
         </div>
       ) : (
         <div className="dataEmpty">

@@ -23,6 +23,7 @@ import {
   Upload,
   Copy,
   FileDown,
+  ClipboardCheck,
   Plus,
   Check,
 } from "lucide-react";
@@ -34,7 +35,8 @@ import {
   unpackProject,
   type Project,
   type Change,
-  checkProject,
+  inspectProject,
+  type Destination,
   compile,
   uid,
 } from "./project";
@@ -45,12 +47,16 @@ import {
   readProject,
   removeProject,
   saveProject,
+  recordExport,
+  VersionConflict,
 } from "./store";
 import { Flow } from "./Flow";
 import { Rules, Data, Info, Pages } from "./Panels";
 import { Mapping } from "./Mapping";
 import { useTemplate } from "./mappingData";
 import { Playtest } from "./Playtest";
+import { CheckList, useReveal } from "./Checks";
+import type { Sample } from "./trial";
 import { startWithForm, blankProject } from "./start";
 import "./studio.css";
 import "./components.css";
@@ -266,7 +272,20 @@ function Editor({
   );
   const [selected, select] = useState(p.def.flows.start);
   const [page, choose] = useState(p.def.pages[0]?.id ?? "");
+  const [checking, check] = useState(false);
+  const [target, reveal] = useState<Destination>();
+  const [jump, markJump] = useState(0);
+  useReveal(target);
+  function locate(next: Destination) {
+    check(false);
+    if (next.node) select(next.node);
+    if (next.page) choose(next.page);
+    if (next.panel === "规则数据") markJump((n) => n + 1);
+    reveal({ ...next });
+    open(next.panel);
+  }
   function switchPanel(next: Tab) {
+    reveal(undefined);
     if (tab === "车卡流程" && next === "页面布局") {
       const node = p.def.flows.nodes.find((v) => v.id === selected);
       if (node?.type === "page") choose(node.page);
@@ -280,10 +299,12 @@ function Editor({
   }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [suggestion, suggest] = useState("");
   const [failure, fail] = useState("");
   const [saving, mark] = useState(false);
   const [busy, lock] = useState(false);
   const [test, run] = useState<Mod>();
+  const [sample, keep] = useState<Sample>();
   const session = useRef({
     entry: initial.entry,
     current: p,
@@ -294,8 +315,11 @@ function Editor({
   }).current;
   const m = p.def.manifest;
   const sheet = useTemplate(p);
-  const ruleIssue = checkProject(p.def);
-  const issue = ruleIssue || sheet.issue;
+  const issues = inspectProject(p.def);
+  const ruleIssue = issues[0]?.message;
+  if (sheet.issue && !issues.some((i) => i.message === sheet.issue))
+    issues.push({ panel: "PDF 映射", message: sheet.issue });
+  const issue = issues[0]?.message;
   useEffect(() => {
     if (!failure && !saving) return;
     function guard(e: BeforeUnloadEvent) {
@@ -310,6 +334,7 @@ function Editor({
     set(next);
     mark(true);
     setNotice("");
+    suggest("");
     setError("");
     session.queue = session.queue.then(async () => {
       if (session.current !== next) return;
@@ -350,6 +375,7 @@ function Editor({
     lock(true);
     setError("");
     setNotice("");
+    suggest("");
     try {
       await session.queue;
       const { mod, bytes } = await compile(p);
@@ -359,31 +385,41 @@ function Editor({
       }
       await (await import("../pdf")).checkBindings(mod);
       const key = m.id + "@" + m.version;
-      const old = session.entry.published[key];
-      if (old && old !== mod.lock.digest)
-        throw Error("本工程已导出同版本的其他内容，请在工程信息中递增版本。");
-      if (!old) {
-        session.entry = await saveProject(
-          {
-            ...session.entry,
-            published: { ...session.entry.published, [key]: mod.lock.digest },
-          },
-          p,
-          false,
-        );
-      }
+      session.entry = await recordExport(session.entry, mod.lock);
       saveFile(bytes, m.id + "-" + m.version, ".trpgmod");
       setNotice("已生成 " + key + " · " + mod.lock.digest.slice(0, 12));
     } catch (e) {
+      if (e instanceof VersionConflict) suggest(e.suggested);
       setError(message(e));
     } finally {
       lock(false);
     }
   }
-  if (test) return <Playtest mod={test} close={() => run(undefined)} />;
+  if (test)
+    return (
+      <Playtest
+        mod={test}
+        previous={sample}
+        save={keep}
+        close={(target) => {
+          if (target)
+            locate({ ...target, panel: target.page ? "页面布局" : "车卡流程" });
+          run(undefined);
+        }}
+      />
+    );
   const props = { p, change };
   return (
     <div className="editor">
+      {checking && (
+        <CheckList
+          def={p.def}
+          issues={issues}
+          pending={sheet.pending}
+          close={() => check(false)}
+          go={locate}
+        />
+      )}
       <div className="studioTop">
         <button
           className="studioBack"
@@ -544,7 +580,9 @@ function Editor({
               {tab === "页面布局" && !!p.def.pages.length && (
                 <Pages {...props} id={page} choose={choose} />
               )}
-              {tab === "规则数据" && <Data {...props} />}
+              {tab === "规则数据" && (
+                <Data {...props} key={jump} initial={target} />
+              )}
               {tab === "计算与条件" && <Rules {...props} />}
               {tab === "PDF 映射" && (
                 <Mapping
@@ -583,6 +621,20 @@ function Editor({
             "流程与引用有效 · 可试跑当前规则"}
         </span>
         {failure && <button onClick={() => update(p)}>重试保存</button>}
+        {!failure && suggestion && (
+          <button
+            className="versionFix"
+            disabled={busy || saving}
+            onClick={() => {
+              change((p) => {
+                p.def.manifest.version = suggestion;
+              });
+              locate({ panel: "工程信息", anchor: "info:version" });
+            }}
+          >
+            改用 v{suggestion}
+          </button>
+        )}
         {!failure &&
           !error &&
           !ruleIssue &&
@@ -592,6 +644,15 @@ function Editor({
           )}
         <span className="space" />
         <small>{m.id}</small>
+        <button
+          className="checkButton"
+          aria-label="工程检查"
+          disabled={busy}
+          onClick={() => check(true)}
+        >
+          <ClipboardCheck />
+          工程检查{issues.length > 0 && " · " + issues.length}
+        </button>
       </div>
     </div>
   );

@@ -1,7 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
-import { btn, panel, studioServer, download } from "./studioHelpers";
+import {
+  btn,
+  panel,
+  studioServer,
+  download,
+  table,
+  paste,
+} from "./studioHelpers";
 import { loadMod } from "../src/loader";
 import { unpackProject } from "../src/studio/project";
 import { optionsFor } from "../src/data";
@@ -89,19 +96,7 @@ test("Preset integrity failures never open a project and a separately installed 
   await panel(p, "规则数据");
   await expect(p.locator(".tableRail button")).toHaveCount(2);
 });
-async function table(p: Page, name: string, numeric = false) {
-  await btn(p, "新建数据表").click();
-  const dialog = p.getByRole("dialog");
-  await dialog.getByLabel("数据表名称").fill(name);
-  if (numeric) await dialog.getByRole("button", { name: /数值表/ }).click();
-  await btn(p, "创建数据表").click();
-  await expect(p.getByLabel("数据表名称")).toHaveValue(name);
-}
-async function paste(p: Page, source: string) {
-  await btn(p, "批量添加").click();
-  await p.getByLabel("粘贴记录").fill(source);
-  await btn(p, "确认添加").click();
-}
+
 test("Long multi-select tables keep search and let players review and remove picks in selection order", async ({
   page: p,
 }) => {

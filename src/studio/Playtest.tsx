@@ -1,84 +1,257 @@
 import { useState } from "react";
-import { ArrowLeft, RotateCcw, Download, CheckCircle2 } from "lucide-react";
-import { type Action, create, current, dispatch } from "../engine";
+import {
+  ArrowLeft,
+  RotateCcw,
+  Download,
+  CheckCircle2,
+  Monitor,
+  Smartphone,
+  LocateFixed,
+  Dices,
+  ListRestart,
+  X,
+  PanelsTopLeft,
+} from "lucide-react";
+import { type Action, current } from "../engine";
 import type { Mod } from "../contracts";
-import { randomFace } from "../dice";
+import { rollRules } from "../mechanics";
 import { PlayerFlow, Summary } from "../PlayerFlow";
 import { ExportDialog } from "../ExportDialog";
+import { title } from "./project";
+import {
+  act,
+  fixedFaces,
+  newTrial,
+  remember,
+  replay,
+  restartTrial,
+  trialError,
+  type Difference,
+  type Sample,
+  type TestMode,
+} from "./trial";
+import "./trial.css";
 
-export function Playtest({ mod, close }: { mod: Mod; close: () => void }) {
-  const [draft, set] = useState(() => create(mod, crypto.randomUUID()));
+type Props = {
+  mod: Mod;
+  previous?: Sample;
+  save: (sample?: Sample) => void;
+  close: (location?: { node: string; page?: string }) => void;
+};
+export function Playtest({ mod, previous, save, close }: Props) {
+  const [trial, set] = useState(() => newTrial(mod));
   const [error, setError] = useState("");
+  const [review, report] = useState<Difference[]>();
+  const [partial, setPartial] = useState(false);
+  const [phone, narrow] = useState(false);
   const [exporting, show] = useState(false);
-  const { node } = current(mod, draft);
+  const { draft, steps, mode, pending } = trial;
+  const { node, page } = current(mod, draft);
   const ws = { mod, draft, version: 1 };
+  const rolls = rollRules(mod.rules);
+  const used = fixedFaces(steps);
+  function leave(target?: "node" | "page") {
+    if (steps.length && !partial) save(remember(mod, trial));
+    close(
+      target
+        ? { node: node.id, page: target === "page" ? page?.id : undefined }
+        : undefined,
+    );
+  }
   function send(action: Action) {
     try {
-      set(
-        dispatch(
-          mod,
-          draft,
-          {
-            ...action,
-            draftId: draft.draftId,
-            actionId: crypto.randomUUID(),
-            expectedRevision: draft.revision,
-          },
-          randomFace,
-        ).draft,
-      );
+      set(act(mod, trial, action));
       setError("");
+      setPartial(false);
+      report(undefined);
     } catch (e) {
-      setError((e as Error).message);
+      setError(trialError(e));
     }
+  }
+  function repeat() {
+    if (!previous) return;
+    const result = replay(mod, previous);
+    set(result.trial);
+    setPartial(!!result.issue);
+    setError(result.issue);
+    report(result.issue ? undefined : result.differences);
+  }
+  function restart() {
+    set(restartTrial(mod, trial));
+    setError("");
+    setPartial(false);
+    report(undefined);
   }
   return (
     <main className="playtest">
-      <div className="top">
-        <button onClick={close}>
-          <ArrowLeft />
-          返回编辑器
-        </button>
-        <h1>{mod.manifest.name}</h1>
-        <span className="tag">试跑</span>
-        <span className="space" />
-        <button
-          onClick={() => {
-            set(create(mod, crypto.randomUUID()));
-            setError("");
-          }}
-        >
-          <RotateCcw />
-          重新开始
-        </button>
-      </div>
-      <small>
-        仅用于测试，不写入角色仓库或骰点历史。当前节点 · {draft.node}
-      </small>
-      {node.type === "end" ? (
-        <section>
-          <div className="row">
-            <CheckCircle2 />
-            <h2>试跑完成</h2>
-          </div>
-          <Summary ws={ws} />
-          {mod.pdf.mode === "editable" && (
-            <button className="primary" onClick={() => show(true)}>
-              <Download />
-              测试导出 PDF
+      <div className="trialHead">
+        <div className="top">
+          <button onClick={() => leave()}>
+            <ArrowLeft />
+            返回编辑器
+          </button>
+          <h1>{mod.manifest.name}</h1>
+          <span className="tag">试跑</span>
+          <span className="space" />
+          <div className="trialDevices" role="group" aria-label="试跑预览宽度">
+            <button aria-pressed={!phone} onClick={() => narrow(false)}>
+              <Monitor />
+              桌面
             </button>
+            <button aria-pressed={phone} onClick={() => narrow(true)}>
+              <Smartphone />
+              手机
+            </button>
+          </div>
+          <button onClick={restart}>
+            <RotateCcw />
+            重新开始
+          </button>
+        </div>
+        <div className="trialTools">
+          <div className="row">
+            {rolls.length > 0 && (
+              <label className="trialMode">
+                <Dices />
+                试跑骰点
+                <select
+                  value={mode}
+                  onChange={(e) => {
+                    set({ ...trial, mode: e.target.value as TestMode });
+                    if (!partial) setError("");
+                  }}
+                >
+                  <option value="random">随机</option>
+                  <option value="fixed">固定序列</option>
+                  <option value="low">每颗取最低</option>
+                  <option value="high">每颗取最高</option>
+                </select>
+              </label>
+            )}
+            <small>
+              {steps.length} 步
+              {phone && (
+                <span className="trialWidth"> · 手机宽度 390 px 以内</span>
+              )}
+            </small>
+            <span className="space" />
+            <button title={title(mod, node)} onClick={() => leave("node")}>
+              <LocateFixed />
+              定位节点
+            </button>
+            {page && (
+              <button onClick={() => leave("page")}>
+                <PanelsTopLeft />
+                编辑本页
+              </button>
+            )}
+          </div>
+          {mode === "fixed" && rolls.length > 0 && (
+            <div className="trialFixed">
+              <label>
+                待用骰面
+                <textarea
+                  rows={1}
+                  value={pending}
+                  maxLength={100000}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="逐颗输入，例如 6 4 2 3"
+                  onChange={(e) => {
+                    set({ ...trial, pending: e.target.value });
+                    if (!partial) setError("");
+                  }}
+                />
+              </label>
+              <small>
+                用空格、逗号或换行分隔。已用骰面会在重新开始时放回。已用{" "}
+                {used.length} 颗。
+              </small>
+              {used.length > 0 && (
+                <details>
+                  <summary>查看已用骰面</summary>
+                  <p>{used.join(" · ")}</p>
+                </details>
+              )}
+            </div>
           )}
-          {exporting && <ExportDialog ws={ws} close={() => show(false)} />}
-        </section>
-      ) : (
-        <PlayerFlow
-          key={draft.draftId}
-          ws={ws}
-          preview
-          send={send}
-          alert={error ? <div role="alert">{error}</div> : null}
-        />
-      )}
+          {previous && !steps.length && !partial && !review && (
+            <div className="trialRemember row">
+              <small>
+                上次试跑 · {previous.trial.steps.length} 步 ·{" "}
+                {previous.trial.draft.rolls.length} 次掷骰
+              </small>
+              <span className="space" />
+              <button onClick={repeat}>
+                <ListRestart />
+                复测上次试跑
+              </button>
+              <button
+                className="icon"
+                aria-label="清除上次试跑"
+                title="清除上次试跑"
+                onClick={() => save(undefined)}
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          {review && (
+            <div className="trialResult" role="status">
+              <b>复测完成 · {steps.length} 步</b>
+              {review.length === 0 ? (
+                <span>字段值与数值项保持一致</span>
+              ) : (
+                <details open>
+                  <summary>{review.length} 项结果变化</summary>
+                  <dl>
+                    {review.map((v, i) => (
+                      <div key={i}>
+                        <dt>{v.label}</dt>
+                        <dd>
+                          {v.before ?? "未填写"} → {v.after ?? "未填写"}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+            </div>
+          )}
+        </div>
+        <small className="trialNote">
+          返回编辑器会暂存本次有效操作和骰面。刷新或关闭工程后清除，测试内容不会写入角色仓库和
+          MOD。
+        </small>
+      </div>
+      <div className={"trialViewport" + (phone ? " phone" : "")}>
+        <div className="trialInner">
+          {node.type === "end" ? (
+            <section>
+              <div className="row">
+                <CheckCircle2 />
+                <h2>试跑完成</h2>
+              </div>
+              <Summary ws={ws} />
+              {mod.pdf.mode === "editable" && (
+                <button className="primary" onClick={() => show(true)}>
+                  <Download />
+                  测试导出 PDF
+                </button>
+              )}
+            </section>
+          ) : (
+            <PlayerFlow
+              key={draft.draftId}
+              ws={ws}
+              preview
+              send={send}
+              alert={error ? <div role="alert">{error}</div> : null}
+            />
+          )}
+        </div>
+      </div>
+      {exporting && <ExportDialog ws={ws} close={() => show(false)} />}
     </main>
   );
 }

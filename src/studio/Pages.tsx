@@ -266,6 +266,11 @@ export function Pages({
             return (
               <div
                 className="formCard componentCard"
+                data-anchor={
+                  c.type === "summary"
+                    ? undefined
+                    : (c.type === "pool" ? "pool:" : "field:") + binding(c)
+                }
                 data-control={c.type}
                 role="group"
                 aria-label={
@@ -518,7 +523,13 @@ export function Pages({
               <b>未放置 · {unplaced.length}</b>
               <small>移除组件会保留原数据。重新放置可继续编辑。</small>
               {unplaced.map((c) => (
-                <div className="row" key={c.type + ":" + binding(c)}>
+                <div
+                  className="row"
+                  key={c.type + ":" + binding(c)}
+                  data-anchor={
+                    (c.type === "pool" ? "pool:" : "field:") + binding(c)
+                  }
+                >
                   <span>{label(d, c)}</span>
                   <span className="space" />
                   <button

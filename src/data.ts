@@ -160,9 +160,18 @@ export function characterName(snapshot: {
 
 // Shape is checked by AJV. Check links and cell types separately so Studio
 // can point to a specific table, record and column.
+export type DataProblem = {
+  message: string;
+  table?: string;
+  row?: string;
+  column?: string;
+};
 export function dataIssue(d: Definition): string {
+  return dataProblem(d)?.message ?? "";
+}
+export function dataProblem(d: Definition): DataProblem | undefined {
   const tables = d.tables.collections;
-  if (!tables) return "";
+  if (!tables) return;
   const seen = new Set<string>();
   const numbers = new Set<string>(d.model.fields.map((f) => f.id));
   const names = new Set<string>();
@@ -173,55 +182,70 @@ export function dataIssue(d: Definition): string {
     numericCount = 0;
   for (const table of tables) {
     const prefix = "数据表「" + (table.name || table.id) + "」";
+    const problem = (message: string, row?: string, column?: string) => ({
+      message,
+      table: table.id,
+      row,
+      column,
+    });
     if (seen.has(table.id) || names.has(table.name.trim()))
-      return prefix + "的名称或标识重复";
+      return problem(prefix + "的名称或标识重复");
     seen.add(table.id);
     names.add(table.name.trim());
-    if (!table.name.trim()) return "请填写数据表名称";
+    if (!table.name.trim()) return problem("请填写数据表名称");
     count += table.rows.length;
-    if (count > 5000) return "每个规则包最多可保存 5000 条记录";
+    if (count > 5000) return problem("每个规则包最多可保存 5000 条记录");
     if (index.get(table.id)!.size !== table.rows.length)
-      return prefix + "的记录标识重复";
+      return problem(prefix + "的记录标识重复");
     const columns = new Map(table.columns.map((c) => [c.id, c]));
     const labels = new Set<string>();
-    if (columns.size !== table.columns.length) return prefix + "的列标识重复";
+    if (columns.size !== table.columns.length)
+      return problem(prefix + "的列标识重复");
     for (const c of table.columns) {
       if (!c.label.trim() || labels.has(c.label.trim()))
-        return prefix + "的列名缺失或重复";
+        return problem(prefix + "的列名缺失或重复", undefined, c.id);
       labels.add(c.label.trim());
       if (
         c.type === "reference"
           ? !c.table || !index.has(c.table)
           : c.table !== undefined
       )
-        return prefix + "的「" + c.label + "」需要有效的关联表";
+        return problem(
+          prefix + "的「" + c.label + "」需要有效的关联表",
+          undefined,
+          c.id,
+        );
     }
-    for (const r of table.rows) {
+    for (const [i, r] of table.rows.entries()) {
       const location = prefix + " · " + (r.name || r.id);
-      if (!r.name.trim()) return prefix + "中有未命名的记录";
+      if (!r.name.trim())
+        return problem(
+          prefix + "中有未命名的记录（第 " + (i + 1) + " 条）",
+          r.id,
+        );
       if (table.kind === "numbers") {
         if (numbers.has(r.id) || r.base === undefined)
-          return location + " 的数值标识重复或缺少基础值";
+          return problem(location + " 的数值标识重复或缺少基础值", r.id);
         numbers.add(r.id);
-        if (!r.archived) numericCount++;
-      } else if (r.base !== undefined) return location + " 不支持基础值";
+        if (!r.archived && ++numericCount > 500)
+          return problem("每个规则包最多可使用 500 个数值项", r.id);
+      } else if (r.base !== undefined)
+        return problem(location + " 不支持基础值", r.id);
       for (const [id, value] of Object.entries(r.values ?? {})) {
         const c = columns.get(id);
-        if (!c) return location + " 使用了不存在的列";
+        if (!c) return problem(location + " 使用了不存在的列", r.id);
         if (c.type === "reference") {
           const target =
             typeof value === "string" && index.get(c.table!)?.get(value);
           if (!target || (!r.archived && target.archived))
-            return location + " 的「" + c.label + "」关联已失效";
+            return problem(location + " 的「" + c.label + "」关联已失效", r.id);
         } else if (
           c.type === "integer"
             ? !Number.isInteger(value)
             : typeof value !== (c.type === "text" ? "string" : "boolean")
         )
-          return location + " 的「" + c.label + "」类型不匹配";
+          return problem(location + " 的「" + c.label + "」类型不匹配", r.id);
       }
     }
   }
-  if (numericCount > 500) return "每个规则包最多可使用 500 个数值项";
-  return "";
 }

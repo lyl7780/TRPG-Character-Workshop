@@ -1,0 +1,116 @@
+.editor .diagnostics {
+  padding-block: 6px;
+}
+.diagnostics .versionFix {
+  flex-shrink: 0;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.diagnostics:has(.versionFix) small {
+  display: none;
+}
+.diagnostics .checkButton {
+  flex-shrink: 0;
+  color: #dde7f5;
+  background: #222b39;
+  white-space: nowrap;
+  min-height: 32px;
+  font-size: 13px;
+  padding: 5px 9px;
+}
+.diagnostics .checkButton svg {
+  color: #9adbc6;
+  width: 16px;
+  height: 16px;
+}
+.diagnostics.warning .checkButton svg,
+.checkList button > svg:first-child {
+  color: #f3ac78;
+}
+.editor .projectChecks {
+  width: min(94vw, 650px);
+  padding: 0 22px 20px;
+}
+.projectChecks > .row {
+  position: sticky;
+  top: 0;
+  padding-block: 17px 12px;
+  background: var(--studioPanel);
+  border-bottom: 1px solid var(--studioLine);
+  z-index: 1;
+}
+.projectChecks p {
+  margin: 16px 0;
+  font-size: 14px;
+}
+.projectChecks p b {
+  color: var(--gold);
+}
+.checkList,
+.checkSummary {
+  display: grid;
+  gap: 8px;
+}
+.checkList button,
+.checkSummary button {
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checkList button span,
+.checkSummary button small {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.checkList small {
+  color: #dcc5a6;
+  margin-bottom: 2px;
+}
+.checkList button > svg,
+.checkSummary button > svg {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+.checkSummary {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.checkSummary button {
+  background: #141a24;
+  color: #d5e2f1;
+}
+.checkSummary b {
+  width: 80px;
+  flex-shrink: 0;
+}
+@media (max-width: 720px) {
+  .diagnostics:has(.versionFix) {
+    flex-wrap: wrap;
+  }
+  .diagnostics:has(.versionFix) > span:first-of-type {
+    flex: 1;
+  }
+  .editor .diagnostics {
+    gap: 7px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .diagnostics .checkButton svg,
+  .diagnostics .space,
+  .diagnostics > svg {
+    display: none;
+  }
+  .diagnostics .checkButton {
+    margin-left: auto;
+  }
+  .editor .projectChecks {
+    padding-inline: 14px;
+  }
+  .checkSummary b {
+    width: 69px;
+  }
+}

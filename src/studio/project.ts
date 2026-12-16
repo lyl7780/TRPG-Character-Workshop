@@ -1,4 +1,5 @@
-import { selectionIssue, dataIssue } from "../data";
+import { compileModifier } from "../formula";
+import { selectionIssue, dataProblem } from "../data";
 import { encodePart, expandRules } from "../wire";
 import { diceRange, poolProblem, poolRules, rollRules } from "../mechanics";
 import Ajv from "ajv";
@@ -289,103 +290,228 @@ function checkFiles(def: Definition) {
   if (new Set(files).size !== files.length) throw Error("工程文件路径重复");
   return files;
 }
-export function checkProject(d: Definition) {
-  if (!d.manifest.name.trim()) return "请填写规则包名称";
-  if (!d.manifest.description.trim() || !d.manifest.license.trim())
-    return "请在工程信息中填写简介与许可";
-  if (!d.rules.pool.label.trim()) return "请在计算与条件中填写点数池名称";
-  if (!/^[a-zA-Z][\w.-]{0,79}$/.test(d.manifest.id))
-    return "包标识应以字母开头，只使用英文、数字、点、横线或下划线";
-  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(d.manifest.version))
-    return "请填写三段版本号，例如 1.0.0";
+export type Panel =
+  "工程信息" | "车卡流程" | "页面布局" | "计算与条件" | "规则数据" | "PDF 映射";
+export type Destination = {
+  panel: Panel;
+  node?: string;
+  page?: string;
+  table?: string;
+  row?: string;
+  column?: string;
+  anchor?: string;
+};
+export type ProjectIssue = Destination & { message: string };
+
+// Keep the labels and locations together. A renamed page, a translated
+// error message or two records with the same name must not redirect a fix.
+export function inspectProject(d: Definition): ProjectIssue[] {
+  const issues: ProjectIssue[] = [];
+  function note(
+    message: string,
+    panel: Panel,
+    where: Omit<Destination, "panel"> = {},
+  ) {
+    issues.push({ message, panel, ...where });
+  }
+  const info = (message: string, key: string) =>
+    note(message, "工程信息", { anchor: "info:" + key });
+  const placement = (id: string, pool = false) => {
+    const page = d.pages.find((pg) =>
+      pg.components.some(
+        (c) =>
+          c.type !== "summary" && (c.type === "pool") === pool && c.bind === id,
+      ),
+    );
+    return {
+      page: page?.id ?? d.pages[0]?.id,
+      anchor: (pool ? "pool:" : "field:") + id,
+    };
+  };
+  const { manifest: m, flows: f } = d;
+  if (!m.name.trim()) info("请填写规则包名称", "name");
+  if (!m.description.trim() || !m.license.trim())
+    info(
+      "请在工程信息中填写简介与许可",
+      m.description.trim() ? "license" : "description",
+    );
+  if (!/^[a-zA-Z][\w.-]{0,79}$/.test(m.id))
+    info("包标识应以字母开头，只使用英文、数字、点、横线或下划线", "id");
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(m.version))
+    info("请填写三段版本号，例如 1.0.0", "version");
   for (const r of rollRules(d.rules)) {
     try {
       diceRange(r.expression);
     } catch (e) {
-      const label = d.model.fields.find((f) => f.id === r.target)?.label;
-      return (
+      const label = d.model.fields.find(
+        (field) => field.id === r.target,
+      )?.label;
+      note(
         (label ? "「" + label + "」" : "") +
-        "骰点公式有误 · " +
-        (e as Error).message
+          "骰点公式有误 · " +
+          (e as Error).message,
+        "计算与条件",
+        { anchor: "roll:" + r.target },
       );
     }
   }
-  if (!d.pages.length) return "在车卡流程中添加展示页面，作为车卡入口";
-  if (!d.model.fields.length)
-    return "请先在页面布局添加字段，例如用“文本输入”创建角色名";
-  for (const field of d.model.fields)
-    if (field.type === "choice") {
-      const issue = selectionIssue(d, field);
-      if (issue) return issue;
-    }
+  if (!d.pages.length)
+    note("在车卡流程中添加展示页面，作为车卡入口", "车卡流程");
+  else if (!d.model.fields.length)
+    note("请先在页面布局添加字段，例如用“文本输入”创建角色名", "页面布局", {
+      page: d.pages[0].id,
+    });
+  for (const field of d.model.fields) {
+    if (field.type !== "choice") continue;
+    const issue = selectionIssue(d, field);
+    if (issue) note(issue, "页面布局", placement(field.id));
+  }
   for (const pool of poolRules(d.rules)) {
     const issue = poolProblem(d, pool);
-    if (issue) return issue;
+    if (!issue) continue;
+    const placed = d.pages.some((pg) =>
+      pg.components.some((c) => c.type === "pool" && c.bind === pool.id),
+    );
+    if (placed) note(issue, "计算与条件", { anchor: "pool:" + pool.id });
+    else note(issue, "页面布局", placement(pool.id, true));
   }
   if (d.pdf.mode === "editable" && !d.pdf.bindings.length)
-    return "请至少绑定一个 PDF 字段";
-  for (const n of d.flows.nodes) {
-    if (n.type === "end") continue;
-    const open = Object.entries(n.out).find(([, value]) => !value);
-    if (open)
-      return "「" + title(d, n) + "」的" + ports[open[0]] + "出口未连接";
-  }
+    note("请至少绑定一个 PDF 字段", "PDF 映射");
+
+  const nodes = new Map(f.nodes.map((n) => [n.id, n]));
   const path = mainPath(d);
-  if (path.at(-1)?.type !== "end")
-    return "主流程未到达结束节点，请检查确认和通过连线";
-  for (const n of d.flows.nodes) {
-    if (n.type === "notice" && (!n.title.trim() || !n.body.trim()))
-      return "请填写流程说明的标题和正文";
-    if ((n.type === "page" || n.type === "notice") && !path.includes(n))
-      return "主流程缺少页面「" + title(d, n) + "」";
+  const main = new Set(path);
+  const reachable = new Set([f.start]);
+  for (const id of reachable) {
+    const n = nodes.get(id);
+    if (n && n.type !== "end")
+      for (const to of Object.values(n.out)) if (to) reachable.add(to);
+  }
+  function flow(n: Node, message: string) {
+    note("「" + title(d, n) + "」" + message, "车卡流程", { node: n.id });
+  }
+  for (const n of f.nodes) {
     if (n.type === "end") continue;
-    if ((n.type === "page" || n.type === "notice") && n.out.back && n.out.edit)
-      return "「" + title(d, n) + "」同时包含两个回退出口，请只保留一个";
-    for (const [key, to] of Object.entries(n.out)) {
-      if (to === n.id) return "「" + title(d, n) + "」不能连接到自身";
-      if (!to) return "「" + title(d, n) + "」的" + ports[key] + "出口未连接";
-      const target = d.flows.nodes.find((v) => v.id === to);
-      if (!target) return "「" + title(d, n) + "」有失效的出口";
-      if (
-        ["back", "edit", "cancel"].includes(key) &&
-        target.type !== "page" &&
-        target.type !== "notice"
-      )
-        return "「" + title(d, n) + "」的返回出口应指向页面或说明";
-      if (key === "fail" && target.type !== "page" && target.type !== "repair")
-        return "未通过校验时，请连接到修复节点或可调整的页面";
-      if (key === "done" && target.type !== "validate")
-        return "修复后的复查出口应指向校验节点";
+    for (const [port, to] of Object.entries(n.out)) {
+      if (!to) flow(n, "的" + ports[port] + "出口未连接");
+      else if (to === n.id) flow(n, "不能连接到自身");
+      else {
+        const target = nodes.get(to);
+        if (!target) flow(n, "的" + ports[port] + "出口已失效");
+        else if (!acceptsLink(port, target.type)) {
+          if (port === "fail")
+            flow(n, "未通过校验时，请连接到修复节点或可调整的页面");
+          else if (port === "done") flow(n, "的复查出口应指向校验节点");
+          else if (["back", "edit", "cancel"].includes(port))
+            flow(n, "的返回出口应指向页面或说明");
+          else flow(n, "的" + ports[port] + "出口不能连接到修复节点");
+        }
+      }
     }
+    if ((n.type === "page" || n.type === "notice") && n.out.back && n.out.edit)
+      flow(n, "同时包含两个回退出口，请只保留一个");
+    if (n.type === "notice" && (!n.title.trim() || !n.body.trim()))
+      flow(n, "需要填写流程说明的标题和正文");
+  }
+  if (d.pages.length && nodes.get(f.start)?.type !== "page")
+    note("请选择展示页面作为车卡入口", "车卡流程", {
+      node: f.nodes.find((n) => n.type === "page")?.id,
+    });
+  else if (
+    path.length &&
+    path.at(-1)?.type !== "end" &&
+    !issues.some((i) => i.panel === "车卡流程" && i.node === path.at(-1)?.id)
+  )
+    note("主流程未到达结束节点，请检查确认和通过连线", "车卡流程", {
+      node: path.at(-1)?.id,
+    });
+  // A missing main exit already explains why the rest of the route cannot be
+  // reached. Show detached branches once the author has connected that exit.
+  for (const n of path.at(-1)?.type === "end" ? f.nodes : []) {
+    if ((n.type === "page" || n.type === "notice") && !main.has(n))
+      note("主流程缺少页面「" + title(d, n) + "」", "车卡流程", { node: n.id });
+    else if (!reachable.has(n.id))
+      flow(n, "没有连接到入口，请接入流程或删除该节点");
   }
   for (const p of d.pages) {
     if (!p.title.trim() || !p.components.length)
-      return "页面「" + (p.title || p.id) + "」需要标题和组件";
-    if (!path.some((n) => n.type === "page" && n.page === p.id))
-      return "页面「" + p.title + "」未连接到主流程";
+      note("页面「" + (p.title || p.id) + "」需要标题和组件", "页面布局", {
+        page: p.id,
+      });
+    if (!f.nodes.some((n) => n.type === "page" && n.page === p.id))
+      note("页面「" + p.title + "」未连接到主流程", "车卡流程");
   }
-  const components = d.pages.flatMap((p) => p.components);
-  for (const f of d.model.fields) {
-    if (!f.label.trim()) return "请填写字段名称 · " + f.id;
-    if (!components.some((c) => c.type !== "summary" && c.bind === f.id))
-      return "请在页面布局中放置「" + f.label + "」";
+  const fields = new Set(
+    d.pages.flatMap((p) =>
+      p.components.flatMap((c) =>
+        c.type === "summary" || c.type === "pool" ? [] : [c.bind],
+      ),
+    ),
+  );
+  for (const field of d.model.fields) {
+    if (!field.label.trim())
+      note("请填写字段名称 · " + field.id, "页面布局", placement(field.id));
+    if (!fields.has(field.id))
+      note(
+        "请在页面布局中放置「" + field.label + "」",
+        "页面布局",
+        placement(field.id),
+      );
   }
-
-  const problem = dataIssue(d);
-  if (problem) return problem;
+  const data = dataProblem(d);
+  if (data) issues.push({ ...data, panel: "规则数据" });
   for (const s of [...d.tables.skills, ...d.tables.choices]) {
     if (!s.name.trim() || !s.description.trim())
-      return "请补全「" + (s.name || s.id) + "」的名称和说明";
+      note("请补全「" + (s.name || s.id) + "」的名称和说明", "规则数据");
   }
-  try {
-    for (const k of Object.keys(schemas) as (keyof Definition)[])
-      parse(k, k, d[k]);
-    checkFiles(d);
-    validate(d);
-  } catch (e) {
-    return "定义或引用有误 · " + (e as Error).message;
+  for (const [i, rule] of (d.rules.modifiers ?? []).entries()) {
+    const target = { anchor: "formula:" + rule.id };
+    if (!rule.label.trim())
+      note("请填写第 " + (i + 1) + " 条条件加值的名称", "计算与条件", target);
+    try {
+      compileModifier(rule);
+    } catch (e) {
+      note(
+        "条件加值「" + (rule.label || i + 1) + "」 · " + (e as Error).message,
+        "计算与条件",
+        target,
+      );
+    }
   }
-  return "";
+  // Only submit structurally complete projects to the strict package loader.
+  // Its first low-level error should not hide other actionable draft issues.
+  if (!issues.length) {
+    const panels: Record<keyof Definition, Panel> = {
+      manifest: "工程信息",
+      model: "页面布局",
+      pages: "页面布局",
+      tables: "规则数据",
+      rules: "计算与条件",
+      flows: "车卡流程",
+      pdf: "PDF 映射",
+    };
+    let target: Panel = "工程信息";
+    try {
+      for (const k of Object.keys(schemas) as (keyof Definition)[]) {
+        target = panels[k];
+        parse(k, k, d[k]);
+      }
+      target = "工程信息";
+      checkFiles(d);
+      validate(d);
+    } catch (e) {
+      const message = (e as Error).message;
+      const key = (
+        Object.keys(d.manifest.files) as (keyof typeof d.manifest.files)[]
+      ).find((k) => message.includes(d.manifest.files[k] + "#"));
+      note("定义或引用有误 · " + message, key ? panels[key] : target);
+    }
+  }
+  return issues;
+}
+
+export function checkProject(d: Definition) {
+  return inspectProject(d)[0]?.message ?? "";
 }
 
 export async function compile(p: Project) {

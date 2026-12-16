@@ -77,6 +77,10 @@ shared_tables = Path('output/studio/custom-tables.pdf')
 if shared_tables.exists():
     verify(shared_tables,'晴岚','流云、晨雾',inspiration='2',observe='6',note='')
 
+author = Path('output/studio/journey-alpha8.pdf')
+if author.exists():
+    verify(author,'陆桥','雾港',inspiration='9',observe='7',note='2')
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

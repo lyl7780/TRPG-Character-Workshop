@@ -25,6 +25,7 @@ export function Info({ p, change }: Props) {
           规则包名称
           <input
             value={m.name}
+            data-anchor="info:name"
             maxLength={100}
             onChange={(e) =>
               change((p) => {
@@ -37,6 +38,7 @@ export function Info({ p, change }: Props) {
           包标识
           <input
             value={m.id}
+            data-anchor="info:id"
             maxLength={80}
             onChange={(e) =>
               change((p) => {
@@ -53,6 +55,7 @@ export function Info({ p, change }: Props) {
             版本号
             <input
               value={m.version}
+              data-anchor="info:version"
               maxLength={40}
               onChange={(e) =>
                 change((p) => {
@@ -76,6 +79,7 @@ export function Info({ p, change }: Props) {
           <textarea
             rows={3}
             value={m.description}
+            data-anchor="info:description"
             maxLength={500}
             onChange={(e) =>
               change((p) => {
@@ -102,6 +106,7 @@ export function Info({ p, change }: Props) {
             许可
             <input
               value={m.license}
+              data-anchor="info:license"
               maxLength={100}
               onChange={(e) =>
                 change((p) => {
@@ -158,7 +163,11 @@ export function Rules({ p, change }: Props) {
       <h2>计算与条件</h2>
       <p>掷骰与点数池也可在页面组件中直接编辑，两处共用同一份设置。</p>
       {rollRules(r).map((rule) => (
-        <div key={rule.id} className="formCard">
+        <div
+          key={rule.id}
+          className="formCard"
+          data-anchor={"roll:" + rule.target}
+        >
           <b>
             掷骰 ·{" "}
             {p.def.model.fields.find((f) => f.id === rule.target)?.label ??
@@ -169,7 +178,11 @@ export function Rules({ p, change }: Props) {
       ))}
       {!r.inactivePool &&
         poolRules(r).map((pool) => (
-          <div key={pool.id} className="formCard">
+          <div
+            key={pool.id}
+            className="formCard"
+            data-anchor={"pool:" + pool.id}
+          >
             <b>点数分配 · {pool.label}</b>
             <PoolSettings p={p} change={change} id={pool.id} />
           </div>

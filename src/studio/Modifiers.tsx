@@ -67,7 +67,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
     }
   }
   return (
-    <div className="formCard formulaCard">
+    <div className="formCard formulaCard" data-anchor={"formula:" + rule.id}>
       <div className="row">
         <b>条件加值 {index + 1}</b>
         <span className="space" />

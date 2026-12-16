@@ -2,7 +2,7 @@ import type { Definition } from "../contracts";
 import { arrange, uid, type Project } from "./project";
 import { decodeRules, decodeTables } from "../wire";
 import { parse } from "../contracts";
-import definitions from "../../templates/studio.json";
+import definitions from "../../templates/studio.json" with { type: "json" };
 
 export const starters = Object.values(definitions);
 export async function startWithForm(template: Uint8Array): Promise<Project> {

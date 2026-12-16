@@ -1,6 +1,12 @@
 * {
   box-sizing: border-box;
 }
+/* Player pages respond to the real available width in both the application
+   and Studio's resizable test viewport. No second copy of the form is mounted. */
+#root,
+.trialViewport {
+  container: tcw-screen / inline-size;
+}
 :root {
   color-scheme: dark;
   font:
@@ -176,6 +182,32 @@ nav {
   margin-bottom: 28px;
   color: var(--dim);
 }
+.flowSteps {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #465468 transparent;
+}
+.flowSteps b {
+  flex: none;
+}
+.flowSteps > div > span,
+.grid,
+.top h1,
+dt {
+  overflow-wrap: anywhere;
+}
+.flowSteps > div > span {
+  min-width: 0;
+  max-width: 22ch;
+}
+.flowSteps.many {
+  justify-content: flex-start;
+  padding-bottom: 7px;
+}
+.flowSteps.many > div {
+  flex: 1 0 11em;
+}
 nav > div {
   flex: auto;
   gap: 10px;
@@ -321,7 +353,7 @@ textarea {
 .skill > .row {
   flex-wrap: wrap;
 }
-@media (max-width: 560px) {
+@container tcw-screen (max-width: 560px) {
   .pointsInput > div {
     gap: 4px;
   }
@@ -350,6 +382,7 @@ dl div {
 dt {
   color: var(--dim);
   flex-shrink: 0;
+  max-width: 52%;
 }
 dd {
   margin: 0;
@@ -375,7 +408,7 @@ footer svg {
   color: #ffcebd;
   overflow-wrap: anywhere;
 }
-@media (max-width: 780px) {
+@container tcw-screen (max-width: 780px) {
   header > div,
   main {
     width: 92%;
@@ -422,6 +455,13 @@ footer svg {
   nav > div:after {
     display: none;
   }
+  .flowSteps > div > span {
+    text-align: center;
+    max-width: 100%;
+  }
+  .flowSteps.many > div {
+    flex: 1 0 8em;
+  }
   nav b {
     height: 28px;
     width: 28px;
@@ -460,7 +500,7 @@ footer svg {
 .pageStack {
   display: contents;
 }
-@media (min-width: 850px) {
+@container tcw-screen (min-width: 850px) {
   .pageColumns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -638,7 +678,7 @@ footer svg {
 .allocation .skill p {
   overflow-wrap: anywhere;
 }
-@media (max-width: 580px) {
+@container tcw-screen (max-width: 580px) {
   .allocation .pointsInput {
     width: 100%;
   }

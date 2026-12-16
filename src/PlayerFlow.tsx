@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   minimumPicks,
   numericLabel,
@@ -180,6 +180,24 @@ export function PlayerFlow({
   const { node, page } = current(m, d);
   const steps = editRoute(m);
   const index = steps.findIndex((p) => p.id === node.id);
+  const progress = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = progress.current;
+    if (!nav) return;
+    const reveal = () => {
+      const active = nav.querySelector<HTMLElement>('[aria-current="step"]');
+      if (!active || nav.scrollWidth <= nav.clientWidth) return;
+      const item = active.getBoundingClientRect();
+      const frame = nav.getBoundingClientRect();
+      if (item.left < frame.left || item.right > frame.right)
+        nav.scrollLeft +=
+          item.left - frame.left + (item.width - frame.width) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [index, ws.editToken]);
   const interactive = node.type === "page" || node.type === "notice";
   const exit = (port: string) => send({ action: "exit", payload: { port } });
   const pools = poolRules(m.rules);
@@ -252,7 +270,11 @@ export function PlayerFlow({
           ))}
         </nav>
       ) : (
-        <nav>
+        <nav
+          ref={progress}
+          aria-label="车卡进度"
+          className={"flowSteps" + (steps.length > 5 ? " many" : "")}
+        >
           {steps.map((p, i) => (
             <div
               key={p.id}
@@ -260,7 +282,7 @@ export function PlayerFlow({
               aria-current={index === i ? "step" : undefined}
             >
               <b>{i < index ? <Check /> : i + 1}</b>
-              {p.title}
+              <span>{p.title}</span>
             </div>
           ))}
         </nav>

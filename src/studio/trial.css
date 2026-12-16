@@ -1,0 +1,187 @@
+main.playtest {
+  width: 100%;
+  max-width: none;
+  padding-bottom: 42px;
+}
+.trialHead,
+.trialInner {
+  width: 92%;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+.trialHead .top {
+  border: 0;
+  padding: 22px 0;
+  margin: 0;
+}
+.trialHead h1 {
+  font-size: clamp(18px, 2vw, 24px);
+  overflow-wrap: anywhere;
+}
+.trialHead button,
+.trialMode select {
+  font-size: 14px;
+  min-height: 39px;
+  padding: 7px 12px;
+}
+.trialHead button svg {
+  flex-shrink: 0;
+}
+.trialDevices {
+  display: flex;
+  border: 1px solid var(--edge);
+  padding: 3px;
+  background: #111720;
+  gap: 3px;
+  border-radius: 9px;
+}
+.trialDevices button {
+  border: 0;
+  min-height: 34px;
+  padding: 5px 10px;
+  color: var(--dim);
+  background: transparent;
+  border-radius: 6px;
+}
+.trialDevices button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #3a3024;
+}
+.trialDevices button:hover {
+  color: #fff;
+}
+.trialTools {
+  padding: 11px 15px;
+  background: #181f29;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.trialTools .row,
+.trialTools label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+.trialMode svg {
+  color: var(--gold);
+  width: 20px;
+}
+.trialMode select,
+.trialFixed textarea {
+  margin: 0;
+  background: #10161f;
+  color: inherit;
+  border: 1px solid #3b4759;
+  font: inherit;
+  border-radius: 7px;
+  width: auto;
+}
+.trialFixed,
+.trialRemember,
+.trialResult {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+  margin-top: 11px;
+}
+.trialFixed {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1fr);
+}
+.trialFixed textarea {
+  min-width: 0;
+  field-sizing: content;
+  resize: vertical;
+  min-height: 42px;
+  max-height: 136px;
+  flex: 1;
+  padding: 9px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.trialTools details {
+  grid-column: 1/-1;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.trialTools summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.trialTools details p,
+.trialTools dl {
+  max-height: 190px;
+  overflow: auto;
+  margin: 6px 0;
+}
+.trialResult b {
+  color: #9adbc6;
+  margin-right: 14px;
+}
+.trialResult span {
+  font-size: 14px;
+}
+.trialResult dt {
+  max-width: 45%;
+}
+.trialNote {
+  margin: 9px 2px 22px;
+  font-size: 13px;
+}
+.trialViewport.phone {
+  width: min(390px, 100%);
+  margin-inline: auto;
+  border-radius: 24px;
+  background: #111720;
+  padding: 22px 0;
+  box-shadow:
+    inset 0 0 0 1px #374559,
+    0 18px 50px #0003;
+}
+.trialViewport.phone .trialInner > section {
+  margin: 0;
+}
+@media (max-width: 730px) {
+  .trialHead .top {
+    padding: 12px 0;
+  }
+  .trialHead h1 {
+    flex: 1;
+  }
+  .trialWidth,
+  .trialHead .space {
+    display: none;
+  }
+  .trialHead .tag {
+    margin-right: 4px;
+  }
+  .trialTools .row {
+    gap: 8px;
+  }
+  .trialTools {
+    padding: 10px;
+  }
+  .trialHead button,
+  .trialMode select {
+    font-size: 13px;
+    padding: 6px 10px;
+    min-height: 41px;
+  }
+  .trialMode select {
+    flex: 1;
+  }
+  .trialTools .trialMode {
+    width: 100%;
+  }
+  .trialFixed {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .trialNote {
+    font-size: 12px;
+    margin-bottom: 14px;
+  }
+}
