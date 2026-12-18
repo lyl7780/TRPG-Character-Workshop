@@ -12,9 +12,9 @@ import {
 
 studioServer();
 
-const oldFile = "output/studio/journey-alpha8-1.0.0.trpgmod";
-const updatedFile = "output/studio/journey-alpha8-1.0.1.trpgmod";
-const backup = "output/studio/journey-alpha8.trpgproject";
+const oldFile = "output/studio/journey-author-1.0.0.trpgmod";
+const updatedFile = "output/studio/journey-author-1.0.1.trpgmod";
+const backup = "output/studio/journey-author.trpgproject";
 const revised = "灵感达到 8 且调查投入至少 2 点时，调查加 2。";
 async function chooseProfile(p: Page, name: string) {
   await p.getByLabel("姓名").fill(name);
@@ -95,8 +95,19 @@ test("An author can start with no presets, build a new module entirely in Studio
   await click("添加条件加值");
   await p.getByLabel("加值名称").fill("星图校读");
   await p.getByLabel("适用选项").selectOption({ label: "随行职务 · 观星员" });
-  await p.getByLabel("触发条件").fill("roll >= 8 and spent >= 2");
-  await p.getByLabel("加值公式").fill("2");
+  await click("配置条件");
+  const composer = p.getByRole("dialog");
+  await composer.getByLabel("比较项目").selectOption("roll");
+  await composer.getByLabel("比较值").fill("8");
+  await click("添加条件");
+  const next = composer.getByRole("group", { name: "条件 2" });
+  await next.getByLabel("比较项目").selectOption("spent");
+  await next.getByLabel("比较值").fill("2");
+  await composer.getByLabel("加值方式").selectOption("fixed");
+  await composer.getByLabel("加减点数").fill("2");
+  await p.screenshot({ path: "output/studio/condition-author.png" });
+  await click("应用配置");
+  await expect(p.locator(".conditionSummary")).toContainText("灵感 至少 8");
   await panel(p, "工程信息");
   await p.getByLabel("规则包名称").fill("远行手记 · 雾港来信");
   await p
@@ -135,13 +146,13 @@ test("An author can start with no presets, build a new module entirely in Studio
   await click("手机");
   await expect(p.locator(".skill").first()).toContainText("＝ 7");
   await p.screenshot({
-    path: "output/studio/journey-alpha8-phone.png",
+    path: "output/studio/journey-author-phone.png",
     fullPage: true,
   });
   await click("下一步");
   await click("完成试跑");
   await click("测试导出 PDF");
-  await download(p, "下载 PDF", "output/studio/journey-alpha8.pdf");
+  await download(p, "下载 PDF", "output/studio/journey-author.pdf");
   await click("返回编辑器");
   await download(p, "导出 MOD", oldFile);
 

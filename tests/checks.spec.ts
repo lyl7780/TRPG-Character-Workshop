@@ -94,6 +94,7 @@ test("A broken bonus and a broken die point to their own editors", async ({
   await p.getByLabel("加值名称").fill("同名条件");
   await btn(p, "添加条件加值").click();
   await p.getByLabel("加值名称").last().fill("同名条件");
+  await btn(p, "手写公式").last().click();
   await p.getByLabel("加值公式").last().fill("floor(spent / 0)");
   await p.getByLabel("骰点公式").fill("4d6kh0");
   await panel(p, "车卡流程");

@@ -1,38 +1,111 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { type Change, type Project, uid, requireSpec } from "./project";
-import { poolRules, eligible, limitFor, rollRules } from "../mechanics";
-import { type Modifier, compileModifier } from "../formula";
+import {
+  type Change,
+  type Project,
+  type Destination,
+  uid,
+  requireSpec,
+} from "./project";
+import { useReveal } from "./Checks";
+import {
+  poolRules,
+  eligible,
+  limitFor,
+  rollRules,
+  diceRange,
+} from "../mechanics";
+import { type Inputs, type Modifier, compileModifier } from "../formula";
+import { ConditionEditor } from "./ConditionEditor";
+import type { Metric, MetricLabels } from "./conditions";
 
-type Props = { p: Project; change: Change };
-function RuleEditor({ p, change, index }: { index: number } & Props) {
+type Props = {
+  p: Project;
+  change: Change;
+  numbers: ReturnType<typeof numericRows>;
+  options: ReturnType<typeof optionEntries>;
+};
+function rollMaximum(expression: string) {
+  try {
+    return diceRange(expression).max;
+  } catch {
+    return 0;
+  }
+}
+function RuleEditor({
+  p,
+  change,
+  index,
+  numbers,
+  options,
+}: { index: number } & Props) {
   const { rules } = p.def;
-  const numbers = numericRows(p.def),
-    options = optionEntries(p.def);
   const rule = rules.modifiers![index];
   const skill = numbers.find((s) => s.id === rule.target);
   const [roll, setRoll] = useState(12);
   const [spent, setSpent] = useState(2);
-  const [testId, setTestId] = useState("");
+  const [other, setOther] = useState(0);
+  const [testId, setTestId] = useState<string>();
   const selected = rule.selected
     ? optionKey(rule.selected.field, rule.selected.row)
     : "";
-  const test = selected || testId;
+  const test =
+    testId !== undefined &&
+    (testId === "" || options.some((o) => o.key === testId))
+      ? testId
+      : selected;
   const pools = poolRules(rules);
   const pool = pools.find((p) => p.id === rule.pool) ?? pools[0];
   const rolls = rollRules(rules);
   const source = rolls.find((v) => v.target === rule.rollTarget) ?? rules.roll;
+  const rollMax = rolls.length ? rollMaximum(source.expression) : 0;
   const maximum =
     pool && eligible(p.def, pool, rule.target)
       ? limitFor(pool, rule.target)
       : 0;
   const points = Math.min(spent, maximum);
+  let availableOther = 0;
+  if (pool) {
+    for (const row of numbers) {
+      if (availableOther >= pool.budget - points) break;
+      if (row.id !== rule.target && eligible(p.def, pool, row.id))
+        availableOther += limitFor(pool, row.id);
+    }
+    availableOther = Math.min(availableOther, pool.budget - points);
+  }
+  const elsewhere = Math.min(availableOther, other);
   const bonus = rules.effects
     .filter(
       (e) => optionKey(e.field!, e.source) === test && e.target === rule.target,
     )
     .reduce((n, e) => n + e.add, 0);
+  const inputs: Inputs = {
+    roll: Math.min(roll, rollMax),
+    base: skill?.base ?? 0,
+    spent: points,
+    remaining: (pool?.budget ?? 0) - points - elsewhere,
+    bonus,
+  };
+  const rollLabel = p.def.model.fields.find(
+    (f) => f.id === source.target,
+  )?.label;
+  const labels: MetricLabels = {
+    roll: rolls.length && rollLabel ? "骰点 · " + rollLabel : "骰点",
+    spent: pool ? "本项投入 · " + pool.label : "本项投入",
+    remaining: pool ? "余额 · " + pool.label : "点数池余额",
+    base: "基础值",
+    bonus: "选项加值",
+  };
+  const available: Metric[] = [];
+  if (rolls.length) available.push("roll");
+  if (maximum) available.push("spent");
+  if (pool?.budget) available.push("remaining");
+  available.push("base");
+  if (rules.effects.some((e) => e.target === rule.target))
+    available.push("bonus");
+  const testKeys = new Set([test]);
+  const rolled = source.skill === rule.target ? inputs.roll : 0;
   function patch(fields: Partial<Modifier>) {
     change((next) => {
       const item = next.def.rules.modifiers![index];
@@ -46,20 +119,11 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
   function result() {
     if (!skill) return <span role="alert">请选择数值项</span>;
     try {
-      const add = compileModifier(rule)(
-        {
-          roll: rolls.length ? roll : 0,
-          base: skill.base,
-          spent: points,
-          remaining: (pool?.budget ?? 0) - points,
-          bonus,
-        },
-        new Set([test]),
-      );
+      const add = compileModifier(rule)(inputs, testKeys);
       return (
         <output>
           {add === undefined ? "未触发" : "触发 " + (add >= 0 ? "+" : "") + add}{" "}
-          · {skill.name} {skill.base + points + bonus + (add ?? 0)}
+          · {skill.name} {skill.base + points + bonus + rolled + (add ?? 0)}
         </output>
       );
     } catch (e) {
@@ -99,6 +163,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
             value={selected}
             onChange={(e) => {
               const choice = options.find((o) => o.key === e.target.value);
+              setTestId(undefined);
               patch({
                 selected: choice
                   ? { field: choice.field, row: choice.row }
@@ -132,7 +197,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
         <div className="formPair">
           {rolls.length > 1 && (
             <label>
-              公式中的 roll
+              骰点来源
               <select
                 value={source.target}
                 onChange={(e) =>
@@ -155,7 +220,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
           )}
           {pools.length > 1 && (
             <label>
-              公式中的 spent 和 remaining
+              点数池来源
               <select
                 value={pool.id}
                 onChange={(e) =>
@@ -177,26 +242,16 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
           )}
         </div>
       )}
-      <div className="formPair">
-        <label>
-          触发条件
-          <input
-            spellCheck={false}
-            maxLength={160}
-            value={rule.when}
-            onChange={(e) => patch({ when: e.target.value })}
-          />
-        </label>
-        <label>
-          加值公式
-          <input
-            spellCheck={false}
-            maxLength={160}
-            value={rule.amount}
-            onChange={(e) => patch({ amount: e.target.value })}
-          />
-        </label>
-      </div>
+      <ConditionEditor
+        rule={rule}
+        labels={labels}
+        available={available}
+        inputs={inputs}
+        options={testKeys}
+        choice={options.find((o) => o.key === selected)?.label}
+        target={numericLabel(p.def, rule.target)}
+        change={patch}
+      />
       <div className="formulaTest">
         <div className="row">
           <b>单条试算</b>
@@ -206,11 +261,7 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
         <div className="testVars">
           <label>
             试算选项
-            <select
-              disabled={!!selected}
-              value={test}
-              onChange={(e) => setTestId(e.target.value)}
-            >
+            <select value={test} onChange={(e) => setTestId(e.target.value)}>
               <option value="">不选</option>
               {options.map((c) => (
                 <option key={c.key} value={c.key}>
@@ -223,13 +274,13 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
             模拟骰点
             <input
               type="number"
-              disabled={!rolls.length}
-              value={rolls.length ? roll : 0}
+              disabled={!rollMax}
+              value={inputs.roll}
               min={0}
-              max={98901}
+              max={rollMax}
               onChange={(e) =>
                 setRoll(
-                  Math.max(0, Math.min(98901, Math.round(+e.target.value))),
+                  Math.max(0, Math.min(rollMax, Math.round(+e.target.value))),
                 )
               }
             />
@@ -249,68 +300,85 @@ function RuleEditor({ p, change, index }: { index: number } & Props) {
               }
             />
           </label>
+          {pool && (
+            <label>
+              同池其他投入
+              <input
+                type="number"
+                min={0}
+                max={availableOther}
+                disabled={!availableOther}
+                value={elsewhere}
+                onChange={(e) =>
+                  setOther(
+                    Math.max(
+                      0,
+                      Math.min(availableOther, Math.round(+e.target.value)),
+                    ),
+                  )
+                }
+              />
+            </label>
+          )}
         </div>
         <small>
-          基础 {skill?.base}　选项加值 {bonus}　剩余{" "}
-          {(pool?.budget ?? 0) - points}
-          　仅试算当前选项、所选池和本条公式。
+          基础 {skill?.base} · 选项加值 {bonus}
+          {source.skill === rule.target && rolls.length > 0 && (
+            <> · 绑定骰点 {rolled}</>
+          )}
+          {pool && <> · 剩余 {inputs.remaining}</>}
+          。仅试算当前选项、所选的骰点和点数池及本条加值。
         </small>
       </div>
     </div>
   );
 }
-export function Modifiers({ p, change }: Props) {
+export function Modifiers(props: Props) {
+  const { p, change, numbers } = props;
   const items = p.def.rules.modifiers ?? [];
+  const [added, reveal] = useState<Destination>();
+  useReveal(added);
   return (
     <>
       <div className="row">
         <h3>条件加值</h3>
         <span className="space" />
         <button
-          disabled={items.length >= 120 || !numericRows(p.def).length}
-          onClick={() =>
+          disabled={items.length >= 120 || !numbers.length}
+          onClick={() => {
+            const id = uid("modifier");
             change((next) => {
               requireSpec(next.def, "0.2.0");
+              const target = numbers[0].id;
+              const pool = poolRules(next.def.rules)[0];
+              const hasPoints =
+                pool &&
+                eligible(next.def, pool, target) &&
+                limitFor(pool, target) >= 2;
               (next.def.rules.modifiers ??= []).push({
-                id: uid("modifier"),
-                target: numericRows(next.def)[0].id,
+                id,
+                target,
                 label: "条件加值 " + (items.length + 1),
-                when: "spent >= 2",
-                amount: "floor(spent / 2)",
+                when: hasPoints ? "spent >= 2" : "1 == 1",
+                amount: hasPoints ? "floor(spent / 2)" : "0",
               });
-            })
-          }
+            });
+            reveal({ panel: "计算与条件", anchor: "formula:" + id });
+          }}
         >
           <Plus />
           添加条件加值
         </button>
       </div>
       <p>
-        满足条件时自动计入数值项。改变选项或点数后重新计算，各条加值相互独立。
+        {!numbers.length
+          ? "先在「规则数据」新建数值表并添加可用记录，再设置条件加值。"
+          : items.length >= 120
+            ? "已达到每个规则包 120 条条件加值的上限。"
+            : "选择适用选项和目标数值项，点「配置条件」设置触发方式与加减点数。各条加值独立计算。"}
       </p>
-      {!!items.length && (
-        <div className="formulaHelp">
-          <small>
-            roll 骰点（未掷为 0）　base 数值项基础　spent
-            本数值项在所选池的投入　bonus 选项加值　remaining 所选池剩余
-          </small>
-          <details>
-            <summary>查看条件与公式写法</summary>
-            <p>
-              例如 <code>roll &gt;= 10 and spent &gt;= 2</code>
-              ，同时满足两项时生效。支持 &gt;、&lt;、&gt;=、&lt;=、==、!= 和
-              and、or、not。
-            </p>
-            <p>
-              支持加减乘除、括号、min、max、floor 和
-              ceil。除数填写正整数，除法结果要取整。例如{" "}
-              <code>min(3, floor(spent / 2))</code> 每投入两点加一，最多加三。
-            </p>
-          </details>
-        </div>
-      )}
       {items.map((item, index) => (
-        <RuleEditor key={item.id} p={p} change={change} index={index} />
+        <RuleEditor key={item.id} {...props} index={index} />
       ))}
     </>
   );

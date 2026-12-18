@@ -233,6 +233,7 @@ test("Studio authors conditional bonuses, moves inputs across pages and previews
   await panel(p, "计算与条件");
   await btn(p, "添加条件加值").click();
   await p.getByLabel("加值名称").fill("专注");
+  await btn(p, "手写公式").click();
   await p.getByLabel("触发条件").fill("roll >= 1 and spent >= 2");
   await p.getByLabel("加值公式").fill("floor(spent / 0)");
   await expect(p.locator(".formulaTest")).toContainText("除数");
@@ -820,7 +821,8 @@ test("Reusable library supports linked data across pages, batch skills and indep
   await expect(p.getByLabel("记录名称")).toHaveValue("歌者");
   await panel(p, "计算与条件");
   await btn(p, "添加条件加值").click();
-  await p.getByLabel("公式中的 roll").selectOption({ label: "敏捷 · 4d6kh3" });
+  await p.getByLabel("骰点来源").selectOption({ label: "敏捷 · 4d6kh3" });
+  await btn(p, "手写公式").click();
   await p.getByLabel("触发条件").fill("roll >= 3");
   await p.getByLabel("加值公式").fill("1");
   await panel(p, "PDF 映射");

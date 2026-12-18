@@ -1,0 +1,271 @@
+.conditionFields {
+  container: condition-fields / inline-size;
+  margin-top: 5px;
+}
+.conditionHeader,
+.conditionHeader > b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.conditionHeader {
+  justify-content: space-between;
+  border-top: 1px solid var(--studioLine);
+  padding-top: 16px;
+}
+.conditionHeader > .row {
+  flex-shrink: 0;
+  gap: 8px;
+}
+.conditionHeader button,
+.conditionHeading button,
+.clauseRow button {
+  font-size: 14px;
+  padding: 8px 11px;
+  min-height: 38px;
+}
+.conditionHeader svg,
+.conditionBuilder button svg {
+  height: 17px;
+  width: 17px;
+}
+.conditionHeader .row button:first-child:not(:only-child),
+.conditionHeading button {
+  color: var(--gold);
+}
+.conditionFields > .formPair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 15px 0 12px;
+}
+.conditionFields > .formPair input,
+.formulaHelp code {
+  font-family: Consolas, monospace;
+}
+.formulaHelp summary,
+.formulaHelp p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.conditionFields .missingMetric {
+  color: #ffd198;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+.conditionSummary {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  text-align: left;
+}
+.conditionSummary div {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+.conditionSummary b {
+  background: #243348;
+  color: #acd3ff;
+  border-radius: 5px;
+  flex: none;
+  padding: 2px 7px;
+}
+.conditionSummary .conditionGate b {
+  background: #3d3323;
+  color: #f1d198;
+}
+.conditionSummary .conditionEffect b {
+  color: #a2ead3;
+  background: #193b37;
+}
+.conditionSummary span {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.rollBatch.conditionBuilder {
+  width: min(94vw, 690px);
+  padding: 0;
+}
+.conditionBuilder[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.conditionBuilder > .row {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--studioLine);
+  flex: none;
+}
+.conditionBuilder > .row > svg {
+  color: var(--gold);
+}
+.conditionBuilder h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.conditionBuilder .conditionFooter {
+  border-bottom: 0;
+  border-top: 1px solid var(--studioLine);
+  justify-content: flex-end;
+}
+.conditionBody {
+  padding: 16px 22px 19px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.conditionHeading {
+  margin: 18px 0 12px;
+  gap: 10px;
+}
+.editor .conditionHeading select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+.emptyConditions {
+  font-size: 14px;
+  padding: 12px;
+  border: 1px dashed #40516a;
+  border-radius: 7px;
+  color: var(--dim);
+}
+.clauseRow,
+.stepChange {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 125px 110px 40px;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+}
+.editor .clauseRow select,
+.editor .clauseRow input {
+  margin: 0;
+  min-width: 0;
+}
+.clauseRow button {
+  padding: 8px;
+  justify-content: center;
+}
+.stepChange {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1fr) 120px;
+  align-items: start;
+}
+.fixedChange {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.stepChange .stepBase {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 14px;
+  margin-top: 4px;
+}
+.editor .stepBase input[type="number"] {
+  width: 105px;
+  margin: 0;
+}
+.stepBase small {
+  flex: 1 1 235px;
+  line-height: 1.55;
+}
+.fixedChange label {
+  width: 140px;
+}
+.editor .conditionBody label {
+  min-width: 0;
+  margin: 0;
+}
+.conditionBody .studioCheck {
+  min-height: 21px;
+  gap: 6px;
+}
+.conditionReview {
+  background: #101620;
+  padding: 14px;
+  margin-top: 18px;
+  border-radius: 9px;
+}
+.conditionReview small {
+  color: #9cd7c6;
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+.conditionReview small span {
+  color: var(--dim);
+}
+.conditionFooter [role="alert"] {
+  color: #ffbfaa;
+  font-size: 14px;
+  flex: 1 1 260px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.formulaTest .testVars:has(> label:nth-child(4)) {
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+}
+@container condition-fields (max-width:610px) {
+  .conditionHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .conditionFields > .formPair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+@media (max-width: 790px) {
+  .formulaTest .testVars:has(> label:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+}
+@media (max-width: 610px) {
+  .conditionBuilder > .row,
+  .conditionBody {
+    padding: 12px 14px;
+  }
+  .clauseRow {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 39px;
+    border-left: 2px solid #445775;
+    padding-left: 9px;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+  .clauseRow select:first-child {
+    grid-column: 1/-1;
+  }
+  .stepChange {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .stepChange > label:first-child,
+  .stepChange > div {
+    grid-column: 1/-1;
+  }
+  .conditionHeading {
+    gap: 6px;
+  }
+  .conditionHeading .space {
+    display: none;
+  }
+  .conditionHeading b {
+    font-size: 14px;
+    margin-right: auto;
+  }
+  .editor .conditionHeading select,
+  .conditionHeading button {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .fixedChange label {
+    width: 100%;
+  }
+  .formulaTest .testVars:has(> label:nth-child(4)) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

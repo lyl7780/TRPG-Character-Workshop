@@ -77,7 +77,7 @@ shared_tables = Path('output/studio/custom-tables.pdf')
 if shared_tables.exists():
     verify(shared_tables,'晴岚','流云、晨雾',inspiration='2',observe='6',note='')
 
-author = Path('output/studio/journey-alpha8.pdf')
+author = Path('output/studio/journey-author.pdf')
 if author.exists():
     verify(author,'陆桥','雾港',inspiration='9',observe='7',note='2')
 

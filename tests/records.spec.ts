@@ -211,6 +211,7 @@ test("A MOD author can build linked tables, use a shared source twice, change di
   await p.getByLabel("加值", { exact: true }).fill("3");
   await btn(p, "添加条件加值").click();
   await p.getByLabel("适用选项").selectOption({ label: "准备列表 · 流云" });
+  await btn(p, "手写公式").click();
   await p.getByLabel("触发条件").fill("base >= 4");
   await p.getByLabel("加值公式").fill("2");
   await panel(p, "工程信息");

@@ -282,7 +282,7 @@ export function Rules({ p, change }: Props) {
           </button>
         </div>
       ))}
-      <Modifiers p={p} change={change} />
+      <Modifiers p={p} change={change} numbers={numbers} options={options} />
     </div>
   );
 }
