@@ -17,6 +17,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { RollHistory } from "./RollPanel";
+import { PurchaseHistory } from "./PriceDetails";
+import { costTo } from "./pricing";
 import {
   rollRules,
   poolRules,
@@ -68,8 +70,16 @@ export function useEditLock(token?: string) {
   return lock?.token === token ? lock.status : "loading";
 }
 
-export function Diff({ before, after }: { before: Draft; after: Draft }) {
-  const rows = changes(before, after);
+export function Diff({
+  before,
+  after,
+  mod,
+}: {
+  before: Draft;
+  after: Draft;
+  mod: Workspace["mod"];
+}) {
+  const rows = changes(before, after, mod.rules);
   if (!rows.length) return <p>角色数据相同。</p>;
   return (
     <div className="diff">
@@ -148,7 +158,9 @@ function HistoryPanel({
             ? "当前版本 V" + selected
             : "从当前 V" + ws.version + " 恢复到 V" + selected + " 的变化"}
         </h2>
-        {!isHead && <Diff before={ws.draft} after={chosen.draft} />}
+        {!isHead && (
+          <Diff before={ws.draft} after={chosen.draft} mod={ws.mod} />
+        )}
         <h3>V{selected} 的角色数据</h3>
         <dl>
           {chosen.draft.snapshot.fields.map((f, i) => (
@@ -415,7 +427,17 @@ export function Character({
                     .filter((pool) => eligible(m, pool, skill.id))
                     .map((pool) => (
                       <div key={pool.id}>
-                        <dt>{pool.label}投入</dt>
+                        <dt>
+                          {pool.label}
+                          {pool.pricing
+                            ? " · 花费 " +
+                              costTo(
+                                pool,
+                                account(m.rules, d, pool.id)[skill.id] ?? 0,
+                              ) +
+                              " 点"
+                            : "投入"}
+                        </dt>
                         <dd>+{account(m.rules, d, pool.id)[skill.id] ?? 0}</dd>
                       </div>
                     ))}
@@ -425,6 +447,15 @@ export function Character({
                   </div>
                 </dl>
                 <small>{skill.id}</small>
+                {pools.map((pool) => (
+                  <PurchaseHistory
+                    key={pool.id + ":" + skill.id}
+                    m={m}
+                    d={d}
+                    pool={pool}
+                    target={skill.id}
+                  />
+                ))}
               </section>
             </>
           )}

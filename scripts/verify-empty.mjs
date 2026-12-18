@@ -90,13 +90,28 @@ try {
     3,
   );
   await click("返回工程列表");
+  await click("从模板新建");
+  await click("选择通用 · 分段购点");
+  await click("用此模板创建");
+  await click("试跑");
+  await p.getByLabel("姓名").fill("试用");
+  await p.getByRole("button", { name: /观星员/ }).click();
+  await click("掷骰");
+  await click("下一步");
+  await p.getByLabel("给调查购买等级").fill("4");
+  await click("给记录分配至上限");
+  await expect(p.locator(".allocation")).toContainText("0 / 8");
+  await expect(p.locator(".skill").first()).toContainText("＝ 7");
+  await click("完成试跑");
+  await click("返回编辑器");
+  await click("返回工程列表");
   await click("新建空白工程");
   await expect(
     p.getByRole("button", { name: "展示页面", exact: true }),
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "Empty catalog passed · build, static ZIP, selection, playtest, export and blank project",
+    "Empty catalog passed · build, static ZIP, selection, tiered pricing, playtest, export and blank project",
   );
 } finally {
   await browser?.close();

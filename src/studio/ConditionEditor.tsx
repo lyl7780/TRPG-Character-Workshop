@@ -293,7 +293,9 @@ function Builder({
               </select>
             </label>
             <label>
-              每档点数
+              {amount.metric === "spent" && labels.spentUnit === "级"
+                ? "每档等级"
+                : "每档点数"}
               <input
                 type="number"
                 min="1"
@@ -363,9 +365,7 @@ function Builder({
                       adjust({ ...amount, baseline: e.target.value })
                     }
                   />
-                  <small>
-                    差值除以每档点数后向下取整，低于基准时会产生负数。
-                  </small>
+                  <small>差值除以步长后向下取整，低于基准时会产生负数。</small>
                 </>
               )}
             </div>
@@ -493,7 +493,8 @@ export function ConditionEditor(props: Props) {
             <summary>查看条件与公式写法</summary>
             <p>
               roll 为骰点，未掷为 0。base 为目标基础值，bonus 为选项加值。spent
-              为所选池向本项投入的点数，remaining 为该池余额。
+              为本项在所选池购买的等级，paid 为本项实际花费，remaining
+              为该池余额。每级 1 点时，等级与花费相同。
             </p>
             <p>
               例如 <code>roll &gt;= 10 and spent &gt;= 2</code>{" "}
@@ -503,7 +504,7 @@ export function ConditionEditor(props: Props) {
             <p>
               支持加减乘除、括号、min、max、floor 和
               ceil。除数填写正整数，除法结果要取整。例如{" "}
-              <code>min(3, floor(spent / 2))</code> 每投入两点加一，最多加三。
+              <code>min(3, floor(spent / 2))</code> 每买两级加一，最多加三。
             </p>
           </details>
         </>

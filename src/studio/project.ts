@@ -10,8 +10,10 @@ import {
   schemas,
   tableSchema,
   rulesSchema,
+  usesTables,
 } from "../contracts";
 import { loadMod, readArchive, validate } from "../loader";
+import { pricingAllowed } from "../pricing";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -25,7 +27,15 @@ export function requireSpec(
   d: Definition,
   version: Definition["manifest"]["specVersion"],
 ) {
-  const versions = ["0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.2.3", "0.2.4"];
+  const versions = [
+    "0.1.0",
+    "0.2.0",
+    "0.2.1",
+    "0.2.2",
+    "0.2.3",
+    "0.2.4",
+    "0.2.5",
+  ];
   if (versions.indexOf(d.manifest.specVersion) < versions.indexOf(version))
     d.manifest.specVersion = version;
 }
@@ -602,9 +612,11 @@ export function packProject(p: Project) {
     : def;
   if (
     !validDraft(def) ||
+    !pricingAllowed(def) ||
+    usesTables(def.manifest.specVersion) !== current ||
+    (def.rules.inactivePool && !!def.rules.pool.pricing) ||
     (current &&
       (!validCurrentDraft(saved) ||
-        def.manifest.specVersion !== "0.2.4" ||
         def.tables.skills.length ||
         def.tables.choices.length))
   )
@@ -630,11 +642,11 @@ export function unpackProject(data: Uint8Array): Project {
   const template = noPdf ? new Uint8Array() : files["template.pdf"];
   if (
     (current
-      ? input.def?.manifest?.specVersion !== "0.2.4" ||
+      ? !usesTables(input.def?.manifest?.specVersion) ||
         !validCurrentDraft(input.def)
       : input?.format !== "tcw.project/1" ||
         !validDraft(input.def) ||
-        input.def.manifest.specVersion === "0.2.4" ||
+        usesTables(input.def.manifest.specVersion) ||
         input.def.tables.collections) ||
     !template ||
     (!noPdf && strFromU8(template.slice(0, 5)) !== "%PDF-") ||
@@ -648,6 +660,7 @@ export function unpackProject(data: Uint8Array): Project {
         tables: { ...input.def.tables, skills: [], choices: [] },
       }
     : input.def;
+  if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
   const layout = arrange(def);
   for (const n of def.flows.nodes) {
     const pos = input.layout?.[n.id];

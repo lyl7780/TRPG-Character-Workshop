@@ -401,7 +401,7 @@ export function PlayerFlow({
               "end" && (
               <>
                 <h3>相对 V{ws.version} 的变化</h3>
-                <Diff before={ws.base} after={d} />
+                <Diff before={ws.base} after={d} mod={ws.mod} />
               </>
             )}
           {page?.navigation?.placement !== "top" && actions}

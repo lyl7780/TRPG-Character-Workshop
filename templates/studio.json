@@ -124,5 +124,158 @@
         ]
       }
     ]
+  },
+  "pricing": {
+    "name": "分段购点",
+    "description": "用 8 点研习点分配调查和记录。每项前两级每级 1 点，之后每级 2 点。调查花费满 6 点额外加 1。",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "姓名",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "home",
+        "type": "text",
+        "label": "故乡",
+        "required": false,
+        "limit": 80
+      },
+      {
+        "id": "role",
+        "type": "choice",
+        "label": "随行职务",
+        "required": true,
+        "table": "jobs"
+      },
+      {
+        "id": "inspiration",
+        "type": "roll",
+        "label": "灵感",
+        "required": true
+      }
+    ],
+    "nameField": "name",
+    "subtitleField": "role",
+    "tables": [
+      {
+        "id": "jobs",
+        "name": "随行职务",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "reader",
+            "name": "观星员",
+            "description": "根据星图校准方向。"
+          },
+          {
+            "id": "scribe",
+            "name": "抄录员",
+            "description": "拓印碑文，记录沿途的见闻。"
+          }
+        ]
+      },
+      {
+        "id": "studies",
+        "name": "研习项目",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "search",
+            "name": "调查",
+            "base": 2,
+            "description": "辨认路标。此项花费达到 6 点时，额外加 1。"
+          },
+          {
+            "id": "note",
+            "name": "记录",
+            "base": 1,
+            "description": "整理古道上的见闻。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "draw",
+          "target": "inspiration",
+          "expression": "2d6",
+          "rerolls": 1,
+          "keep": "highest"
+        }
+      ],
+      "pools": [
+        {
+          "id": "study",
+          "table": "studies",
+          "label": "研习点",
+          "budget": 8,
+          "spendAll": true,
+          "pricing": [
+            {
+              "from": 1,
+              "cost": 1
+            },
+            {
+              "from": 3,
+              "cost": 2
+            }
+          ]
+        }
+      ],
+      "effects": [],
+      "modifiers": [
+        {
+          "id": "focus",
+          "label": "专精",
+          "target": "search",
+          "pool": "study",
+          "when": "paid >= 6",
+          "amount": "1"
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "profile",
+        "title": "旅人资料",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "input",
+            "bind": "home"
+          },
+          {
+            "type": "choice",
+            "bind": "role"
+          },
+          {
+            "type": "roll",
+            "bind": "inspiration"
+          }
+        ]
+      },
+      {
+        "id": "points",
+        "title": "分配研习点",
+        "components": [
+          {
+            "type": "pool",
+            "bind": "study"
+          }
+        ]
+      }
+    ]
   }
 }

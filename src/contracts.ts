@@ -49,11 +49,22 @@ const rollProps = {
   keep: T.Optional(T.Literal("highest")),
 };
 const rollRule = obj({ ...rollProps, skill: T.Optional(id) });
+export const usesTables = (version: unknown) =>
+  version === "0.2.4" || version === "0.2.5";
+export const maxTiers = 32;
+const positive = T.Integer({ minimum: 1, maximum: 10000 });
+const pricing = T.Optional(
+  T.Array(obj({ from: positive, cost: positive }), {
+    minItems: 1,
+    maxItems: maxTiers,
+  }),
+);
 const poolRule = {
   id,
   table: T.Optional(id),
   label: text,
   budget: amount,
+  pricing,
   targets: T.Optional(
     optionalRows(obj({ skill: id, max: T.Optional(amount) }), 500),
   ),
@@ -116,6 +127,7 @@ export const rulesSchema = obj({
       id,
       label: text,
       budget: amount,
+      pricing,
       table: T.Optional(id),
       spendAll: T.Boolean(),
       targets: T.Optional(
@@ -152,6 +164,7 @@ export const schemas = {
       T.Literal("0.2.2"),
       T.Literal("0.2.3"),
       T.Literal("0.2.4"),
+      T.Literal("0.2.5"),
     ]),
     name: text,
     defaultLocale: text,
@@ -304,6 +317,16 @@ export const checkRequest = ajv.compile(
   ]),
 );
 const revision = T.Integer({ minimum: 0 });
+const purchase = obj({
+  actionId: text,
+  revision,
+  pool: id,
+  target: id,
+  from: amount,
+  to: amount,
+  delta: T.Integer({ minimum: -10000, maximum: 10000 }),
+});
+export type Purchase = Static<typeof purchase>;
 export const checkSave = ajv.compile(
   obj({
     draftId: text,
@@ -315,6 +338,7 @@ export const checkSave = ajv.compile(
     picks: T.Optional(T.Record(T.String(), list(id))),
     ledger: T.Record(T.String(), amount),
     allocations: T.Optional(T.Record(T.String(), T.Record(T.String(), amount))),
+    purchases: T.Optional(T.Array(purchase)),
     rolls: T.Array(
       obj({
         id,

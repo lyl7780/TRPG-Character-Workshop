@@ -1,5 +1,7 @@
 import { type Draft, create } from "./engine";
 import type { Mod } from "./contracts";
+import { account, poolRules, type Rules } from "./mechanics";
+import { costTo } from "./pricing";
 
 export type Stamp = { at: number; restoredFrom?: number };
 export type Revision = Stamp & { draft: Draft };
@@ -21,7 +23,7 @@ export function editDraft(mod: Mod, head: Draft): Draft {
   };
 }
 
-export function changes(before: Draft, after: Draft): Change[] {
+export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
   const old = before.snapshot,
     next = after.snapshot;
   const rows: Change[] = [];
@@ -36,6 +38,7 @@ export function changes(before: Draft, after: Draft): Change[] {
   next.fields.forEach((field, i) =>
     compare(field.label, old.fields[i]?.value, field.value),
   );
+  const priced = rules ? poolRules(rules).filter((p) => p.pricing) : [];
   for (const skill of next.skills) {
     const prior = old.skills.find((s) => s.id === skill.id);
     if (next.pools) {
@@ -49,6 +52,15 @@ export function changes(before: Draft, after: Draft): Change[] {
         );
       });
     } else compare(skill.name + " · 投入", prior?.spent, skill.spent);
+    for (const pool of priced) {
+      const amount = (draft: Draft) =>
+        costTo(pool, account(rules!, draft, pool.id)[skill.id] ?? 0);
+      compare(
+        skill.name + " · " + pool.label + "花费",
+        amount(before),
+        amount(after),
+      );
+    }
     compare(skill.name + " · 最终值", prior?.total, skill.total);
   }
   return rows;

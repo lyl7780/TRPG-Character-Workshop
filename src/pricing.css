@@ -1,0 +1,83 @@
+.priceRanges,
+.rankPrice {
+  display: flex;
+  gap: 6px 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.priceRanges span {
+  border-radius: 6px;
+  background: #233146;
+  padding: 3px 9px;
+  color: #cad9ec;
+}
+.allocation .skill .rankPrice {
+  gap: 5px 14px;
+}
+.priceRanges b,
+.priceLog b {
+  color: var(--gold);
+}
+.allocation .priceRanges,
+.rankPrice,
+.priceLog {
+  margin-top: 10px;
+}
+.purchaseNote {
+  display: block;
+  margin-top: 8px;
+}
+.rankPrice b,
+.priceLog .refunded {
+  color: #93deca;
+}
+small.priceShort,
+.rankPrice .priceShort {
+  color: #ffd098;
+}
+small.priceShort {
+  display: block;
+  margin-top: 9px;
+  line-height: 1.65;
+}
+.priceLog {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.priceLog summary {
+  color: #bcd3ef;
+  cursor: pointer;
+  padding: 7px 0;
+}
+.priceLog ol {
+  padding-left: 30px;
+  margin: 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+.priceLog li {
+  color: var(--dim);
+  padding: 9px 8px 9px 2px;
+}
+.priceLog li + li {
+  border-top: 1px solid var(--edge);
+}
+.priceLog li div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+  color: #e0e8f2;
+}
+.priceBreakdown {
+  display: block;
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  margin-top: 4px;
+}

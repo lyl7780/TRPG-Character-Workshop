@@ -1,6 +1,7 @@
 import type { Definition } from "../contracts";
 import { arrange, uid, type Project } from "./project";
 import { decodeRules, decodeTables } from "../wire";
+import { pricingAllowed } from "../pricing";
 import { parse } from "../contracts";
 import definitions from "../../templates/studio.json" with { type: "json" };
 
@@ -64,6 +65,10 @@ export function starterProject(definition: (typeof starters)[number]): Project {
       : {}),
   });
   d.tables = decodeTables({ collections: item.tables }, item.name);
+  if ("rules" in item) {
+    d.rules = decodeRules(item.rules, item.name);
+    if (!pricingAllowed(d)) d.manifest.specVersion = "0.2.5";
+  }
   d.pages = parse("pages", item.name, item.pages);
   d.flows.start = "step0";
   d.pages.forEach((page, i) => {

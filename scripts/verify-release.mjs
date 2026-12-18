@@ -136,6 +136,35 @@ async function checkStudioPaper(p) {
   await click(p, "撤销");
   await expect(row).toHaveValue("name");
 }
+async function checkGraded(p) {
+  const press = (name) => p.getByRole("button", { name, exact: true }).click();
+  await expect(p.locator(".saveState")).toHaveText("已保存");
+  await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 分段购点");
+  await press("用此模板创建");
+  await press("计算与条件");
+  await press("设置购点价格");
+  await expect(p.getByRole("dialog")).toContainText("共花费 6 点");
+  await press("取消");
+  await press("试跑");
+  await p.getByLabel("姓名").fill("青槐");
+  await click(p, "观星员");
+  await press("掷骰");
+  await press("下一步");
+  const input = p.getByLabel("给调查购买等级");
+  await input.fill("4");
+  await press("给记录分配至上限");
+  await expect(p.locator(".allocation")).toContainText("0 / 8");
+  await expect(p.locator(".skill").first()).toContainText("＝ 7");
+  await input.fill("1");
+  await expect(p.locator(".allocation")).toContainText("5 / 8");
+  await p.locator(".priceLog summary").click();
+  await expect(p.locator(".priceLog li").first()).toContainText("返还 5 点");
+  record(
+    "Graded template, price preview, purchase and cross-tier refund passed",
+  );
+}
 async function session(channel, profile, url, width, fn) {
   const context = await chromium.launchPersistentContext(join(root, profile), {
     channel,
@@ -301,6 +330,7 @@ await portable(async () => {
     const file = join(root, "studio.trpgmod");
     await (await mod).saveAs(file);
     assert(unzipSync(read(file))["manifest.json"]);
+    await checkGraded(p);
   });
   record(
     "Local mods scan, invalid item warning, explicit installation, offline Studio paper mapping and export passed",
@@ -374,6 +404,7 @@ try {
     await p.reload();
     await expect(p.locator(".graphNode")).toHaveCount(7);
     await checkStudioPaper(p);
+    await checkGraded(p);
   });
   record(
     "Nginx HTTPS /tcw/ static package, deep links, creation, example restore, PDF and Studio paper mapping passed",

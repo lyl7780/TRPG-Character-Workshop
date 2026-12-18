@@ -2,7 +2,8 @@ import type { Mod } from "../contracts";
 import { numericLabel, selection } from "../data";
 import { randomFace, type Roller } from "../dice";
 import { create, dispatch, type Action, type Draft } from "../engine";
-import { rollRules } from "../mechanics";
+import { rollRules, poolRules, balance, account } from "../mechanics";
+import { costTo } from "../pricing";
 
 export type TestMode = "random" | "fixed" | "low" | "high";
 type Step = {
@@ -20,7 +21,11 @@ export type Trial = {
   mode: TestMode;
   pending: string;
 };
-export type Sample = { trial: Trial; labels: Map<string, string> };
+export type Sample = {
+  trial: Trial;
+  labels: Map<string, string>;
+  costs: ReturnType<typeof costs>;
+};
 export type Difference = {
   label: string;
   before?: string | number;
@@ -183,8 +188,27 @@ function labels(mod: Mod, t: Trial) {
     ),
   ]);
 }
+function costs(mod: Mod, trial: Trial) {
+  const costs = new Map<string, { label: string; value: number }>();
+  for (const pool of poolRules(mod.rules)) {
+    costs.set(pool.id, {
+      label: pool.label + " · 余额",
+      value: balance(mod.rules, trial.draft, pool),
+    });
+    for (const [id, rank] of Object.entries(
+      account(mod.rules, trial.draft, pool.id),
+    )) {
+      if (rank)
+        costs.set(pool.id + ":" + id, {
+          label: pool.label + " · " + numericLabel(mod, id) + "花费",
+          value: costTo(pool, rank),
+        });
+    }
+  }
+  return costs;
+}
 export function remember(mod: Mod, trial: Trial): Sample {
-  return { trial, labels: labels(mod, trial) };
+  return { trial, labels: labels(mod, trial), costs: costs(mod, trial) };
 }
 function compare(mod: Mod, sample: Sample, trial: Trial) {
   const current = labels(mod, trial);
@@ -199,6 +223,17 @@ function compare(mod: Mod, sample: Sample, trial: Trial) {
         label: current.get(id) ?? sample.labels.get(id)!,
         before: a,
         after: b,
+      });
+  }
+  const amounts = costs(mod, trial);
+  for (const key of new Set([...sample.costs.keys(), ...amounts.keys()])) {
+    const a = sample.costs.get(key),
+      b = amounts.get(key);
+    if (a?.value !== b?.value)
+      differences.push({
+        label: b?.label ?? a!.label,
+        before: a?.value,
+        after: b?.value,
       });
   }
   return differences;

@@ -15,7 +15,8 @@ import {
 } from "./data";
 import { decodeRules, decodeTables } from "./wire";
 import { compileModifier } from "./formula";
-import { parse, type Mod, type Definition } from "./contracts";
+import { parse, usesTables, type Mod, type Definition } from "./contracts";
+import { pricingAllowed } from "./pricing";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -35,7 +36,8 @@ export function validate(d: Definition) {
       seen.add(item);
     });
   }
-  const native = m.specVersion === "0.2.4";
+  const native = usesTables(m.specVersion);
+  ref("manifest", "specVersion", pricingAllowed(d));
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -56,7 +58,10 @@ export function validate(d: Definition) {
       "rules",
       "pools",
       !r.inactivePool ||
-        (!r.extraPools?.length && !r.pool.budget && !r.pool.targets),
+        (!r.extraPools?.length &&
+          !r.pool.budget &&
+          !r.pool.targets &&
+          !r.pool.pricing),
     );
   } else {
     ref(
@@ -417,14 +422,12 @@ export async function loadMod(bytes: Uint8Array): Promise<Mod> {
   const def = {
     manifest,
     model: read("model", p.model),
-    rules:
-      manifest.specVersion === "0.2.4"
-        ? decodeRules(readJSON(p.rules), p.rules)
-        : read("rules", p.rules),
-    tables:
-      manifest.specVersion === "0.2.4"
-        ? decodeTables(readJSON(p.tables), p.tables)
-        : read("tables", p.tables),
+    rules: usesTables(manifest.specVersion)
+      ? decodeRules(readJSON(p.rules), p.rules)
+      : read("rules", p.rules),
+    tables: usesTables(manifest.specVersion)
+      ? decodeTables(readJSON(p.tables), p.tables)
+      : read("tables", p.tables),
     pages: read("pages", p.pages),
     flows: read("flows", p.flows),
     pdf: read("pdf", p.pdf),

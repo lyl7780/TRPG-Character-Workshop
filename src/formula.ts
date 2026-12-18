@@ -7,6 +7,7 @@ const bounds = {
   roll: 99 * 999,
   base: 10000,
   spent: 10000,
+  paid: 10000,
   remaining: 10000,
   bonus: 240 * 10000,
 };

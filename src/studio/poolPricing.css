@@ -1,0 +1,70 @@
+.pricingSetting {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 12px;
+}
+.pricingSetting > button {
+  flex: none;
+}
+.pricingSetting > .priceRanges {
+  flex: 1 1 225px;
+  gap: 5px;
+}
+.pricingSetting > .priceLog {
+  margin-top: 0;
+}
+.priceEditor .conditionBody > small {
+  display: block;
+  margin-top: 8px;
+}
+.tierRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr) 40px;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.tierLabels {
+  color: var(--dim);
+  font-size: 14px;
+}
+.tierRow > span:nth-child(3) {
+  text-align: center;
+}
+.editor .tierRow input[type="number"] {
+  margin: 0;
+  min-width: 0;
+}
+.tierRow button.icon {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding: 6px;
+}
+.priceEditor .conditionReview label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.editor .priceEditor .conditionReview input[type="number"] {
+  margin: 0;
+  width: 108px;
+}
+.priceEditor .conditionReview b {
+  color: var(--gold);
+}
+@media (max-width: 610px) {
+  .tierRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.25fr) 34px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .priceEditor .conditionHeading > b {
+    width: 100%;
+  }
+  .priceEditor .conditionReview label {
+    gap: 6px;
+  }
+  .editor .priceEditor .conditionReview input[type="number"] {
+    width: 88px;
+  }
+}

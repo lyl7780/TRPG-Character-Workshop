@@ -81,6 +81,10 @@ author = Path('output/studio/journey-author.pdf')
 if author.exists():
     verify(author,'陆桥','雾港',inspiration='9',observe='7',note='2')
 
+graded = Path('output/studio/graded.pdf')
+if graded.exists():
+    verify(graded,'青槐','望山镇',inspiration='9',observe='7',note='3')
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

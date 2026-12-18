@@ -1,5 +1,6 @@
 import { numericRows, optionsFor, legacyOption } from "./data";
 import type { Definition } from "./contracts";
+import { pricingProblem, spendable, totalCost } from "./pricing";
 import { evaluateDice, type Roller } from "./dice";
 
 export type Rules = Definition["rules"];
@@ -71,10 +72,7 @@ export function account(
   return draft.allocations?.[id] ?? {};
 }
 export function balance(rules: Rules, draft: Accounts, pool: PoolRule) {
-  return (
-    pool.budget -
-    Object.values(account(rules, draft, pool.id)).reduce((n, v) => n + v, 0)
-  );
+  return pool.budget - totalCost(pool, account(rules, draft, pool.id));
 }
 // An omitted list includes all future numeric records in the chosen table.
 export function limitFor(pool: PoolRule, skill: string) {
@@ -95,6 +93,8 @@ export function eligible(def: Definition, pool: PoolRule, record: string) {
 export function poolProblem(def: Definition, pool: Pool) {
   if (!pool.label.trim()) return "请填写点数池名称";
   const caption = "「" + pool.label + "」";
+  const issue = pricingProblem(pool);
+  if (issue) return caption + issue;
   const placed = def.pages.some((p) =>
     p.components.some((c) => c.type === "pool" && c.bind === pool.id),
   );
@@ -105,8 +105,13 @@ export function poolProblem(def: Definition, pool: Pool) {
   if (!placed && !pool.budget) return "";
   const skills = numericRows(def).filter((s) => eligible(def, pool, s.id));
   if (!skills.length) return "请为" + caption + "添加或勾选可分配的数值项";
-  const capacity = skills.reduce((n, s) => n + limitFor(pool, s.id), 0);
-  if (pool.spendAll && capacity < pool.budget)
+  if (!pool.spendAll) return "";
+  const capacity = spendable(
+    pool,
+    skills.map((s) => limitFor(pool, s.id)),
+    pool.budget,
+  );
+  if (capacity < pool.budget)
     return (
       caption +
       "必须用完 " +

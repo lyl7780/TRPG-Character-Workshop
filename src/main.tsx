@@ -20,6 +20,7 @@ import { Workshop, saveFile, linkedTab } from "./Workshop";
 const messages: Record<string, string> = {
   SAVE_REV_CONFLICT: "另一窗口已更新角色。请刷新后继续。",
   POOL_INSUFFICIENT: "剩余点数不足，已保留原分配。",
+  SAVE_PURCHASE_INVALID: "购点明细与锁定规则或投入不一致，请检查角色备份。",
   CHOICE_LIMIT: "已达选择上限，请先取消一项。",
   ALLOCATION_LIMIT: "超出此项的投入上限，已保留原分配。",
   ROLL_LOCKED: "已锁定这项掷骰，原结果不变。",

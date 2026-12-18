@@ -10,7 +10,8 @@ import {
   selectionKeys,
   type Picks,
 } from "./data";
-import type { Mod, Lock } from "./contracts";
+import type { Mod, Lock, Purchase } from "./contracts";
+import { costTo } from "./pricing";
 import { compileModifier } from "./formula";
 import { checkRequest, checkSave } from "./contracts";
 import type { Roller } from "./dice";
@@ -55,6 +56,7 @@ export type Draft = Accounts &
     node: string;
     path: string[];
     rolls: RollRecord[];
+    purchases?: Purchase[];
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
   };
@@ -108,10 +110,13 @@ export function project(
     for (const rule of rules.modifiers ?? []) {
       if (rule.target !== s.id) continue;
       const poolId = rule.pool ?? rules.pool.id;
+      const pool = pools.find((p) => p.id === poolId);
+      const ranks = account(rules, d, poolId)[s.id] ?? 0;
       const context = {
         base: s.base,
         bonus,
-        spent: account(rules, d, poolId)[s.id] ?? 0,
+        spent: ranks,
+        paid: pool ? costTo(pool, ranks) : 0,
         remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
         roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
       };
@@ -211,6 +216,55 @@ function move(m: Mod, d: Draft, port: string) {
   }
   throw Error("EVENT_LIMIT");
 }
+// Recheck each priced change against the locked MOD, including intermediate
+// balances. Retry receipts are deliberately absent from portable backups.
+function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
+  const priced = new Map(
+    poolRules(m.rules)
+      .filter((p) => p.pricing)
+      .map((pool) => [
+        pool.id,
+        {
+          pool,
+          amounts: new Map<string, number>(),
+          paid: 0,
+        },
+      ]),
+  );
+  const seen = new Set<string>();
+  let revision = 0;
+  for (const entry of d.purchases ?? []) {
+    const { target, from, to, delta, actionId } = entry;
+    const state = priced.get(entry.pool);
+    if (
+      !state ||
+      actionId === "__proto__" ||
+      seen.has(actionId) ||
+      entry.revision <= revision ||
+      entry.revision > d.revision ||
+      !numericIds.has(target) ||
+      !eligible(m, state.pool, target) ||
+      from !== (state.amounts.get(target) ?? 0) ||
+      from === to ||
+      to > limitFor(state.pool, target) ||
+      delta !== costTo(state.pool, to) - costTo(state.pool, from) ||
+      state.paid + delta > state.pool.budget
+    )
+      throw Error("SAVE_PURCHASE_INVALID");
+    revision = entry.revision;
+    seen.add(actionId);
+    state.paid += delta;
+    state.amounts.set(target, to);
+  }
+  for (const { pool, amounts, paid } of priced.values()) {
+    const ledger = account(m.rules, d, pool.id);
+    if (
+      paid !== pool.budget - balance(m.rules, d, pool) ||
+      [...amounts].some(([id, n]) => (ledger[id] ?? 0) !== n)
+    )
+      throw Error("SAVE_PURCHASE_INVALID");
+  }
+}
 export function verifyDraft(m: Mod, d: Draft) {
   if (
     !checkSave(d) ||
@@ -275,6 +329,7 @@ export function verifyDraft(m: Mod, d: Draft) {
     )
       throw Error("SAVE_ALLOCATION_INVALID");
   }
+  verifyPurchases(m, d, numericIds);
   const rules = rollRules(m.rules);
   const counts = new Map<string, number>();
   for (const item of d.rolls) {
@@ -349,6 +404,8 @@ export function dispatch(
     if (cached.signature !== signature) throw Error("ACTION_CONFLICT");
     return { draft: old, result: cached.result };
   }
+  if (old.purchases?.some((entry) => entry.actionId === req.actionId))
+    throw Error("ACTION_CONFLICT");
   if (req.expectedRevision !== old.revision) throw Error("SAVE_REV_CONFLICT");
   const d = structuredClone(old),
     { page } = current(m, d);
@@ -448,9 +505,20 @@ export function dispatch(
         pool === m.rules.pool.id
           ? d.ledger
           : ((d.allocations ??= {})[pool] ??= {});
-      if (amount > (ledger[target] ?? 0) + balance(m.rules, d, rule))
-        throw Error("POOL_INSUFFICIENT");
+      const from = ledger[target] ?? 0;
+      const delta = costTo(rule, amount) - costTo(rule, from);
+      if (delta > balance(m.rules, d, rule)) throw Error("POOL_INSUFFICIENT");
       if (amount > limitFor(rule, target)) throw Error("ALLOCATION_LIMIT");
+      if (rule.pricing && from !== amount)
+        (d.purchases ??= []).push({
+          actionId: req.actionId,
+          revision: d.revision + 1,
+          pool,
+          target,
+          from,
+          to: amount,
+          delta,
+        });
       ledger[target] = amount;
       break;
     }

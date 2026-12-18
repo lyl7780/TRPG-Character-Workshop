@@ -6,6 +6,7 @@ export function PointsInput({
   value,
   max,
   apply,
+  priced = false,
   locked = false,
   failed = false,
 }: {
@@ -13,6 +14,7 @@ export function PointsInput({
   value: number;
   max: number;
   apply: (n: number) => void;
+  priced?: boolean;
   locked?: boolean;
   failed?: boolean;
 }) {
@@ -39,7 +41,7 @@ export function PointsInput({
           max={max}
           step={1}
           inputMode="numeric"
-          aria-label={"给" + name + "分配点数"}
+          aria-label={"给" + name + (priced ? "购买等级" : "分配点数")}
           value={text ?? String(value)}
           aria-invalid={invalid}
           disabled={failed}
@@ -48,6 +50,7 @@ export function PointsInput({
             const raw = e.currentTarget.value;
             setText(raw);
             if (e.currentTarget.validity.badInput) return;
+            if (priced && raw === "") return;
             if (raw !== "" && !/^\d+$/.test(raw)) return;
             const n = Number(raw);
             if (n <= max && (n !== value || locked)) apply(n);
@@ -67,7 +70,7 @@ export function PointsInput({
         </button>
         <button
           aria-label={"给" + name + "分配至上限"}
-          title={"分配至 " + max + " 点"}
+          title={"分配至 " + max + (priced ? " 级" : " 点")}
           disabled={locked || failed || value === max}
           onClick={() => apply(max)}
         >
@@ -83,7 +86,7 @@ export function PointsInput({
       </div>
       {invalid && (
         <small role="alert">
-          请填 0 至 {max} 的整数，已保留 {value} 点
+          请填 0 至 {max} 的整数，已保留 {value} {priced ? "级" : "点"}
         </small>
       )}
     </div>

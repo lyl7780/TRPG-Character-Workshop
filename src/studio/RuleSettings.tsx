@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Plus, Dices, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { PointsInput } from "../PointsInput";
+import { affordable, costTo, spendable, totalCost } from "../pricing";
+import { RankPrice, SpendHint } from "../PriceDetails";
+import { PoolPricing } from "./PoolPricing";
 import {
   diceRange,
   eligible,
@@ -360,7 +363,8 @@ export function RollSettings({ p, change, id }: Props) {
 
 function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
   const [spent, set] = useState<Record<string, number>>({});
-  const left = pool.budget - Object.values(spent).reduce((a, b) => a + b, 0);
+  const left = pool.budget - totalCost(pool, spent);
+  const items = numericRows(p.def).filter((s) => eligible(p.def, pool, s.id));
   return (
     <div className="poolPreview">
       <div className="row">
@@ -374,29 +378,39 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
         </button>
       </div>
       <small>
-        只试算本池，调整预算、数值项范围或离开页面后清空，不写入角色。
+        只试算本池，调整预算、价格、数值项范围或离开页面后清空，不写入角色。
       </small>
-      {numericRows(p.def)
-        .filter((s) => eligible(p.def, pool, s.id))
-        .map((s) => {
-          const n = spent[s.id] ?? 0;
-          return (
-            <div key={s.id} className="previewItem">
-              <div>
-                <b>{numericLabel(p.def, s.id)}</b>
-                <small>
-                  基础 {s.base} ＋ 投入 {n} ＝ {s.base + n}
-                </small>
-              </div>
-              <PointsInput
-                value={n}
-                max={Math.min(n + left, limitFor(pool, s.id))}
-                name={numericLabel(p.def, s.id)}
-                apply={(v) => set((prev) => ({ ...prev, [s.id]: v }))}
-              />
+      {pool.pricing && (
+        <SpendHint
+          pool={pool}
+          left={left}
+          caps={items.map((s) => limitFor(pool, s.id))}
+          ranks={items.map((s) => spent[s.id] ?? 0)}
+        />
+      )}
+      {items.map((s) => {
+        const n = spent[s.id] ?? 0;
+        const cap = limitFor(pool, s.id);
+        return (
+          <div key={s.id} className="previewItem">
+            <div>
+              <b>{numericLabel(p.def, s.id)}</b>
+              <small>
+                基础 {s.base} ＋ {pool.pricing ? "等级" : "投入"} {n} ＝{" "}
+                {s.base + n}
+              </small>
+              <RankPrice pool={pool} rank={n} cap={cap} left={left} />
             </div>
-          );
-        })}
+            <PointsInput
+              value={n}
+              priced={!!pool.pricing}
+              max={affordable(pool, costTo(pool, n) + left, cap)}
+              name={numericLabel(p.def, s.id)}
+              apply={(v) => set((prev) => ({ ...prev, [s.id]: v }))}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -413,10 +427,10 @@ export function PoolSettings({ p, change, id }: Props) {
     tables.find((t) => t.id === (pool.table ?? tableId)) ?? tables[0];
   const skills = numericRows(p.def, pool.table);
   const enabled = skills.filter((s) => eligible(p.def, pool, s.id));
-  const capacity = enabled.reduce(
-    (total, s) => total + limitFor(pool, s.id),
-    0,
-  );
+  const caps = enabled.map((s) => limitFor(pool, s.id));
+  const capacity = pool.spendAll
+    ? spendable(pool, caps, pool.budget)
+    : pool.budget;
   function update(edit: (pool: PoolRule) => void) {
     change(({ def }) => {
       const r = def.rules;
@@ -424,6 +438,7 @@ export function PoolSettings({ p, change, id }: Props) {
         r.pool.id === id ? r.pool : r.extraPools!.find((p) => p.id === id)!;
       edit(pool);
       if (pool.targets) requireSpec(def, "0.2.3");
+      if (pool.pricing) requireSpec(def, "0.2.5");
     });
   }
   return (
@@ -487,6 +502,16 @@ export function PoolSettings({ p, change, id }: Props) {
           </select>
         </label>
       )}
+      <PoolPricing
+        pool={pool}
+        caps={caps}
+        apply={(pricing) =>
+          update((v) => {
+            if (pricing) v.pricing = pricing;
+            else delete v.pricing;
+          })
+        }
+      />
       <div className="row poolSettingsLine">
         <label className="studioCheck">
           <input
@@ -519,6 +544,7 @@ export function PoolSettings({ p, change, id }: Props) {
           key={JSON.stringify([
             id,
             pool.budget,
+            pool.pricing,
             pool.targets,
             skills.map((s) => s.id),
           ])}
@@ -562,7 +588,9 @@ export function PoolSettings({ p, change, id }: Props) {
             {pool.targets
               ? "只允许勾选的数值项。"
               : "默认包含以后新增的数值项。"}
-            每项上限留空时可分配到池内全部点数。
+            {pool.pricing
+              ? "上限按购买等级填写，留空时只受预算限制。"
+              : "每项上限留空时可分配到池内全部点数。"}
           </small>
           <div className="skillTargets">
             {skills.map((s) => {
@@ -660,7 +688,8 @@ export function PoolSettings({ p, change, id }: Props) {
         capacity < pool.budget && (
           <small role="alert">
             要求用完 {pool.budget} 点，当前最多能分配 {capacity}{" "}
-            点。请添加数值项、提高上限或调整总点数。
+            点。请调整预算、上限{pool.pricing ? "或购点价格" : "，或添加数值项"}
+            。
           </small>
         )
       )}

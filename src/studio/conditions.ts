@@ -39,7 +39,7 @@ function readAmount(text: string): Adjustment | undefined {
   if (/^-?\d+$/.test(text)) return { type: "fixed", value: text };
   const bound = /^min\((\d+),(.+)\)$/.exec(text);
   const match =
-    /^floor\((?:(roll|base|remaining|spent)|\((roll|base|remaining|spent)-(\d+)\))\/([1-9]\d*)\)(?:\*([1-9]\d*))?$/.exec(
+    /^floor\((?:(roll|base|remaining|spent|paid)|\((roll|base|remaining|spent|paid)-(\d+)\))\/([1-9]\d*)\)(?:\*([1-9]\d*))?$/.exec(
       bound?.[2] ?? text,
     );
   if (!match) return;
@@ -73,7 +73,7 @@ export function simpleRule(rule: Modifier): Simple | undefined {
         continue;
       }
       const match =
-        /^(roll|base|bonus|remaining|spent)(>=|<=|==|!=|>|<)(-?\d+)$/.exec(
+        /^(roll|base|bonus|remaining|spent|paid)(>=|<=|==|!=|>|<)(-?\d+)$/.exec(
           text.replace(/\s/g, ""),
         );
       if (!match) return;
@@ -138,7 +138,7 @@ export function writeSimple(rule: Modifier, draft: Simple) {
   compileModifier({ ...rule, ...next });
   return next;
 }
-export type MetricLabels = Record<Metric, string>;
+export type MetricLabels = Record<Metric, string> & { spentUnit?: "级" | "点" };
 export function describeSimple(simple: Simple, labels: MetricLabels) {
   const { clauses, amount: a } = simple;
   const conditions = clauses
@@ -160,7 +160,9 @@ export function describeSimple(simple: Simple, labels: MetricLabels) {
           ? labels[a.metric] +
             "每满 " +
             Number(a.every) +
-            " 点增加 " +
+            (a.metric === "spent" && labels.spentUnit === "级"
+              ? " 级增加 "
+              : " 点增加 ") +
             Number(a.rate) +
             " 点"
           : labels[a.metric] +

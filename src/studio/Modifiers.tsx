@@ -1,5 +1,6 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 import { useState } from "react";
+import { affordable, costTo, spendable, usesPaid } from "../pricing";
 import { Plus, Trash2 } from "lucide-react";
 import {
   type Change,
@@ -62,19 +63,24 @@ function RuleEditor({
   const rollMax = rolls.length ? rollMaximum(source.expression) : 0;
   const maximum =
     pool && eligible(p.def, pool, rule.target)
-      ? limitFor(pool, rule.target)
+      ? affordable(pool, pool.budget, limitFor(pool, rule.target))
       : 0;
   const points = Math.min(spent, maximum);
-  let availableOther = 0;
-  if (pool) {
-    for (const row of numbers) {
-      if (availableOther >= pool.budget - points) break;
-      if (row.id !== rule.target && eligible(p.def, pool, row.id))
-        availableOther += limitFor(pool, row.id);
-    }
-    availableOther = Math.min(availableOther, pool.budget - points);
-  }
-  const elsewhere = Math.min(availableOther, other);
+  const paid = pool ? costTo(pool, points) : 0;
+  const rest = (pool?.budget ?? 0) - paid;
+  const caps = pool
+    ? numbers
+        .filter(
+          (row) => row.id !== rule.target && eligible(p.def, pool, row.id),
+        )
+        .map((row) => limitFor(pool, row.id))
+    : [];
+  const availableOther = pool ? spendable(pool, caps, rest) : 0;
+  const requested = Math.min(availableOther, other);
+  const elsewhere =
+    pool?.pricing && requested < availableOther
+      ? spendable(pool, caps, requested)
+      : requested;
   const bonus = rules.effects
     .filter(
       (e) => optionKey(e.field!, e.source) === test && e.target === rule.target,
@@ -84,22 +90,28 @@ function RuleEditor({
     roll: Math.min(roll, rollMax),
     base: skill?.base ?? 0,
     spent: points,
-    remaining: (pool?.budget ?? 0) - points - elsewhere,
+    paid,
+    remaining: rest - elsewhere,
     bonus,
   };
   const rollLabel = p.def.model.fields.find(
     (f) => f.id === source.target,
   )?.label;
   const labels: MetricLabels = {
+    spentUnit: pool?.pricing ? "级" : "点",
     roll: rolls.length && rollLabel ? "骰点 · " + rollLabel : "骰点",
-    spent: pool ? "本项投入 · " + pool.label : "本项投入",
+    spent: pool
+      ? (pool.pricing ? "本项等级 · " : "本项投入 · ") + pool.label
+      : "本项投入",
     remaining: pool ? "余额 · " + pool.label : "点数池余额",
+    paid: pool ? "本项花费 · " + pool.label : "本项花费",
     base: "基础值",
     bonus: "选项加值",
   };
   const available: Metric[] = [];
   if (rolls.length) available.push("roll");
   if (maximum) available.push("spent");
+  if (maximum && (pool?.pricing || usesPaid(rule))) available.push("paid");
   if (pool?.budget) available.push("remaining");
   available.push("base");
   if (rules.effects.some((e) => e.target === rule.target))
@@ -114,6 +126,7 @@ function RuleEditor({
       if (!item.pool) delete item.pool;
       if (!item.rollTarget) delete item.rollTarget;
       if (item.pool || item.rollTarget) requireSpec(next.def, "0.2.3");
+      if (usesPaid(item)) requireSpec(next.def, "0.2.5");
     });
   }
   function result() {
@@ -286,7 +299,7 @@ function RuleEditor({
             />
           </label>
           <label>
-            模拟投入
+            {pool?.pricing ? "模拟等级" : "模拟投入"}
             <input
               type="number"
               disabled={!maximum}
@@ -302,13 +315,13 @@ function RuleEditor({
           </label>
           {pool && (
             <label>
-              同池其他投入
+              {pool.pricing ? "同池其他花费" : "同池其他投入"}
               <input
                 type="number"
                 min={0}
                 max={availableOther}
                 disabled={!availableOther}
-                value={elsewhere}
+                value={requested}
                 onChange={(e) =>
                   setOther(
                     Math.max(
@@ -326,9 +339,21 @@ function RuleEditor({
           {source.skill === rule.target && rolls.length > 0 && (
             <> · 绑定骰点 {rolled}</>
           )}
+          {pool?.pricing && (
+            <>
+              {" "}
+              · 本项 {points} 级花费 {paid} 点
+            </>
+          )}
           {pool && <> · 剩余 {inputs.remaining}</>}
           。仅试算当前选项、所选的骰点和点数池及本条加值。
         </small>
+        {requested !== elsewhere && (
+          <small className="priceShort">
+            其他项无法正好花费 {requested} 点，本次按可分配的 {elsewhere}{" "}
+            点试算。
+          </small>
+        )}
       </div>
     </div>
   );
@@ -354,7 +379,7 @@ export function Modifiers(props: Props) {
               const hasPoints =
                 pool &&
                 eligible(next.def, pool, target) &&
-                limitFor(pool, target) >= 2;
+                affordable(pool, pool.budget, limitFor(pool, target)) >= 2;
               (next.def.rules.modifiers ??= []).push({
                 id,
                 target,
