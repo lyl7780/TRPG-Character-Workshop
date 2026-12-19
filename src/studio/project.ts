@@ -26,6 +26,9 @@ import {
 } from "../contracts";
 import { loadMod, readArchive, validate } from "../loader";
 import { pricingAllowed } from "../pricing";
+import { cardFeaturesAllowed, requirementIssues } from "../characterTests";
+import { sheetIssues } from "../characterSheet";
+import { branchIssues, forward } from "../routes";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -45,6 +48,7 @@ export function requireSpec(
 export const kind = {
   page: "展示页面",
   notice: "流程说明",
+  branch: "条件分支",
   validate: "完成校验",
   repair: "修复问题",
   end: "创建完成",
@@ -54,6 +58,8 @@ export const ports: Record<string, string> = {
   back: "返回",
   edit: "修改",
   pass: "通过",
+  yes: "满足",
+  no: "不满足",
   fail: "未通过",
   done: "复查",
   cancel: "返回调整",
@@ -79,7 +85,7 @@ export function acceptsLink(port: string, type: Node["type"]) {
 export const title = (def: Definition, n: Node) =>
   n.type === "page"
     ? def.pages.find((p) => p.id === n.page)?.title || n.id
-    : n.type === "notice"
+    : n.type === "notice" || n.type === "branch"
       ? n.title || n.id
       : kind[n.type];
 export const uid = (prefix: string) =>
@@ -99,12 +105,57 @@ export function mainPath(def: Definition) {
     path.push(n);
     if (n.type === "page" || n.type === "notice") id = n.out.confirm;
     else if (n.type === "validate") id = n.out.pass;
+    else if (n.type === "branch") id = n.out.yes;
     else break;
   }
   return path;
 }
 
+// Put both arms beside one another and delay each join until its longest
+// incoming path is placed. The compact grid remains available for partial
+// cycles and very large drafts outside the coordinate range.
+function arrangeBranches(def: Definition) {
+  const nodes = new Map(def.flows.nodes.map((n) => [n.id, n]));
+  const incoming = new Map(def.flows.nodes.map((n) => [n.id, 0]));
+  for (const node of nodes.values())
+    for (const id of forward(node)) {
+      if (nodes.has(id)) incoming.set(id, incoming.get(id)! + 1);
+    }
+  const pending = [def.flows.start],
+    depth = new Map<string, number>([[def.flows.start, 0]]);
+  const columns: Node[][] = [];
+  for (const id of pending) {
+    const node = nodes.get(id);
+    if (!node || incoming.get(id)) return;
+    const rank = depth.get(id)!;
+    (columns[rank] ??= []).push(node);
+    for (const dest of forward(node)) {
+      if (!nodes.has(dest)) continue;
+      depth.set(dest, Math.max(depth.get(dest) ?? 0, rank + 1));
+      incoming.set(dest, incoming.get(dest)! - 1);
+      if (!incoming.get(dest)) pending.push(dest);
+    }
+  }
+  const extra = def.flows.nodes.filter((n) => !pending.includes(n.id));
+  if (extra.length) columns.push(extra);
+  const lanes = Math.max(2, ...columns.map((c) => c.length));
+  if (columns.length > 47 || lanes > 65) return;
+  const points: Record<string, Point> = {};
+  columns.forEach((col, i) =>
+    col.forEach((n, j) => {
+      points[n.id] = {
+        x: 42 + i * 254,
+        y: 98 + (j + (lanes - col.length) / 2) * 176,
+      };
+    }),
+  );
+  return points;
+}
 export function arrange(def: Definition) {
+  if (def.flows.nodes.some((n) => n.type === "branch")) {
+    const points = arrangeBranches(def);
+    if (points) return points;
+  }
   const path = mainPath(def);
   const nodes = [...path, ...def.flows.nodes.filter((n) => !path.includes(n))];
   return Object.fromEntries(
@@ -173,6 +224,10 @@ export function addNode(p: Project, type: Node["type"], id = uid("step")) {
         body: "",
         out: { confirm: "" },
       });
+      break;
+    case "branch":
+      requireSpec(d, "0.2.8");
+      nodes.push({ id, type, title: "条件分支", out: { yes: "", no: "" } });
       break;
     case "validate":
       nodes.push({
@@ -304,7 +359,13 @@ function checkFiles(def: Definition) {
   return files;
 }
 export type Panel =
-  "工程信息" | "车卡流程" | "页面布局" | "计算与条件" | "规则数据" | "PDF 映射";
+  | "工程信息"
+  | "车卡流程"
+  | "页面布局"
+  | "计算与条件"
+  | "规则数据"
+  | "成卡展示"
+  | "PDF 映射";
 export type Destination = {
   panel: Panel;
   node?: string;
@@ -390,8 +451,15 @@ export function inspectProject(d: Definition): ProjectIssue[] {
   }
   if (d.pdf.mode === "editable" && !d.pdf.bindings.length)
     note("请至少绑定一个 PDF 字段", "PDF 映射");
+  for (const issue of sheetIssues(d))
+    note(issue.message, "成卡展示", { anchor: "sheet:" + issue.id });
+  for (const issue of requirementIssues(d))
+    note(issue.message, "计算与条件", { anchor: "requirement:" + issue.id });
 
   const nodes = new Map(f.nodes.map((n) => [n.id, n]));
+  const branching = f.nodes.some((n) => n.type === "branch");
+  for (const issue of branchIssues(d))
+    note(issue.message, "车卡流程", { node: issue.node });
   const path = mainPath(d);
   const main = new Set(path);
   const reachable = new Set([f.start]);
@@ -441,7 +509,11 @@ export function inspectProject(d: Definition): ProjectIssue[] {
   // A missing main exit already explains why the rest of the route cannot be
   // reached. Show detached branches once the author has connected that exit.
   for (const n of path.at(-1)?.type === "end" ? f.nodes : []) {
-    if ((n.type === "page" || n.type === "notice") && !main.has(n))
+    if (
+      !branching &&
+      (n.type === "page" || n.type === "notice") &&
+      !main.has(n)
+    )
       note("主流程缺少页面「" + title(d, n) + "」", "车卡流程", { node: n.id });
     else if (!reachable.has(n.id))
       flow(n, "没有连接到入口，请接入流程或删除该节点");
@@ -625,6 +697,7 @@ export function packProject(p: Project) {
     !validDraft(def) ||
     !pricingAllowed(def) ||
     !budgetsAllowed(def) ||
+    !cardFeaturesAllowed(def) ||
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
     (def.rules.inactivePool &&
@@ -678,6 +751,8 @@ export function unpackProject(data: Uint8Array): Project {
   if (!referencesAllowed(def))
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
   if (!budgetsAllowed(def)) throw Error("骰点预算需要规约 0.2.7");
+  if (!cardFeaturesAllowed(def))
+    throw Error("成卡展示、校验与条件分支需要规约 0.2.8");
   const layout = arrange(def);
   for (const n of def.flows.nodes) {
     const pos = input.layout?.[n.id];

@@ -99,10 +99,24 @@ export async function organize(id: string, change: Partial<Organizer>) {
 
 function entry(m: Mod): Entry {
   const { name, description, license } = m.manifest;
-  const steps = editRoute(m).map(({ id, title }) => ({
-    node: id,
-    label: title,
-  }));
+  const steps = m.flows.nodes.some((n) => n.type === "branch")
+    ? m.flows.nodes.flatMap((n) =>
+        n.type === "page" || n.type === "notice"
+          ? [
+              {
+                node: n.id,
+                label:
+                  n.type === "notice"
+                    ? n.title
+                    : m.pages.find((p) => p.id === n.page)!.title,
+              },
+            ]
+          : [],
+      )
+    : editRoute(m).map(({ id, title }) => ({
+        node: id,
+        label: title,
+      }));
   return { ...m.lock, name, description, license, steps };
 }
 export async function installedTemplates() {

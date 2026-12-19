@@ -774,3 +774,29 @@ footer svg {
 .choicePanel .option span {
   white-space: pre-wrap;
 }
+.checkReview {
+  padding: 14px 16px;
+  border: 1px solid #665033;
+  border-radius: 10px;
+  background: #2b261f;
+  color: #eac383;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  margin: 18px 0;
+}
+.checkReview > div {
+  margin-top: 10px;
+  color: #e9edf4;
+}
+.checkReview .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.checkReview .row button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+  min-height: 36px;
+  font-size: 14px;
+  padding: 5px 10px;
+}

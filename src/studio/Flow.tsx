@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   AppWindow,
+  GitBranch,
   BookOpen,
   ShieldCheck,
   Check,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import {
   type Project,
+  type Destination,
   type Change,
   type Point,
   type Node,
@@ -37,14 +39,18 @@ import {
 } from "./project";
 import { GraphLinks, width, height, type Link } from "./GraphLinks";
 import { poolRules } from "../mechanics";
+import { CharacterCondition } from "./CharacterCondition";
+import { testLabel } from "../characterTests";
 const symbols = {
   page: AppWindow,
   notice: BookOpen,
+  branch: GitBranch,
   validate: ShieldCheck,
   repair: RotateCw,
   end: Check,
 };
 export function Flow({
+  go,
   p,
   change,
   selectPage,
@@ -52,6 +58,7 @@ export function Flow({
   select,
 }: {
   p: Project;
+  go: (target: Destination) => void;
   change: Change;
   selectPage: (id: string) => void;
   selected: string;
@@ -413,9 +420,11 @@ export function Flow({
               <i />
               前进
               <i />
-              通过
+              {nodes.some((n) => n.type === "branch") ? "满足 / 通过" : "通过"}
               <i />
-              未通过
+              {nodes.some((n) => n.type === "branch")
+                ? "不满足 / 未通过"
+                : "未通过"}
               <i />
               返回
               <span className="space" />
@@ -513,9 +522,69 @@ export function Flow({
                 </label>
               </>
             )}
+            {active.type === "branch" && (
+              <>
+                <label>
+                  分支标题
+                  <input
+                    maxLength={100}
+                    value={active.title}
+                    onChange={(e) =>
+                      change((p) => {
+                        const node = p.def.flows.nodes.find(
+                          (n) => n.id === active.id,
+                        );
+                        if (node?.type === "branch")
+                          node.title = e.target.value;
+                      })
+                    }
+                  />
+                </label>
+                <CharacterCondition
+                  d={d}
+                  value={active.when}
+                  caption="分支条件"
+                  optional="选择判断项目"
+                  set={(test) =>
+                    change((p) => {
+                      const node = p.def.flows.nodes.find(
+                        (n) => n.id === active.id,
+                      );
+                      if (node?.type === "branch") {
+                        if (test) node.when = test;
+                        else delete node.when;
+                      }
+                    })
+                  }
+                />
+                <small>
+                  {active.when
+                    ? testLabel(d, active.when) +
+                      " 时走「满足」出口，其余情况走「不满足」。"
+                    : "使用此前页面中的数据决定接下来显示的页面。"}
+                </small>
+                <small>
+                  切换路线后，未经过页面的数据保留在存档中，暂停计入结果。
+                </small>
+              </>
+            )}
             {active.type === "validate" && (
               <>
                 <h4>通过条件</h4>
+                {(d.rules.validation.checks ?? []).map((check) => (
+                  <small key={check.id}>
+                    <Check />
+                    {check.when ? "当" + testLabel(d, check.when) + "时，" : ""}
+                    {testLabel(d, check.test)}
+                  </small>
+                ))}
+                <button
+                  onClick={() =>
+                    go({ panel: "计算与条件", anchor: "requirements" })
+                  }
+                >
+                  设置成卡校验
+                </button>
                 {d.model.fields
                   .filter((f) => f.required)
                   .map((f) => (
@@ -537,10 +606,33 @@ export function Flow({
               </>
             )}
             {active.type === "end" && (
-              <p>
-                通过校验后，玩家可以保存角色
-                {d.pdf.mode === "editable" ? "并导出 PDF" : ""}。
-              </p>
+              <>
+                <p>
+                  通过校验后，玩家可以保存角色
+                  {d.pdf.mode === "editable" ? "并导出 PDF" : ""}。
+                </p>
+                <div className="nodeActions">
+                  <small>
+                    {d.model.sheet
+                      ? "自定义角色卡 · " +
+                        d.model.sheet.sections.length +
+                        " 个分组"
+                      : "使用通用总览"}
+                  </small>
+                  <button onClick={() => go({ panel: "成卡展示" })}>
+                    <LayoutGrid />
+                    编辑成卡展示
+                  </button>
+                  <button
+                    onClick={() =>
+                      go({ panel: "计算与条件", anchor: "requirements" })
+                    }
+                  >
+                    <ShieldCheck />
+                    设置成卡校验
+                  </button>
+                </div>
+              </>
             )}
             {outputs.length > 0 && (
               <>

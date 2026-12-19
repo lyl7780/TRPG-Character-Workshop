@@ -487,5 +487,602 @@
         ]
       }
     ]
+  },
+  "characterCard": {
+    "name": "成卡展示",
+    "description": "为航行者制作一张双栏角色卡。选择领航员时，需要满足辨向要求，并显示专属的航行笔记。",
+    "nameField": "name",
+    "subtitleField": "role",
+    "fields": [
+      {
+        "id": "name",
+        "label": "角色名",
+        "type": "text",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "role",
+        "label": "船上职务",
+        "type": "choice",
+        "table": "posts",
+        "required": true
+      },
+      {
+        "id": "item",
+        "label": "随身物品",
+        "type": "text",
+        "limit": 200,
+        "required": false
+      },
+      {
+        "id": "morale",
+        "label": "士气骰点",
+        "type": "roll",
+        "required": true
+      },
+      {
+        "id": "notes",
+        "label": "航行笔记",
+        "type": "text",
+        "limit": 500,
+        "required": false
+      }
+    ],
+    "tables": [
+      {
+        "id": "posts",
+        "name": "船上职务",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "pilot",
+            "name": "领航员",
+            "description": "观察潮汐，带领船只通过暗礁。辨向至少为 3。"
+          },
+          {
+            "id": "keeper",
+            "name": "记录员",
+            "description": "记录沿途的岛屿和遇到的人。"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "航行本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "navigate",
+            "name": "辨向",
+            "base": 1,
+            "description": "借助星位判断方向。"
+          },
+          {
+            "id": "repair",
+            "name": "修补",
+            "base": 0,
+            "description": "修补船帆与索具。"
+          },
+          {
+            "id": "listen",
+            "name": "聆听",
+            "base": 1,
+            "description": "分辨风浪中的响动。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "wind",
+          "target": "morale",
+          "expression": "1d6",
+          "rerolls": 1,
+          "keep": "highest"
+        }
+      ],
+      "pools": [
+        {
+          "id": "learning",
+          "table": "skills",
+          "label": "研习点",
+          "budget": 4,
+          "spendAll": true
+        }
+      ],
+      "effects": [],
+      "validation": {
+        "id": "required",
+        "checks": [
+          {
+            "id": "pilotCheck",
+            "when": {
+              "type": "option",
+              "source": "role",
+              "table": "posts",
+              "row": "pilot",
+              "expected": true
+            },
+            "test": {
+              "type": "record",
+              "source": "navigate",
+              "op": "gte",
+              "value": 3
+            },
+            "message": "领航员的辨向至少需要 3 点。请调整研习点或更换职务。"
+          }
+        ]
+      }
+    },
+    "pages": [
+      {
+        "id": "sign",
+        "title": "登船登记",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "role"
+          },
+          {
+            "type": "input",
+            "bind": "item"
+          },
+          {
+            "type": "roll",
+            "bind": "morale"
+          }
+        ]
+      },
+      {
+        "id": "learn",
+        "title": "航行训练",
+        "components": [
+          {
+            "type": "pool",
+            "bind": "learning"
+          },
+          {
+            "type": "input",
+            "bind": "notes"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对行装",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "profile",
+          "title": "船员档案",
+          "layout": "list",
+          "hideEmpty": true,
+          "details": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name",
+              "label": "姓名"
+            },
+            {
+              "kind": "field",
+              "source": "role"
+            },
+            {
+              "kind": "field",
+              "source": "item"
+            }
+          ]
+        },
+        {
+          "id": "skills",
+          "title": "航行本领",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        },
+        {
+          "id": "history",
+          "title": "登船记录",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "morale",
+              "label": "出发士气"
+            },
+            {
+              "kind": "pool",
+              "source": "learning"
+            }
+          ]
+        },
+        {
+          "id": "guide",
+          "title": "领航手记",
+          "layout": "list",
+          "when": {
+            "type": "option",
+            "source": "role",
+            "table": "posts",
+            "row": "pilot",
+            "expected": true
+          },
+          "note": "在落潮前确认返航的水道。",
+          "hideEmpty": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "notes"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "branchJourney": {
+    "name": "条件分支",
+    "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",
+    "nameField": "name",
+    "subtitleField": "path",
+    "fields": [
+      {
+        "id": "name",
+        "label": "角色名",
+        "type": "text",
+        "limit": 60,
+        "required": true
+      },
+      {
+        "id": "path",
+        "label": "旅行路线",
+        "type": "choice",
+        "table": "routes",
+        "required": true
+      },
+      {
+        "id": "hillNote",
+        "label": "山路标记",
+        "type": "text",
+        "limit": 100,
+        "required": true
+      },
+      {
+        "id": "hillDie",
+        "label": "山路骰点",
+        "type": "roll",
+        "required": true
+      },
+      {
+        "id": "tools",
+        "label": "携带工具",
+        "type": "choice",
+        "table": "toolsList",
+        "required": true
+      },
+      {
+        "id": "channel",
+        "label": "渡口名称",
+        "type": "text",
+        "limit": 100,
+        "required": true
+      },
+      {
+        "id": "waterDie",
+        "label": "水路骰点",
+        "type": "roll",
+        "required": true
+      }
+    ],
+    "tables": [
+      {
+        "id": "routes",
+        "name": "旅途选择",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "hill",
+            "name": "山路",
+            "description": "翻越山岭，选择一件攀登工具。"
+          },
+          {
+            "id": "river",
+            "name": "水路",
+            "description": "乘船顺流而下，安排操舟训练。"
+          }
+        ]
+      },
+      {
+        "id": "toolsList",
+        "name": "攀登工具",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "rope",
+            "name": "绳索",
+            "description": "攀登加 2。"
+          },
+          {
+            "id": "lamp",
+            "name": "提灯",
+            "description": "在夜间辨认路标。"
+          }
+        ]
+      },
+      {
+        "id": "abilities",
+        "name": "旅途本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "climb",
+            "name": "攀登",
+            "description": "跨过崎岖的山路。",
+            "base": 1
+          },
+          {
+            "id": "rowBoat",
+            "name": "操舟",
+            "description": "控制船只的方向。",
+            "base": 1
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "hillTest",
+          "target": "hillDie",
+          "expression": "2d6",
+          "numericTarget": "climb"
+        },
+        {
+          "id": "waterTest",
+          "target": "waterDie",
+          "expression": "1d8",
+          "numericTarget": "rowBoat"
+        }
+      ],
+      "pools": [
+        {
+          "id": "riverPool",
+          "label": "训练点",
+          "table": "abilities",
+          "budget": 2,
+          "targets": [
+            {
+              "record": "rowBoat"
+            }
+          ],
+          "spendAll": true
+        }
+      ],
+      "effects": [
+        {
+          "source": "rope",
+          "field": "tools",
+          "target": "climb",
+          "add": 2
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "common",
+        "title": "选择路线",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "path"
+          }
+        ]
+      },
+      {
+        "id": "summit",
+        "title": "翻越山岭",
+        "components": [
+          {
+            "type": "input",
+            "bind": "hillNote"
+          },
+          {
+            "type": "choice",
+            "bind": "tools"
+          },
+          {
+            "type": "roll",
+            "bind": "hillDie"
+          }
+        ]
+      },
+      {
+        "id": "cross",
+        "title": "沿河而行",
+        "components": [
+          {
+            "type": "input",
+            "bind": "channel"
+          },
+          {
+            "type": "roll",
+            "bind": "waterDie"
+          },
+          {
+            "type": "pool",
+            "bind": "riverPool"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对旅途",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "flows": {
+      "id": "create",
+      "start": "begin",
+      "nodes": [
+        {
+          "id": "begin",
+          "type": "page",
+          "page": "common",
+          "out": {
+            "confirm": "fork"
+          }
+        },
+        {
+          "id": "fork",
+          "type": "branch",
+          "title": "是否走山路",
+          "when": {
+            "type": "option",
+            "source": "path",
+            "table": "routes",
+            "row": "hill",
+            "expected": true
+          },
+          "out": {
+            "yes": "high",
+            "no": "low"
+          }
+        },
+        {
+          "id": "high",
+          "type": "page",
+          "page": "summit",
+          "out": {
+            "back": "begin",
+            "confirm": "join"
+          }
+        },
+        {
+          "id": "low",
+          "type": "page",
+          "page": "cross",
+          "out": {
+            "back": "begin",
+            "confirm": "join"
+          }
+        },
+        {
+          "id": "join",
+          "type": "page",
+          "page": "review",
+          "out": {
+            "back": "high",
+            "confirm": "finish"
+          }
+        },
+        {
+          "id": "finish",
+          "type": "end",
+          "result": "created"
+        }
+      ]
+    },
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hill",
+          "title": "山间行装",
+          "layout": "list",
+          "when": {
+            "type": "option",
+            "source": "path",
+            "table": "routes",
+            "row": "hill",
+            "expected": true
+          },
+          "items": [
+            {
+              "kind": "field",
+              "source": "hillNote"
+            },
+            {
+              "kind": "field",
+              "source": "tools"
+            },
+            {
+              "kind": "field",
+              "source": "hillDie"
+            }
+          ]
+        },
+        {
+          "id": "water",
+          "title": "河道手记",
+          "layout": "list",
+          "when": {
+            "type": "option",
+            "source": "path",
+            "table": "routes",
+            "row": "hill",
+            "expected": false
+          },
+          "items": [
+            {
+              "kind": "field",
+              "source": "channel"
+            },
+            {
+              "kind": "field",
+              "source": "waterDie"
+            },
+            {
+              "kind": "pool",
+              "source": "riverPool"
+            }
+          ]
+        },
+        {
+          "id": "attributes",
+          "title": "旅途本领",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "abilities"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

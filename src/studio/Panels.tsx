@@ -1,5 +1,6 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 export { Data } from "./RuleData";
+import { Requirements } from "./CharacterCondition";
 import { Modifiers } from "./Modifiers";
 import { Plus, Trash2, ChevronRight } from "lucide-react";
 import { rollRules, poolRules } from "../mechanics";
@@ -161,6 +162,7 @@ export function Rules({ p, change }: Props) {
   return (
     <div className="studioForm">
       <h2>计算与条件</h2>
+      <Requirements p={p} change={change} />
       <p>掷骰与点数池也可在页面组件中直接编辑，两处共用同一份设置。</p>
       {rollRules(r).map((rule) => (
         <div

@@ -8,8 +8,8 @@ export const width = 184,
 
 const isReturn = (port: string) => ["back", "edit", "cancel"].includes(port);
 function portColor(k: string) {
-  if (k === "pass") return "#80d6ba";
-  if (k === "fail") return "#e6b868";
+  if (k === "pass" || k === "yes") return "#80d6ba";
+  if (k === "fail" || k === "no") return "#e6b868";
   return isReturn(k) ? "#899db9" : "#85bbef";
 }
 function hitNode(x: number, y: number) {
@@ -26,15 +26,17 @@ function route(a: Point, b: Point, k: string) {
   const returning = isReturn(k),
     color = portColor(k);
   let points: number[][], label: number[];
-  if (returning && Math.abs(dy) < 80) {
+  if (returning && Math.abs(dy) < 110 && Math.abs(dx) > width) {
+    const bottom = dy < 0 && Math.abs(dy) > 75 && Math.abs(dx) > width * 1.5;
     const top = Math.max(14, Math.min(a.y, b.y) - 36);
+    const lane = bottom ? Math.max(a.y, b.y) + height + 40 : top;
     points = [
-      [x, a.y],
-      [x, top],
-      [X, top],
-      [X, b.y],
+      [x, a.y + (bottom ? height : 0)],
+      [x, lane],
+      [X, lane],
+      [X, b.y + (bottom ? height : 0)],
     ];
-    label = [(x + X) / 2, top];
+    label = [(x + X) / 2, lane];
   } else if (returning && Math.abs(dx) < 90) {
     const right = Math.max(a.x, b.x) + width + 40;
     points = [
@@ -61,13 +63,15 @@ function route(a: Point, b: Point, k: string) {
   } else {
     const sign = Math.sign(dx) || 1;
     const mid = (x + X) / 2;
+    const offset = k === "yes" ? -16 : k === "no" ? 16 : 0;
+    const toOffset = dy === 0 ? 0 : dy > 0 ? -15 : 15;
     points = [
-      [x + (sign * width) / 2, y],
-      [mid, y],
-      [mid, Y],
-      [X - (sign * width) / 2, Y],
+      [x + (sign * width) / 2, y + offset],
+      [mid, y + offset],
+      [mid, Y + toOffset],
+      [X - (sign * width) / 2, Y + toOffset],
     ];
-    label = [mid, (y + Y) / 2];
+    label = [mid, (y + Y + offset + toOffset) / 2];
   }
   return { points, label, color, returning };
 }
@@ -114,6 +118,8 @@ export type Link = { source: string; port: string };
 function freePort(pos: Point, port: string) {
   if (port === "back" || port === "edit") return [pos.x + width / 2, pos.y];
   if (port === "fail") return [pos.x + 60, pos.y + height];
+  if (port === "yes" || port === "no")
+    return [pos.x + width, pos.y + height / 2 + (port === "yes" ? -16 : 16)];
   if (port === "cancel") return [pos.x + width, pos.y + 22];
   return [pos.x + width, pos.y + height / 2];
 }

@@ -1,4 +1,5 @@
-import type { Mod } from "../contracts";
+import type { Definition, Mod } from "../contracts";
+import { encodePart } from "../wire";
 import { numericLabel, selection } from "../data";
 import { randomFace, type Roller } from "../dice";
 import { create, dispatch, type Action, type Draft } from "../engine";
@@ -29,6 +30,7 @@ export type Trial = {
 };
 export type Sample = {
   trial: Trial;
+  cardData?: string;
   labels: Map<string, string>;
   costs: ReturnType<typeof costs>;
 };
@@ -201,6 +203,8 @@ function labels(mod: Mod, t: Trial) {
 function costs(mod: Mod, trial: Trial) {
   const costs = new Map<string, { label: string; value: number }>();
   for (const pool of poolRules(mod.rules)) {
+    const route = trial.draft.snapshot.route;
+    if (route && !route.pools.includes(pool.id)) continue;
     if (pool.budgetRoll)
       costs.set(pool.id + ":budget:", {
         label: pool.label + " · 预算",
@@ -222,8 +226,33 @@ function costs(mod: Mod, trial: Trial) {
   }
   return costs;
 }
+// Layout edits can reuse an accepted final trial without running any actions.
+// Invalidate its preview on data, rule or path edits. Use the canonical public
+// array format for comparison with Studio's editable primary account.
+function cardData(d: Definition) {
+  return JSON.stringify([
+    d.model.fields,
+    encodePart(d, "tables"),
+    encodePart(d, "rules"),
+    d.pages,
+    d.flows,
+  ]);
+}
+export function previewDraft(d: Definition, sample?: Sample) {
+  return sample?.cardData && cardData(d) === sample.cardData
+    ? sample.trial.draft
+    : undefined;
+}
 export function remember(mod: Mod, trial: Trial): Sample {
-  return { trial, labels: labels(mod, trial), costs: costs(mod, trial) };
+  const complete = mod.flows.nodes.some(
+    (n) => n.type === "end" && n.id === trial.draft.node,
+  );
+  return {
+    trial,
+    labels: labels(mod, trial),
+    costs: costs(mod, trial),
+    ...(complete ? { cardData: cardData(mod) } : {}),
+  };
 }
 function compare(mod: Mod, sample: Sample, trial: Trial) {
   const current = labels(mod, trial);

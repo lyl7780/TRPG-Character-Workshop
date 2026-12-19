@@ -59,6 +59,7 @@ const specVersions = [
   "0.2.5",
   "0.2.6",
   "0.2.7",
+  "0.2.8",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -66,6 +67,81 @@ export const supports = (version: unknown, minimum: Spec) =>
 export const usesTables = (version: unknown) => supports(version, "0.2.4");
 export const maxTiers = 32;
 const positive = T.Integer({ minimum: 1, maximum: 10000 });
+// Conditions are data, evaluated on a read-only character snapshot. Selected
+// records always include their table because row IDs are local to that table.
+const comparison = T.Union([
+  T.Literal("gte"),
+  T.Literal("gt"),
+  T.Literal("eq"),
+  T.Literal("ne"),
+  T.Literal("lte"),
+  T.Literal("lt"),
+]);
+const test = T.Union([
+  obj({ type: T.Literal("filled"), source: id, expected: T.Boolean() }),
+  obj({
+    type: T.Literal("option"),
+    source: id,
+    table: id,
+    row: id,
+    expected: T.Boolean(),
+  }),
+  obj({
+    type: T.Union([
+      T.Literal("record"),
+      T.Literal("roll"),
+      T.Literal("remaining"),
+    ]),
+    source: id,
+    op: comparison,
+    value: T.Integer({ minimum: -1000000000, maximum: 1000000000 }),
+  }),
+]);
+export type CharacterTest = Static<typeof test>;
+const checks = T.Optional(
+  T.Array(
+    obj({
+      id,
+      when: T.Optional(test),
+      test,
+      message: T.String({ minLength: 1, maxLength: 300 }),
+    }),
+    { minItems: 1, maxItems: 40 },
+  ),
+);
+const caption = T.String({ minLength: 1, maxLength: 100 });
+const flag = T.Optional(T.Literal(true));
+const sheetEntry = T.Union([
+  obj({ kind: T.Literal("field"), source: id, label: T.Optional(caption) }),
+  obj({
+    kind: T.Literal("record"),
+    source: id,
+    label: T.Optional(caption),
+    signed: flag,
+  }),
+  obj({ kind: T.Literal("table"), source: id, signed: flag }),
+  obj({ kind: T.Literal("pool"), source: id, label: T.Optional(caption) }),
+]);
+const sheet = obj({
+  columns: T.Union([T.Literal(1), T.Literal(2)]),
+  sections: T.Array(
+    obj({
+      id,
+      title: caption,
+      layout: T.Union([T.Literal("list"), T.Literal("tiles")]),
+      wide: flag,
+      hideEmpty: flag,
+      details: flag,
+      when: T.Optional(test),
+      note: T.Optional(T.String({ minLength: 1, maxLength: 1000 })),
+      items: optionalRows(sheetEntry, 500),
+    }),
+    { minItems: 1, maxItems: 32 },
+  ),
+});
+export type CardLayout = Static<typeof sheet>;
+export type CardSection = CardLayout["sections"][number];
+export type CardItem = Static<typeof sheetEntry>;
 const budgetRoll = T.Optional(obj({ target: id, multiplier: positive }));
 const pricing = T.Optional(
   T.Array(obj({ from: positive, cost: positive }), {
@@ -155,7 +231,7 @@ export const rulesSchema = obj({
   ),
   effects: optionalRows(obj({ ...effectProps, field: id }), 240),
   modifiers: T.Optional(optionalRows(obj(modifierProps))),
-  validation: obj({ id }),
+  validation: obj({ id, checks }),
 });
 const node = { id, type: T.Literal("page"), page: id };
 const buttonText = T.String({ minLength: 1, maxLength: 20, pattern: "\\S" });
@@ -195,6 +271,7 @@ export const schemas = {
   model: obj({
     nameField: T.Optional(id),
     subtitleField: T.Optional(id),
+    sheet: T.Optional(sheet),
     fields: list(
       T.Union([
         obj({
@@ -239,7 +316,7 @@ export const schemas = {
     extraPools: T.Optional(
       optionalRows(obj({ ...poolRule, spendAll: T.Boolean() }), 119),
     ),
-    validation: obj({ id, spendAll: T.Boolean() }),
+    validation: obj({ id, spendAll: T.Boolean(), checks }),
   }),
   flows: obj({
     id,
@@ -256,6 +333,13 @@ export const schemas = {
           title: text,
           body: T.String({ minLength: 1, maxLength: 3000 }),
           out: obj({ confirm: id, back: T.Optional(id), edit: T.Optional(id) }),
+        }),
+        obj({
+          id,
+          type: T.Literal("branch"),
+          title: text,
+          when: T.Optional(test),
+          out: obj({ yes: id, no: id }),
         }),
         obj({
           id,
@@ -304,6 +388,11 @@ export type Definition = {
 export type Lock = { id: string; version: string; digest: string };
 export type Mod = Definition & { lock: Lock; template: Uint8Array };
 export type Page = Definition["pages"][number];
+export type ActiveRoute = {
+  nodes: string[];
+  fields: string[];
+  pools: string[];
+};
 const ajv = new Ajv({ ownProperties: true });
 const payload = (action: string, fields: Parameters<typeof T.Object>[0]) =>
   obj({
@@ -324,6 +413,7 @@ export const checkRequest = ajv.compile(
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("exit", { port: id }),
     payload("edit.jump", { target: id }),
+    payload("check.return", { target: id }),
   ]),
 );
 const revision = T.Integer({ minimum: 0 });
@@ -363,6 +453,13 @@ export const checkSave = ajv.compile(
       obj({ signature: T.String(), result: obj({ revision, node: id }) }),
     ),
     snapshot: obj({
+      route: T.Optional(
+        obj({
+          nodes: list(id),
+          fields: optionalRows(id),
+          pools: optionalRows(id),
+        }),
+      ),
       displayName: T.Optional(T.String()),
       values: T.Record(T.String(), T.Union([T.String(), T.Integer()])),
       remaining: amount,
@@ -390,6 +487,7 @@ export const checkSave = ajv.compile(
       fields: list(
         T.Object({
           label: text,
+          hidden: flag,
           value: T.Optional(T.Union([T.String(), T.Integer()])),
         }),
       ),

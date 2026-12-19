@@ -253,6 +253,7 @@ export function Mapping({ sheet, ...props }: Props) {
         {...props}
         info={info}
         missing={review.missing}
+        conflicts={review.conflicts}
         list={list}
         setList={setList}
       />

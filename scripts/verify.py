@@ -95,6 +95,10 @@ rolls = Path('output/studio/table-rolls.pdf')
 if rolls.exists():
     verify(rolls, '白舟', inspiration='6', observe='7', note='17', checked=False)
 
+branches = Path('output/studio/branches.pdf')
+if branches.exists():
+    verify(branches, '溪桥', inspiration='7', observe='1', note='10', checked=False)
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

@@ -315,6 +315,7 @@
   cursor: grabbing;
 }
 .graphNode.validate,
+.graphNode.branch,
 .graphNode.repair {
   --tone: var(--gold);
 }

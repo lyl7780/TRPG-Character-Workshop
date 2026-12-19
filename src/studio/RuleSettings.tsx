@@ -35,6 +35,7 @@ import {
   quickOption,
 } from "./records";
 import { type Change, type Project, requireSpec } from "./project";
+import { cardUses } from "./cardDesign";
 
 type Props = { p: Project; change: Change; id: string };
 const numeric = (value: string, max = 10000) =>
@@ -83,6 +84,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
   const table = sourceTable(d, id);
   const tables = d.tables.collections ?? [];
   const f = selection(d, id)!;
+  const conditionRefs = cardUses(d, { kind: "choice", id });
   const list = optionsFor(d, id);
   const [adding, show] = useState(false);
   const [title, rename] = useState("");
@@ -116,6 +118,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
           来源数据表
           <select
             value={f.table ?? ""}
+            disabled={!!conditionRefs.length}
             onChange={(e) => switchTo(e.target.value)}
           >
             <option value="">选择已有表，或新建数据表</option>
@@ -128,14 +131,20 @@ export function ChoiceSettings({ p, change, id }: Props) {
         </label>
         <button
           aria-pressed={adding}
-          disabled={tables.length >= 120}
+          disabled={tables.length >= 120 || !!conditionRefs.length}
           onClick={() => show(!adding)}
         >
           <Plus />
           新建表
         </button>
       </div>
-      {adding && (
+      {conditionRefs.length > 0 && (
+        <small>
+          更换来源表或字段类型前，请先解除{conditionRefs.join("、")}
+          中的选项条件。
+        </small>
+      )}
+      {adding && !conditionRefs.length && (
         <div className="quickAdd">
           <input
             aria-label="新表名称"

@@ -16,6 +16,7 @@ import type { Page } from "../contracts";
 import { poolRules } from "../mechanics";
 import { type Project, type Change, requireSpec } from "./project";
 import { optionUses } from "./records";
+import { cardUses } from "./cardDesign";
 import { PageLayout } from "./PageLayout";
 import { RollBatch } from "./RollBatch";
 import { ChoiceSettings, RollSettings, PoolSettings } from "./RuleSettings";
@@ -61,6 +62,8 @@ export function Pages({
   const options = definitions(d);
   const current = options.find((c) => c.type + ":" + binding(c) === available);
   const unplaced = options.filter((c) => !placed(d, c));
+  const cardReferences = (c: Component) =>
+    cardUses(d, { kind: c.type === "pool" ? "pool" : "field", id: binding(c) });
   const budgetUsers = (target: string) =>
     poolRules(d.rules).filter((pool) => pool.budgetRoll?.target === target);
   const canCreate = (type: Component["type"]) =>
@@ -390,6 +393,10 @@ export function Pages({
                           字段类型
                           <select
                             value={field.type}
+                            disabled={
+                              !!cardUses(d, { kind: "choice", id: field.id })
+                                .length
+                            }
                             aria-label={"字段类型 · " + field.label}
                             onChange={(e) => {
                               const affected = optionUses(d, field.id);
@@ -542,7 +549,10 @@ export function Pages({
                   </button>
                   <button
                     aria-label={"彻底删除" + label(d, c)}
-                    disabled={c.type === "roll" && !!budgetUsers(c.bind).length}
+                    disabled={
+                      !!cardReferences(c).length ||
+                      (c.type === "roll" && !!budgetUsers(c.bind).length)
+                    }
                     onClick={() => {
                       if (
                         window.confirm(
@@ -556,6 +566,11 @@ export function Pages({
                   >
                     <Trash2 />
                   </button>
+                  {cardReferences(c).length > 0 && (
+                    <small>
+                      删除前，请先解除 {cardReferences(c).join("、")} 中的引用。
+                    </small>
+                  )}
                   {c.type === "roll" && budgetUsers(c.bind).length > 0 && (
                     <small>
                       删除前，请先更换「

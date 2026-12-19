@@ -134,7 +134,9 @@ export function ExportDialog({
     close();
   }
   const status = !count
-    ? "请至少选择一个字段"
+    ? rows.length && rows.every((r) => r.skipped)
+      ? "当前路线没有可导出的字段，请联系 MOD 作者检查 PDF 映射"
+      : "请至少选择一个字段"
     : error
       ? "导出失败"
       : issues.length
@@ -293,7 +295,10 @@ export function ExportDialog({
             </button>
             <button
               aria-pressed={
-                shared && rows.every((r) => r.included === (r.type !== "text"))
+                shared &&
+                rows.every(
+                  (r) => r.skipped || r.included === (r.type !== "text"),
+                )
               }
               onClick={() => {
                 setEditing("");
@@ -323,6 +328,7 @@ export function ExportDialog({
                         type="checkbox"
                         aria-label={"导出" + label}
                         checked={r.included}
+                        disabled={r.skipped}
                         onChange={() => {
                           const excluded = new Set(options.excluded);
                           if (r.included) excluded.add(r.field);
@@ -340,13 +346,15 @@ export function ExportDialog({
                       </span>
                     </label>
                     <span className="pdfValue">
-                      {!r.included
-                        ? "已排除"
-                        : typeof r.value === "boolean"
-                          ? r.value
-                            ? "已勾选"
-                            : "未勾选"
-                          : r.value || "空白"}
+                      {r.skipped
+                        ? "当前分支未使用"
+                        : !r.included
+                          ? "已排除"
+                          : typeof r.value === "boolean"
+                            ? r.value
+                              ? "已勾选"
+                              : "未勾选"
+                            : r.value || "空白"}
                       {modified && <small>本次修改</small>}
                       {size && size < 14 && <small>缩至 {size} pt</small>}
                     </span>

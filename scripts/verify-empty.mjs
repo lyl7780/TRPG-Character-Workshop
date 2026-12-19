@@ -15,6 +15,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { build, preview } from "vite";
 import { chromium, expect } from "@playwright/test";
 import { checkTableRolls } from "./verify-table-rolls.mjs";
+import { checkCharacterCard } from "./verify-character-card.mjs";
 mkdirSync("tmp", { recursive: true });
 const root = mkdtempSync(resolve("tmp", "empty-catalog-"));
 for (const name of [
@@ -114,13 +115,14 @@ try {
   await click("返回编辑器");
   await click("返回工程列表");
   await checkTableRolls(p);
+  await checkCharacterCard(p);
   await click("新建空白工程");
   await expect(
     p.getByRole("button", { name: "展示页面", exact: true }),
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, playtest, export and blank project",
+    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, character card, final checks, branching, export and blank project",
   );
 } finally {
   await browser?.close();

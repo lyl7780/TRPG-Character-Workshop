@@ -18,6 +18,9 @@ import { decodeRules, decodeTables } from "./wire";
 import { modifierPlan, referencesAllowed } from "./derivation";
 import { parse, usesTables, type Mod, type Definition } from "./contracts";
 import { pricingAllowed } from "./pricing";
+import { cardFeaturesAllowed, requirementIssues } from "./characterTests";
+import { sheetIssues } from "./characterSheet";
+import { branchIssues } from "./routes";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -41,6 +44,7 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", pricingAllowed(d));
   ref("manifest", "specVersion", referencesAllowed(d));
   ref("manifest", "specVersion", budgetsAllowed(d));
+  ref("manifest", "specVersion", cardFeaturesAllowed(d));
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -314,6 +318,26 @@ export function validate(d: Definition) {
     );
   });
   modifierPlan(d, numbers);
+  const layoutIssue = sheetIssues(d)[0];
+  if (layoutIssue)
+    throw Error(
+      "MOD_REF " +
+        m.files.model +
+        "#/sheet/sections/" +
+        layoutIssue.index +
+        " · " +
+        layoutIssue.message,
+    );
+  const checkIssue = requirementIssues(d)[0];
+  if (checkIssue)
+    throw Error(
+      "MOD_REF " +
+        m.files.rules +
+        "#/validation/checks/" +
+        checkIssue.index +
+        " · " +
+        checkIssue.message,
+    );
   const inputs = new Set<string>();
   pages.forEach((p, i) =>
     p.components.forEach((c, j) => {
@@ -336,6 +360,16 @@ export function validate(d: Definition) {
   ref("manifest", "entries/0/flow", m.entries[0].flow === f.id);
   const lookup = (id: string) => f.nodes.find((n) => n.id === id);
   ref("flows", "start", lookup(f.start)?.type === "page");
+  const branchIssue = branchIssues(d)[0];
+  if (branchIssue)
+    throw Error(
+      "MOD_REF " +
+        m.files.flows +
+        "#/nodes/" +
+        f.nodes.findIndex((n) => n.id === branchIssue.node) +
+        " · " +
+        branchIssue.message,
+    );
   f.nodes.forEach((n, i) => {
     if (n.type === "notice")
       ref("flows", "nodes/" + i, n.title.trim() && n.body.trim());

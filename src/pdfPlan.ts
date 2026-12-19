@@ -9,11 +9,16 @@ import {
 import type { Definition, Mod } from "./contracts";
 import type { TemplateField } from "./pdf";
 import type { Draft } from "./engine";
+import { fieldsOnEveryRoute } from "./routes";
 
 export type Binding = Definition["pdf"]["bindings"][number];
 
 // A shared field is bound once, irrespective of its number of widgets.
-export function reviewBindings(fields: TemplateField[], bindings: Binding[]) {
+export function reviewBindings(
+  fields: TemplateField[],
+  bindings: Binding[],
+  def?: Definition,
+) {
   const byName = new Map(fields.map((f) => [f.name, f]));
   const matched: Binding[] = [];
   const unmatched: Binding[] = [];
@@ -28,13 +33,30 @@ export function reviewBindings(fields: TemplateField[], bindings: Binding[]) {
   }
   const bound = new Set(matched.map((b) => b.field));
   const missing = fields.filter((f) => f.required && !bound.has(f.name));
+  const common =
+    def && fields.some((f) => f.required) ? fieldsOnEveryRoute(def) : undefined;
+  const conflicts =
+    common && def
+      ? matched.flatMap((b) => {
+          const field = byName.get(b.field)!;
+          return field.required &&
+            !common.has(b.source) &&
+            def.model.fields.some((f) => f.id === b.source)
+            ? [field]
+            : [];
+        })
+      : [];
   const invalid = unmatched[0] ?? locked[0];
   const issue = invalid
     ? "PDF 绑定不匹配 · " + invalid.field
     : missing.length
       ? "PDF 必填字段尚未绑定 · " + missing[0].name
-      : "";
-  return { matched, unmatched, missing, locked, issue };
+      : conflicts.length
+        ? "PDF 必填字段「" +
+          conflicts[0].name +
+          "」的来源仅在部分路线出现，请改绑所有路线都有的来源。"
+        : "";
+  return { matched, unmatched, missing, locked, conflicts, issue };
 }
 
 export type ExportOptions = {
@@ -69,7 +91,12 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
           sourceTable(m, b.source)?.columns.find((c) => c.id === b.column)
             ?.label
         : (source?.label ?? numericLabel(m, b.source));
-    const included = !options.excluded.has(b.field);
+    const skipped = !!(
+      source &&
+      d.snapshot.route &&
+      !d.snapshot.route.fields.includes(source.id)
+    );
+    const included = !skipped && !options.excluded.has(b.field);
     const editable = b.type === "text" && !b.readOnly;
     const original = !included
       ? undefined
@@ -83,6 +110,7 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
     return {
       ...b,
       label: label ?? b.field,
+      skipped,
       included,
       editable,
       value,
@@ -109,7 +137,7 @@ export function pdfFilename(
   const mapped = rows.filter(
     (r) => r.source === source?.id && r.type === "text",
   );
-  const shared = share || rows.some((r) => !r.included);
+  const shared = share || rows.some((r) => !r.skipped && !r.included);
   const clean = (value: string) =>
     Array.from(
       value
@@ -125,7 +153,7 @@ export function pdfFilename(
   const person = mapped.find((r) => r.included);
   const fallback =
     !shared && !mapped.length && source?.type === "text"
-      ? draft.inputs[source.id]
+      ? draft.snapshot.values[source.id]
       : "";
   const name = clean(String(person?.value ?? fallback ?? ""));
   const title = shared ? "角色卡-分享" : clean(mod.manifest.name) || "角色卡";

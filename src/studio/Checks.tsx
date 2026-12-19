@@ -47,6 +47,15 @@ export function CheckList({
         " 条条件",
     ],
     [
+      "成卡展示",
+      (def.model.sheet
+        ? def.model.sheet.sections.length + " 个分组"
+        : "通用总览") +
+        " · " +
+        (def.rules.validation.checks?.length ?? 0) +
+        " 条校验",
+    ],
+    [
       "PDF 映射",
       pending
         ? "正在检查模板…"

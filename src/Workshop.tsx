@@ -124,12 +124,14 @@ function Snapshot({ draft }: { draft: Draft }) {
         {draft.lock.id} · v{draft.lock.version}
       </p>
       <dl>
-        {draft.snapshot.fields.map((f, i) => (
-          <div key={i}>
-            <dt>{f.label}</dt>
-            <dd>{f.value ?? "—"}</dd>
-          </div>
-        ))}
+        {draft.snapshot.fields
+          .filter((f) => !f.hidden)
+          .map((f, i) => (
+            <div key={i}>
+              <dt>{f.label}</dt>
+              <dd>{f.value ?? "—"}</dd>
+            </div>
+          ))}
         {draft.snapshot.skills.map((s) => (
           <div key={s.id}>
             <dt>{s.name}</dt>
@@ -268,11 +270,15 @@ export function Workshop({
   const tiles = currentCards.slice(0, 3);
   const draft = pending?.draft;
   const featured = draft && find(draft);
-  const step = featured?.steps.findIndex((x) => x.node === draft?.node) ?? -1;
+  const route = draft?.snapshot.route;
+  const steps = route
+    ? route.nodes.flatMap(
+        (node) => featured?.steps.filter((s) => s.node === node) ?? [],
+      )
+    : (featured?.steps ?? []);
+  const step = steps.findIndex((x) => x.node === draft?.node);
   const pct =
-    featured && step >= 0
-      ? Math.round(((step + 1) / featured.steps.length) * 100)
-      : 0;
+    featured && step >= 0 ? Math.round(((step + 1) / steps.length) * 100) : 0;
   const importRules = (
     <button disabled={busy} onClick={() => rulesInput.current?.click()}>
       <Upload />
@@ -434,7 +440,7 @@ export function Workshop({
                   <p>
                     {featured.name} · v{featured.version}
                     {" · "}
-                    {featured.steps[step]?.label ?? "返回调整"}
+                    {steps[step]?.label ?? "返回调整"}
                   </p>
                   <progress aria-label="当前步骤" max={100} value={pct} />
                   <button

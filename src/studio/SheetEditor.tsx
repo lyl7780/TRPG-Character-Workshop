@@ -1,0 +1,481 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  LayoutGrid,
+  List,
+  Plus,
+  Trash2,
+  Monitor,
+  Smartphone,
+  Columns2,
+  PanelTop,
+  Layers3,
+  Undo2,
+  PanelsTopLeft,
+  Eye,
+  ChevronRight,
+} from "lucide-react";
+import type { CardLayout, CardSection } from "../contracts";
+import { cardSources, visibleSections } from "../characterSheet";
+import { CharacterCard } from "../CharacterCard";
+import { testLabel } from "../characterTests";
+import { type Project, type Change, requireSpec, uid } from "./project";
+import {
+  blankSection,
+  suggestedSheet,
+  missingSources,
+  sectionKeys,
+} from "./cardDesign";
+import { CharacterCondition } from "./CharacterCondition";
+import { CardEntries } from "./CardEntries";
+import { previewDraft, type Sample } from "./trial";
+import "./sheetEditor.css";
+
+type Props = {
+  p: Project;
+  change: Change;
+  sample?: Sample;
+  initial?: string;
+  run: () => void;
+  ready: boolean;
+  info: () => void;
+};
+export function SheetEditor({
+  p,
+  change,
+  sample,
+  initial,
+  run,
+  ready,
+  info,
+}: Props) {
+  const d = p.def;
+  const sheet = d.model.sheet;
+  const [current, select] = useState(initial);
+  const [phone, narrow] = useState(false);
+  const [preview, showPreview] = useState(false);
+  const [demo, placeholder] = useState(false);
+  const [dragged, drag] = useState<number>();
+  const editArea = useRef<HTMLDivElement>(null);
+  const compactMode = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const position = Math.max(
+    0,
+    sheet?.sections.findIndex((s) => s.id === current) ?? 0,
+  );
+  const section = sheet?.sections[position];
+  const example = sheet ?? suggestedSheet(d);
+  const trial = previewDraft(d, sample);
+  const live = !demo && sheet ? trial : undefined;
+  const parts = visibleSections(d, example, live);
+  const index = cardSources(d);
+  const unused = sheet ? missingSources(d, sheet) : [];
+  const hasData = index.sources.size > 0;
+  function replace(next?: CardLayout) {
+    if (
+      !next &&
+      !window.confirm(
+        "恢复通用展示会移除自定义布局。角色数据、成卡校验和 PDF 映射保留，可用撤销恢复布局。",
+      )
+    )
+      return;
+    change(({ def }) => {
+      if (next) {
+        requireSpec(def, "0.2.8");
+        def.model.sheet = next;
+      } else delete def.model.sheet;
+    });
+    select(next?.sections[0].id);
+  }
+  function patch(fn: (sheet: CardLayout) => void) {
+    change(({ def }) => fn(def.model.sheet!));
+  }
+  function update(fn: (value: CardSection) => void) {
+    patch((layout) => fn(layout.sections[position]));
+  }
+  function move(from: number, to: number) {
+    if (from === to || !sheet?.sections[to] || !sheet.sections[from]) return;
+    select(sheet.sections[from].id);
+    patch((layout) =>
+      layout.sections.splice(to, 0, layout.sections.splice(from, 1)[0]),
+    );
+  }
+  function pick(id: string) {
+    showPreview(false);
+    select(id);
+    requestAnimationFrame(() =>
+      editArea.current?.scrollIntoView({ block: "nearest" }),
+    );
+  }
+  function insert() {
+    const next = blankSection(uid("section"));
+    patch((s) => s.sections.push(next));
+    pick(next.id);
+  }
+  useEffect(() => {
+    if (initial) {
+      showPreview(false);
+      select(initial);
+    }
+  }, [initial]);
+  useEffect(() => {
+    const part = card.current?.querySelector(".selectedSection");
+    if (!part || !card.current) return;
+    const view = card.current.getBoundingClientRect();
+    const rect = part.getBoundingClientRect();
+    if (rect.top < view.top || rect.bottom > view.bottom)
+      card.current.scrollTop += rect.top - view.top - 12;
+  }, [section?.id]);
+  function toggle(key: "wide" | "details" | "hideEmpty", name: string) {
+    return (
+      <label className="studioCheck">
+        <input
+          type="checkbox"
+          checked={!!section?.[key]}
+          onChange={(e) =>
+            update((s) => {
+              if (e.target.checked) s[key] = true;
+              else delete s[key];
+            })
+          }
+        />
+        {name}
+      </label>
+    );
+  }
+  return (
+    <div className="cardBuilder">
+      <div className="cardBuilderTitle row">
+        <h2>成卡展示</h2>
+        <span className="tag">{sheet ? "自定义角色卡" : "通用总览"}</span>
+        <span className="space" />
+        <button onClick={info} title="在工程信息中设置角色名与副标题">
+          名称与副标题
+          <ChevronRight />
+        </button>
+        {sheet && (
+          <button onClick={() => replace()}>
+            <Undo2 />
+            恢复通用展示
+          </button>
+        )}
+      </div>
+      <div
+        className="sheetSwitch sheetMode"
+        ref={compactMode}
+        role="group"
+        aria-label="成卡工作区"
+      >
+        <button aria-pressed={!preview} onClick={() => showPreview(false)}>
+          <PanelsTopLeft />
+          布局设置
+        </button>
+        <button aria-pressed={preview} onClick={() => showPreview(true)}>
+          <Eye />
+          成卡预览
+        </button>
+      </div>
+      <div className="sheetDesk" data-preview={preview}>
+        <div className="sheetSettings">
+          {sheet && section ? (
+            <>
+              <div className="sheetBlock">
+                <div className="row">
+                  <b>布局</b>
+                  <span className="space" />
+                  <div
+                    className="sheetSwitch"
+                    role="group"
+                    aria-label="成卡列数"
+                  >
+                    <button
+                      aria-pressed={sheet.columns === 1}
+                      onClick={() => patch((s) => (s.columns = 1))}
+                    >
+                      <PanelTop />
+                      单栏
+                    </button>
+                    <button
+                      aria-pressed={sheet.columns === 2}
+                      onClick={() => patch((s) => (s.columns = 2))}
+                    >
+                      <Columns2 />
+                      双栏
+                    </button>
+                  </div>
+                </div>
+                <div className="row sheetSectionsHeading">
+                  <b>展示分组 · {sheet.sections.length}</b>
+                  <span className="space" />
+                  <button
+                    className="primary"
+                    disabled={sheet.sections.length >= 32}
+                    onClick={insert}
+                  >
+                    <Plus />
+                    添加分组
+                  </button>
+                </div>
+                <div className="sectionList">
+                  {sheet.sections.map((s, i) => (
+                    <button
+                      key={s.id + ":" + i}
+                      data-anchor={"sheet:" + s.id}
+                      aria-label={"选择分组" + s.title}
+                      aria-pressed={i === position}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", s.id);
+                        drag(i);
+                      }}
+                      onDragEnd={() => drag(undefined)}
+                      onDragOver={(e) => {
+                        if (dragged !== undefined) e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        if (dragged !== undefined) {
+                          e.preventDefault();
+                          move(dragged, i);
+                          drag(undefined);
+                        }
+                      }}
+                      onClick={() => select(s.id)}
+                    >
+                      {s.layout === "list" ? <List /> : <LayoutGrid />}
+                      <span>{s.title || "未命名分组"}</span>
+                      {s.when && <small>条件</small>}
+                      <small>{sectionKeys(index, s.items).size}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="sheetBlock sheetEdit" ref={editArea}>
+                <div className="row">
+                  <b>分组设置</b>
+                  <span className="space" />
+                  <button
+                    aria-label="上移分组"
+                    title="上移分组"
+                    disabled={!position}
+                    onClick={() => move(position, position - 1)}
+                  >
+                    <ArrowUp />
+                  </button>
+                  <button
+                    aria-label="下移分组"
+                    title="下移分组"
+                    disabled={position === sheet.sections.length - 1}
+                    onClick={() => move(position, position + 1)}
+                  >
+                    <ArrowDown />
+                  </button>
+                  <button
+                    aria-label="删除分组"
+                    title="删除分组"
+                    onClick={() => {
+                      if (sheet.sections.length === 1) return replace();
+                      patch((s) => s.sections.splice(position, 1));
+                      select(
+                        sheet.sections[position - 1]?.id ??
+                          sheet.sections[1].id,
+                      );
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+                <label>
+                  分组标题
+                  <input
+                    maxLength={100}
+                    value={section.title}
+                    onChange={(e) => update((s) => (s.title = e.target.value))}
+                  />
+                </label>
+                <div
+                  className="sheetSwitch sheetFormat"
+                  role="group"
+                  aria-label="分组样式"
+                >
+                  <button
+                    aria-pressed={section.layout === "list"}
+                    onClick={() => update((s) => (s.layout = "list"))}
+                  >
+                    <List />
+                    列表
+                  </button>
+                  <button
+                    aria-pressed={section.layout === "tiles"}
+                    onClick={() => update((s) => (s.layout = "tiles"))}
+                  >
+                    <LayoutGrid />
+                    卡片
+                  </button>
+                </div>
+                <div className="sheetOptions">
+                  {sheet.columns === 2 && toggle("wide", "占满一行")}
+                  {toggle("hideEmpty", "隐藏空值")}
+                  {toggle("details", "显示记录说明")}
+                </div>
+                <CardEntries
+                  key={section.id}
+                  section={section}
+                  idx={index}
+                  edit={update}
+                />
+                <label>
+                  分组说明
+                  <textarea
+                    maxLength={1000}
+                    placeholder="选填，可单独作为说明分组"
+                    rows={2}
+                    value={section.note ?? ""}
+                    onChange={(e) =>
+                      update((s) => {
+                        if (e.target.value) s.note = e.target.value;
+                        else delete s.note;
+                      })
+                    }
+                  />
+                </label>
+                <CharacterCondition
+                  caption="显示条件"
+                  d={d}
+                  value={section.when}
+                  optional="始终显示"
+                  set={(when) =>
+                    update((s) => {
+                      if (when) s.when = when;
+                      else delete s.when;
+                    })
+                  }
+                />
+                {section.when && (
+                  <small className="requirementInfo">
+                    {testLabel(d, section.when)} 时显示本组
+                  </small>
+                )}
+              </div>
+              {unused.length > 0 && (
+                <small className="sheetUnused">
+                  还有 {unused.length}{" "}
+                  项内容未放入布局，可在「添加内容」中选择。
+                </small>
+              )}
+              <small>
+                这里仅改变角色卡的显示。玩家仍能从通用总览和角色资料查看完整数据。
+              </small>
+            </>
+          ) : (
+            <div className="sheetBlock sheetStart">
+              <div className="sheetStartIcon">
+                <PanelsTopLeft size={25} />
+              </div>
+              <h3>设计保存后的角色卡</h3>
+              <p>
+                当前使用通用总览。可按工程中的字段、点数池和数值表自动分组，也可以从一个空分组开始。
+              </p>
+              <button
+                className="primary"
+                disabled={!hasData}
+                onClick={() => replace(example)}
+              >
+                <Layers3 />
+                按现有数据生成
+              </button>
+              <button
+                onClick={() =>
+                  replace({
+                    columns: 2,
+                    sections: [blankSection(uid("section"))],
+                  })
+                }
+              >
+                <Plus />
+                从空白布局开始
+              </button>
+              {!hasData && (
+                <small>
+                  先在页面布局添加字段，或在规则数据新建数值表，就能自动生成。
+                </small>
+              )}
+              <small>
+                编辑、导出和版本历史由工坊保留。成卡布局与 PDF 映射分别设置。
+              </small>
+            </div>
+          )}
+          <button
+            className="sheetJump"
+            onClick={() => {
+              showPreview(true);
+              requestAnimationFrame(() => {
+                compactMode.current?.scrollIntoView({ block: "start" });
+                compactMode.current
+                  ?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+                  ?.focus({ preventScroll: true });
+              });
+            }}
+          >
+            <Eye />
+            查看成卡预览
+          </button>
+        </div>
+        <div className="sheetPreview">
+          <div className="row sheetPreviewTop">
+            <Eye />
+            <b>{sheet ? "成卡预览" : "建议布局"}</b>
+            <span className="space" />
+            <div className="sheetSwitch" role="group" aria-label="成卡预览宽度">
+              <button aria-pressed={!phone} onClick={() => narrow(false)}>
+                <Monitor />
+                自适应
+              </button>
+              <button aria-pressed={phone} onClick={() => narrow(true)}>
+                <Smartphone />
+                手机
+              </button>
+            </div>
+          </div>
+          <div className="row sheetExample">
+            {trial && sheet ? (
+              <label className="studioCheck">
+                <input
+                  type="checkbox"
+                  checked={!!live}
+                  onChange={(e) => placeholder(!e.target.checked)}
+                />
+                使用上次试跑结果
+              </label>
+            ) : (
+              <small>
+                {sample?.cardData && !trial
+                  ? "规则已修改，请重新试跑。"
+                  : "预览显示基础值和占位符。试跑完成后可查看实际结果。"}
+              </small>
+            )}
+            <span className="space" />
+            <button disabled={!ready} onClick={run}>
+              开始试跑
+            </button>
+          </div>
+          <div className="sheetScroll" ref={card}>
+            <div className={"sheetFrame" + (phone ? " phone" : "")}>
+              {parts.length ? (
+                <CharacterCard
+                  sheet={example}
+                  sections={parts}
+                  design={
+                    sheet ? { selected: section?.id, select: pick } : undefined
+                  }
+                />
+              ) : (
+                <p>本次试跑的角色没有可见分组，将使用通用总览。</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

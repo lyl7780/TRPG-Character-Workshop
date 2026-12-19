@@ -1,0 +1,43 @@
+.characterCondition {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+  gap: 10px;
+  align-items: end;
+  min-width: 0;
+  margin: 10px 0;
+}
+.editor .characterCondition label {
+  margin: 0;
+  min-width: 0;
+}
+.editor .characterCondition label:only-child {
+  grid-column: 1/-1;
+}
+.editor .characterCondition select,
+.editor .characterCondition input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.requirements {
+  border-bottom: 1px solid var(--studioLine);
+  padding-bottom: 18px;
+  margin: 18px 0;
+}
+.requirements > .row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.requirements > .row > svg,
+.requirementInfo {
+  color: var(--gold);
+}
+.requirements h3 {
+  margin: 0;
+}
+.requirementInfo {
+  margin: 12px 0;
+}
+.requirementCard textarea {
+  resize: vertical;
+}

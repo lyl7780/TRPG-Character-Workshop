@@ -10,7 +10,16 @@ import {
 } from "./data";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check, Dices, BookOpen } from "lucide-react";
-import { type Action, current, problems, editRoute } from "./engine";
+import {
+  type Action,
+  current,
+  problems,
+  editRoute,
+  checkReview,
+  confirmTarget,
+} from "./engine";
+import { testLabel, testValue } from "./characterTests";
+import { filterInputs } from "./routes";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
@@ -20,12 +29,14 @@ export function Summary({ ws }: { ws: Workspace }) {
   const { snapshot: s } = ws.draft;
   return (
     <dl>
-      {s.fields.map((x, i) => (
-        <div key={i}>
-          <dt>{x.label}</dt>
-          <dd>{x.value ?? "—"}</dd>
-        </div>
-      ))}
+      {s.fields
+        .filter((f) => !f.hidden)
+        .map((x, i) => (
+          <div key={i}>
+            <dt>{x.label}</dt>
+            <dd>{x.value ?? "—"}</dd>
+          </div>
+        ))}
       {s.skills.map((x) => (
         <div key={x.id}>
           <dt>{numericLabel(ws.mod, x.id)}</dt>
@@ -178,7 +189,12 @@ export function PlayerFlow({
 }) {
   const { mod: m, draft: d } = ws;
   const { node, page } = current(m, d);
-  const steps = editRoute(m);
+  const steps = editRoute(m, d);
+  const next = confirmTarget(m, d);
+  const review = checkReview(m, d);
+  const problemCount = review
+    ? review.pending.length + review.failed.length
+    : 0;
   const index = steps.findIndex((p) => p.id === node.id);
   const progress = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -200,7 +216,10 @@ export function PlayerFlow({
   }, [index, ws.editToken]);
   const interactive = node.type === "page" || node.type === "notice";
   const exit = (port: string) => send({ action: "exit", payload: { port } });
-  const pools = poolRules(m.rules);
+  const active = d.snapshot.route;
+  const pools = poolRules(m.rules).filter(
+    (p) => !active || active.pools.includes(p.id),
+  );
   const { rolls, pending: unrolled, tables } = pageRolls(m, page, d.rolls);
   const onlyTable = tables.find((t) => t.size === rolls.length);
   const actions = (
@@ -232,11 +251,13 @@ export function PlayerFlow({
 
       {interactive && (
         <button
-          disabled={locked || failed}
+          disabled={
+            locked || failed || (next?.type === "end" && problemCount > 0)
+          }
           className="primary"
           onClick={() => exit("confirm")}
         >
-          {m.flows.nodes.find((n) => n.id === node.out.confirm)?.type === "end"
+          {next?.type === "end"
             ? ws.editToken
               ? "保存为 V" + (ws.version + 1)
               : preview
@@ -291,7 +312,7 @@ export function PlayerFlow({
           <h2>
             {node.type === "notice"
               ? node.title
-              : (page?.title ?? "分配尚未完成")}
+              : (page?.title ?? (problemCount ? "校验未通过" : "分配尚未完成"))}
           </h2>
           {page?.navigation?.placement === "top" && actions}
           {node.type === "notice" && <p className="stepNotice">{node.body}</p>}
@@ -434,16 +455,59 @@ export function PlayerFlow({
             })}
           </div>
           {node.type === "repair" &&
-            problems(m, d).map((t) => <p key={t}>{t}</p>)}
-          {ws.base &&
-            interactive &&
-            m.flows.nodes.find((n) => n.id === node.out.confirm)?.type ===
-              "end" && (
-              <>
-                <h3>相对 V{ws.version} 的变化</h3>
-                <Diff before={ws.base} after={d} mod={ws.mod} />
-              </>
-            )}
+            !review &&
+            problems(m, d).map((t, i) => <p key={i}>{t}</p>)}
+          {review && problemCount > 0 && (
+            <div className="checkReview" role="status">
+              <b>还有 {problemCount} 项成卡条件未满足</b>
+              {review.pending.map((message, i) => (
+                <strong key={i}>{message}</strong>
+              ))}
+              {review.failed.map((r) => {
+                const value = testValue(m, d, r.test);
+                return (
+                  <div key={r.id}>
+                    <strong>{r.message}</strong>
+                    <small>
+                      {r.when && testLabel(m, r.when) + " 时，"}需要
+                      {testLabel(m, r.test)}
+                      {typeof value === "number"
+                        ? " · 当前 " + value
+                        : value === undefined
+                          ? " · 暂无结果"
+                          : ""}
+                    </small>
+                  </div>
+                );
+              })}
+              {review.steps.length > 0 && (
+                <div className="row">
+                  <span>返回调整</span>
+                  {review.steps.map((s) => (
+                    <button
+                      key={s.id}
+                      disabled={locked || failed}
+                      aria-label={"返回调整 · " + s.title}
+                      onClick={() =>
+                        send({
+                          action: "check.return",
+                          payload: { target: s.id },
+                        })
+                      }
+                    >
+                      {s.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {ws.base && interactive && next?.type === "end" && (
+            <>
+              <h3>相对 V{ws.version} 的变化</h3>
+              <Diff before={ws.base} after={d} mod={ws.mod} />
+            </>
+          )}
           {page?.navigation?.placement !== "top" && actions}
         </section>
         <aside>
@@ -466,8 +530,17 @@ export function PlayerFlow({
           ) : (
             <Summary ws={ws} />
           )}
-          {m.model.fields.some((f) => f.type === "roll") && (
-            <small>掷骰记录 · {d.rolls.length} 次</small>
+          {m.model.fields.some(
+            (f) =>
+              f.type === "roll" && (!active || active.fields.includes(f.id)),
+          ) && (
+            <small>
+              掷骰记录 ·{" "}
+              {active
+                ? filterInputs(m, d, active).rolls.length
+                : d.rolls.length}{" "}
+              次
+            </small>
           )}
         </aside>
       </div>

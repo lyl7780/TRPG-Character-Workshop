@@ -9,6 +9,7 @@ import {
 } from "../data";
 import { poolRules, rollRules } from "../mechanics";
 import { uid } from "./project";
+import { cardUses } from "./cardDesign";
 
 export function newTable(
   d: Definition,
@@ -63,6 +64,7 @@ export function optionUses(d: Definition, id: string) {
 export function bindTable(d: Definition, field: string, table: string) {
   const f = selection(d, field)!;
   if (f.table === table) return;
+  if (cardUses(d, { kind: "choice", id: field }).length) return;
   if (table) f.table = table;
   else delete f.table;
   // Text bindings to the field name remain valid across table switches.
@@ -87,7 +89,12 @@ export function tableUses(d: Definition, table: Table) {
   const pools = poolRules(d.rules)
     .filter((p) => p.table === table.id)
     .map((p) => "点数池 · " + p.label);
-  return [...fields, ...refs, ...pools];
+  return [
+    ...fields,
+    ...refs,
+    ...pools,
+    ...cardUses(d, { kind: "table", id: table.id }),
+  ];
 }
 export function rowUses(d: Definition, table: Table, row: Row) {
   const uses: string[] = [];
@@ -95,6 +102,8 @@ export function rowUses(d: Definition, table: Table, row: Row) {
     field && selection(d, field)?.table === table.id;
   const numeric = table.kind === "numbers";
   const id = row.id;
+  uses.push(...cardUses(d, { kind: "option", table: table.id, id }));
+  if (numeric) uses.push(...cardUses(d, { kind: "record", id }));
   for (const t of d.tables.collections!)
     for (const c of t.columns) {
       if (c.table !== table.id) continue;

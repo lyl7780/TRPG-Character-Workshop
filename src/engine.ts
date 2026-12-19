@@ -10,8 +10,10 @@ import {
   selectionKeys,
   type Picks,
 } from "./data";
-import type { Mod, Lock, Purchase } from "./contracts";
+import type { Mod, Lock, Purchase, ActiveRoute } from "./contracts";
+import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
+import { failedChecks } from "./characterTests";
 import { modifierPlan } from "./derivation";
 import { checkRequest, checkSave } from "./contracts";
 import type { Roller } from "./dice";
@@ -42,6 +44,7 @@ export type Action =
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
   | { action: "edit.jump"; payload: { target: string } }
+  | { action: "check.return"; payload: { target: string } }
   | {
       action: "allocation.set";
       payload: { pool: string; target: string; amount: number };
@@ -65,10 +68,26 @@ export type Draft = Accounts &
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
   };
-export function project(
-  m: Mod,
-  d: Picks & Pick<Draft, "ledger" | "allocations" | "rolls">,
-) {
+export function project(m: Mod, raw: InputState) {
+  const route = resolveRoute(m, raw, (state, prefix, test) => {
+    if (test.type === "record") return calculate(m, state, prefix).values;
+    const field = m.model.fields.find((f) => f.id === test.source);
+    const roll =
+      field?.type === "roll"
+        ? rollRules(m.rules).find((r) => r.target === field.id)
+        : undefined;
+    const value = roll
+      ? effectiveRoll(roll, state.rolls)?.total
+      : field?.type === "choice"
+        ? selectedValue(m, state, test.source)
+        : state.inputs[test.source];
+    const values: Record<string, string | number> = {};
+    if (value !== undefined) values[test.source] = value;
+    return values;
+  });
+  return calculate(m, route ? filterInputs(m, raw, route) : raw, route);
+}
+function calculate(m: Mod, d: InputState, route?: ActiveRoute) {
   const rules = m.rules,
     rolls = rollRules(rules),
     pools = poolRules(rules);
@@ -92,7 +111,7 @@ export function project(
   const balances = pools.map((p) => ({
     id: p.id,
     label: p.label,
-    remaining: balance(rules, d, p),
+    remaining: !route || route.pools.includes(p.id) ? balance(rules, d, p) : 0,
   }));
   const remaining = balances[0]?.remaining ?? 0;
   const rows = numericRows(m);
@@ -127,6 +146,23 @@ export function project(
     }
     for (const { rule, read, evaluate } of steps) {
       const poolId = rule.pool ?? rules.pool.id;
+      if (route) {
+        const expression = rule.when + " " + rule.amount;
+        if (rule.selected && !route.fields.includes(rule.selected.field))
+          continue;
+        if (
+          !rules.inactiveRoll &&
+          /\broll\b/.test(expression) &&
+          !route.fields.includes(rule.rollTarget ?? rules.roll.target)
+        )
+          continue;
+        if (
+          !rules.inactivePool &&
+          /\b(?:paid|spent|remaining)\b/.test(expression) &&
+          !route.pools.includes(poolId)
+        )
+          continue;
+      }
       const pool = pools.find((p) => p.id === poolId);
       const ranks = account(rules, d, poolId)[s.id] ?? 0;
       const context = {
@@ -156,6 +192,7 @@ export function project(
     return item;
   });
   return {
+    ...(route ? { route } : {}),
     values,
     skills,
     remaining,
@@ -169,6 +206,7 @@ export function project(
       : {}),
     fields: m.model.fields.map((f) => ({
       label: f.label,
+      ...(route && !route.fields.includes(f.id) ? { hidden: true } : {}),
       value: f.type === "choice" ? labels.get(f.id) : values[f.id],
     })),
   };
@@ -194,6 +232,7 @@ export function current(m: Mod, d: Draft) {
   return { node, page };
 }
 function fieldProblem(f: Field, d: Draft) {
+  if (d.snapshot.route && !d.snapshot.route.fields.includes(f.id)) return "";
   if (!f.required) return "";
   if (
     f.type === "choice" &&
@@ -205,18 +244,69 @@ function fieldProblem(f: Field, d: Draft) {
     ? ""
     : "请完成「" + f.label + "」";
 }
-export function problems(m: Mod, d: Draft) {
+function requiredProblems(m: Mod, d: Draft) {
   const errors: string[] = [];
   for (const f of m.model.fields) {
     const issue = fieldProblem(f, d);
     if (issue) errors.push(issue);
   }
   for (const pool of poolRules(m.rules)) {
+    if (d.snapshot.route && !d.snapshot.route.pools.includes(pool.id)) continue;
     const left = balance(m.rules, d, pool);
     if (pool.spendAll && left !== 0)
       errors.push("请分配剩余的 " + left + " 点" + pool.label);
   }
   return errors;
+}
+export function problems(m: Mod, d: Draft) {
+  return [
+    ...requiredProblems(m, d),
+    ...failedChecks(m, d).map((check) => check.message),
+  ];
+}
+// A failed end-of-flow check can otherwise strand a player on a one-way
+// confirmation page. Only allow a return to a page actually visited.
+export function checkReview(m: Mod, d: Draft) {
+  const { node } = current(m, d);
+  if (node.type === "end") return;
+  if (!m.rules.validation.checks?.length && !d.snapshot.route && !m.model.sheet)
+    return;
+  const next = confirmTarget(m, d)?.id;
+  const previous = d.path.at(-2);
+  if (
+    node.type !== "repair" &&
+    !m.flows.nodes.some(
+      (n) =>
+        (n.id === next && (n.type === "validate" || n.type === "end")) ||
+        (n.id === previous && n.type === "validate" && n.out.fail === node.id),
+    )
+  )
+    return;
+  const failed = failedChecks(m, d);
+  const pending = requiredProblems(m, d);
+  const steps =
+    failed.length || pending.length
+      ? editRoute(m, d).filter(
+          (s) =>
+            s.id !== node.id &&
+            d.path.includes(s.id) &&
+            m.flows.nodes.some((n) => n.id === s.id && n.type === "page"),
+        )
+      : [];
+  return { failed, pending, steps };
+}
+export function confirmTarget(m: Mod, d: Draft) {
+  const { node } = current(m, d);
+  if (node.type !== "page" && node.type !== "notice") return;
+  let next = m.flows.nodes.find((n) => n.id === node.out.confirm);
+  const route = d.snapshot.route?.nodes;
+  while (route && next?.type === "branch") {
+    const index = route.indexOf(next.id);
+    if (index < 0) return;
+    const id = route[index + 1];
+    next = m.flows.nodes.find((n) => n.id === id);
+  }
+  return next;
 }
 function move(m: Mod, d: Draft, port: string) {
   const { node, page } = current(m, d);
@@ -233,11 +323,43 @@ function move(m: Mod, d: Draft, port: string) {
   }
   const issues = problems(m, d);
   let next = (node.out as Record<string, string>)[port];
+  const route = d.snapshot.route?.nodes;
+  // At a join the explicit back edge may point into the opposite arm.
+  // Restore a valid prefix of the arm actually used, without a synthetic edge.
+  if (
+    route &&
+    ["back", "edit", "cancel"].includes(port) &&
+    !route.includes(next)
+  ) {
+    const prior = editRoute(m, d)
+      .filter(
+        (s) =>
+          d.path.includes(s.id) &&
+          s.id !== node.id &&
+          s.path.length <=
+            (route.indexOf(node.id) < 0
+              ? route.length
+              : route.indexOf(node.id)),
+      )
+      .at(-1);
+    if (!prior) throw Error("当前路径没有可返回的页面");
+    d.path = prior.path;
+    d.node = prior.id;
+    return;
+  }
   for (let step = 0; step <= m.flows.nodes.length; step++) {
     d.node = next;
     d.path.push(next);
     const n = current(m, d).node;
+    if (n.type === "branch") {
+      const index = route?.indexOf(n.id) ?? -1;
+      if (index < 0 || !route) throw Error("分支不在当前路径上");
+      next = route[index + 1];
+      continue;
+    }
     if (n.type === "end" && issues.length) throw Error(issues.join("，"));
+    if (route && n.type !== "repair" && !route.includes(n.id))
+      throw Error(issues.join("，") || "请返回当前分支中的页面");
     if (n.type !== "validate") return;
     next = issues.length ? n.out.fail : n.out.pass;
   }
@@ -339,7 +461,7 @@ export function verifyDraft(m: Mod, d: Draft) {
   if (
     d.path.at(-1) !== d.node ||
     d.path[0] !== m.flows.start ||
-    current(m, d).node.type === "validate"
+    ["validate", "branch"].includes(current(m, d).node.type)
   )
     throw Error("FLOW_WAIT_STALE");
   const valid = (key: string, id: string) =>
@@ -414,9 +536,24 @@ export function verifyDraft(m: Mod, d: Draft) {
   verifyPurchases(m, d, numericIds);
   if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
     throw Error("SAVE_SNAPSHOT_INVALID");
+  const active = d.snapshot.route?.nodes;
+  if (active) {
+    if (current(m, d).node.type !== "repair" && !active.includes(d.node))
+      throw Error("FLOW_WAIT_STALE");
+    if (
+      current(m, d).node.type === "end" &&
+      active.some((id, i) => {
+        if (m.flows.nodes.find((n) => n.id === id)?.type !== "branch")
+          return false;
+        const at = d.path.lastIndexOf(id);
+        return at < 0 || d.path[at + 1] !== active[i + 1];
+      })
+    )
+      throw Error("FLOW_WAIT_STALE");
+  }
 }
 // A jump selects a valid prefix of the current route, without replaying actions.
-export function editRoute(m: Mod) {
+export function editRoute(m: Mod, draft?: Draft) {
   const path: string[] = [];
   const steps: { id: string; title: string; path: string[] }[] = [];
   let id = m.flows.start;
@@ -435,7 +572,10 @@ export function editRoute(m: Mod) {
       });
       id = n.out.confirm;
     } else if (n.type === "validate") id = n.out.pass;
-    else break;
+    else if (n.type === "branch") {
+      const route = draft?.snapshot.route?.nodes;
+      id = route ? route[route.indexOf(n.id) + 1] : n.out.yes;
+    } else break;
   }
   return steps;
 }
@@ -478,10 +618,18 @@ export function dispatch(
       (c) => c.type !== "summary" && c.type === type && c.bind === key,
     );
   switch (req.action) {
+    case "check.return": {
+      const id = req.payload.target;
+      if (!checkReview(m, d)?.steps.some((step) => step.id === id))
+        throw Error("只能在校验未通过时返回已访问的页面");
+      d.path = d.path.slice(0, d.path.lastIndexOf(id) + 1);
+      d.node = id;
+      break;
+    }
     case "edit.jump": {
       if (!editing || current(m, old).node.type === "end")
         throw Error("仅编辑已完成角色时可以跳转");
-      const step = editRoute(m).find((s) => s.id === req.payload.target);
+      const step = editRoute(m, d).find((s) => s.id === req.payload.target);
       if (!step) throw Error("该步骤不在当前流程中");
       d.path = step.path;
       d.node = step.id;
@@ -605,6 +753,21 @@ export function dispatch(
       throw Error("ACTION_UNKNOWN");
   }
   d.snapshot = project(m, d);
+  const after = d.snapshot.route?.nodes,
+    before = old.snapshot.route?.nodes;
+  if (after && before) {
+    const diverged = after.findIndex((id, i) => id !== before[i]);
+    // A reused control later in the flow can also change an earlier decision.
+    // Re-enter at the last common page so the new arm cannot be skipped.
+    if (diverged >= 0 && before.indexOf(old.node) >= diverged) {
+      const entry = editRoute(m, d)
+        .filter((s) => s.path.length <= diverged)
+        .at(-1);
+      if (!entry) throw Error("分支找不到入口页面");
+      d.path = entry.path;
+      d.node = entry.id;
+    }
+  }
   if (
     d.snapshot.remaining < 0 ||
     d.snapshot.pools?.some((p) => p.remaining < 0)

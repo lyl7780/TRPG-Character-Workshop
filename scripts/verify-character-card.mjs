@@ -1,0 +1,45 @@
+import { expect } from "@playwright/test";
+
+export async function checkCharacterCard(p) {
+  const press = (name) => p.getByRole("button", { name, exact: true }).click();
+  await press("从模板新建");
+  await press("选择通用 · 成卡展示");
+  await press("用此模板创建");
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "成卡展示" })
+    .click();
+  await press("开始试跑");
+  await p.getByLabel("试跑骰点").selectOption("high");
+  await p.getByLabel("角色名", { exact: true }).fill("沈青");
+  await p.locator(".option").filter({ hasText: "领航员" }).click();
+  await press("掷骰");
+  await press("下一步");
+  const ranks = p.locator(".allocation .pointsInput input");
+  await ranks.nth(1).fill("4");
+  await press("下一步");
+  await press("返回调整 · 航行训练");
+  await ranks.nth(1).fill("2");
+  await ranks.first().fill("2");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText("领航手记");
+  await press("编辑成卡展示");
+  await expect(p.getByLabel("使用上次试跑结果")).toBeChecked();
+  await expect(p.locator(".sheetPreview")).toContainText("沈青");
+  await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 条件分支");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("角色名", { exact: true }).fill("溪桥");
+  await p.locator(".option").filter({ hasText: "山路" }).click();
+  await press("下一步");
+  await expect(p.getByLabel("山路标记")).toBeVisible();
+  await press("上一步");
+  await p.locator(".option").filter({ hasText: "水路" }).click();
+  await press("下一步");
+  await expect(p.getByLabel("渡口名称")).toBeVisible();
+  await press("返回编辑器");
+  await press("返回工程列表");
+}

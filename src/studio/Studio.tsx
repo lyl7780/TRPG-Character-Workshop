@@ -16,6 +16,7 @@ import {
   TriangleAlert,
   Database,
   PanelsTopLeft,
+  PanelsRightBottom,
   Settings2,
   FileText,
   Package,
@@ -55,6 +56,7 @@ import { Rules, Data, Info, Pages } from "./Panels";
 import { Mapping } from "./Mapping";
 import { useTemplate } from "./mappingData";
 import { Playtest } from "./Playtest";
+import { SheetEditor } from "./SheetEditor";
 import { CheckList, useReveal } from "./Checks";
 import type { Sample } from "./trial";
 import { startWithForm, blankProject } from "./start";
@@ -248,6 +250,7 @@ const panels = [
   ["页面布局", PanelsTopLeft],
   ["规则数据", Database],
   ["计算与条件", Settings2],
+  ["成卡展示", PanelsRightBottom],
   ["PDF 映射", FileText],
   ["工程信息", Box],
 ] as const;
@@ -403,7 +406,14 @@ function Editor({
         save={keep}
         close={(target) => {
           if (target)
-            locate({ ...target, panel: target.page ? "页面布局" : "车卡流程" });
+            locate({
+              ...target,
+              panel: target.sheet
+                ? "成卡展示"
+                : target.page
+                  ? "页面布局"
+                  : "车卡流程",
+            });
           run(undefined);
         }}
       />
@@ -560,6 +570,7 @@ function Editor({
           {tab === "车卡流程" ? (
             <Flow
               {...props}
+              go={locate}
               selected={selected}
               select={select}
               selectPage={(id) => {
@@ -590,6 +601,20 @@ function Editor({
                 />
               )}
               {tab === "计算与条件" && <Rules {...props} />}
+              {tab === "成卡展示" && (
+                <SheetEditor
+                  {...props}
+                  sample={sample}
+                  initial={
+                    target?.anchor?.startsWith("sheet:")
+                      ? target.anchor.slice(6)
+                      : undefined
+                  }
+                  info={() => open("工程信息")}
+                  ready={!ruleIssue && !busy}
+                  run={() => void output(true)}
+                />
+              )}
               {tab === "PDF 映射" && (
                 <Mapping
                   {...props}

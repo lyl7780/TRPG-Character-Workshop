@@ -185,3 +185,15 @@ main.playtest {
     margin-bottom: 14px;
   }
 }
+.trialCard {
+  margin: 18px 0;
+}
+.trialCard .cardSection {
+  background: #151c27;
+}
+.trialCard details {
+  margin-top: 14px;
+}
+.trialInner > section > .row {
+  flex-wrap: wrap;
+}

@@ -149,7 +149,7 @@ export async function importTemplate(template: Uint8Array) {
 export async function checkBindings(m: Mod) {
   if (m.pdf.mode === "none") return;
   const fields = await templateFields(m.template);
-  const { issue } = reviewBindings(fields, m.pdf.bindings);
+  const { issue } = reviewBindings(fields, m.pdf.bindings, m);
   if (issue) throw Error(issue);
 }
 
@@ -335,6 +335,10 @@ export async function preparePdf(
       continue;
     }
     result.locations.set(name, locations);
+    if (row.skipped && field.isRequired()) {
+      issue(name, "当前路线无法填写模板的必填字段，请联系 MOD 作者调整绑定。");
+      continue;
+    }
     if (
       row.missing ||
       (field.isRequired() && (!row.included || row.value === ""))

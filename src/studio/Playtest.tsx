@@ -16,6 +16,8 @@ import { type Action, current } from "../engine";
 import type { Mod } from "../contracts";
 import { rollRules } from "../mechanics";
 import { PlayerFlow, Summary } from "../PlayerFlow";
+import { visibleSections } from "../characterSheet";
+import { CharacterCard } from "../CharacterCard";
 import { ExportDialog } from "../ExportDialog";
 import { title } from "./project";
 import {
@@ -36,7 +38,7 @@ type Props = {
   mod: Mod;
   previous?: Sample;
   save: (sample?: Sample) => void;
-  close: (location?: { node: string; page?: string }) => void;
+  close: (location?: { node: string; page?: string; sheet?: boolean }) => void;
 };
 export function Playtest({ mod, previous, save, close }: Props) {
   const [trial, set] = useState(() => newTrial(mod));
@@ -50,11 +52,17 @@ export function Playtest({ mod, previous, save, close }: Props) {
   const ws = { mod, draft, version: 1 };
   const rolls = rollRules(mod.rules);
   const used = fixedFaces(steps);
-  function leave(target?: "node" | "page") {
+  const sheet = node.type === "end" ? mod.model.sheet : undefined;
+  const sections = sheet ? visibleSections(mod, sheet, draft) : [];
+  function leave(target?: "node" | "page" | "sheet") {
     if (steps.length && !partial) save(remember(mod, trial));
     close(
       target
-        ? { node: node.id, page: target === "page" ? page?.id : undefined }
+        ? {
+            node: node.id,
+            page: target === "page" ? page?.id : undefined,
+            sheet: target === "sheet",
+          }
         : undefined,
     );
   }
@@ -231,8 +239,26 @@ export function Playtest({ mod, previous, save, close }: Props) {
               <div className="row">
                 <CheckCircle2 />
                 <h2>试跑完成</h2>
+                <span className="space" />
+                <button onClick={() => leave("sheet")}>
+                  <PanelsTopLeft />
+                  编辑成卡展示
+                </button>
               </div>
-              <Summary ws={ws} />
+              {sheet && sections.length > 0 ? (
+                <div className="trialCard">
+                  <CharacterCard sheet={sheet} sections={sections} />
+                  <details>
+                    <summary>查看完整摘要</summary>
+                    <Summary ws={ws} />
+                  </details>
+                </div>
+              ) : (
+                <>
+                  {sheet && <p>当前没有符合显示条件的分组，使用通用总览。</p>}
+                  <Summary ws={ws} />
+                </>
+              )}
               {mod.pdf.mode === "editable" && (
                 <button className="primary" onClick={() => show(true)}>
                   <Download />

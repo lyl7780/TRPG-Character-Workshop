@@ -44,7 +44,11 @@ export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
     if (next.pools) {
       next.pools.forEach((p, i) => {
         const amount = (draft: Draft) =>
-          (i === 0 ? draft.ledger : draft.allocations?.[p.id])?.[skill.id] ?? 0;
+          draft.snapshot.route && !draft.snapshot.route.pools.includes(p.id)
+            ? 0
+            : ((i === 0 ? draft.ledger : draft.allocations?.[p.id])?.[
+                skill.id
+              ] ?? 0);
         compare(
           skill.name + " · " + p.label + "投入",
           amount(before),
@@ -54,7 +58,9 @@ export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
     } else compare(skill.name + " · 投入", prior?.spent, skill.spent);
     for (const pool of priced) {
       const amount = (draft: Draft) =>
-        costTo(pool, account(rules!, draft, pool.id)[skill.id] ?? 0);
+        draft.snapshot.route && !draft.snapshot.route.pools.includes(pool.id)
+          ? 0
+          : costTo(pool, account(rules!, draft, pool.id)[skill.id] ?? 0);
       compare(
         skill.name + " · " + pool.label + "花费",
         amount(before),

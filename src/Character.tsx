@@ -17,6 +17,9 @@ import {
   Sparkles,
 } from "lucide-react";
 import { RollHistory } from "./RollPanel";
+import { CharacterCard } from "./CharacterCard";
+import { filterInputs } from "./routes";
+import { visibleSections } from "./characterSheet";
 import { PurchaseHistory } from "./PriceDetails";
 import { costTo } from "./pricing";
 import {
@@ -164,12 +167,14 @@ function HistoryPanel({
         )}
         <h3>V{selected} 的角色数据</h3>
         <dl>
-          {chosen.draft.snapshot.fields.map((f, i) => (
-            <div key={i}>
-              <dt>{f.label}</dt>
-              <dd>{f.value === "" ? "—" : (f.value ?? "—")}</dd>
-            </div>
-          ))}
+          {chosen.draft.snapshot.fields
+            .filter((f) => !f.hidden)
+            .map((f, i) => (
+              <div key={i}>
+                <dt>{f.label}</dt>
+                <dd>{f.value === "" ? "—" : (f.value ?? "—")}</dd>
+              </div>
+            ))}
           {chosen.draft.snapshot.skills.map((x) => (
             <div key={x.id}>
               <dt>{x.name}</dt>
@@ -221,9 +226,20 @@ export function Character({
   restore,
   readOnly,
 }: Props) {
-  const { mod: m, draft: d, version } = ws;
+  const { mod: m, draft: original, version } = ws;
+  const route = original.snapshot.route;
+  const d = route
+    ? { ...original, ...filterInputs(m, original, route) }
+    : original;
   const [exporting, setExporting] = useState(false);
-  const [tab, setTab] = useState("角色总览");
+  const sheet = m.model.sheet;
+  const sections = sheet ? visibleSections(m, sheet, d) : [];
+  const card = sheet && sections.length ? sheet : undefined;
+  const [chosen, setTab] = useState<string>();
+  const tab =
+    (!card && chosen === "角色卡" ? undefined : chosen) ??
+    (card ? "角色卡" : "角色总览");
+  const tabs = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState(0);
   const detail = useRef<HTMLElement>(null);
   const active = useRef<HTMLButtonElement>(null);
@@ -240,14 +256,21 @@ export function Character({
       if (stacked) area.scrollIntoView({ block: "start" });
     });
   }
-  const { fields, skills } = d.snapshot;
+  const { skills } = d.snapshot;
+  const fields = d.snapshot.fields.filter((f) => !f.hidden);
   const skill = skills[selected];
   const subtitle =
-    fields[m.model.fields.findIndex((f) => f.id === subtitleField(m))]?.value;
-  const stats = rollRules(m.rules).filter((r) =>
-    m.model.fields.some((f) => f.id === r.target),
+    d.snapshot.fields[
+      m.model.fields.findIndex((f) => f.id === subtitleField(m))
+    ]?.value;
+  const stats = rollRules(m.rules).filter(
+    (r) =>
+      (!route || route.fields.includes(r.target)) &&
+      m.model.fields.some((f) => f.id === r.target),
   );
-  const pools = poolRules(m.rules);
+  const pools = poolRules(m.rules).filter(
+    (p) => !route || route.pools.includes(p.id),
+  );
   const roll = stats.length ? effectiveRoll(stats[0], d.rolls) : undefined;
   const name = characterName(d.snapshot);
   return (
@@ -297,14 +320,33 @@ export function Character({
           {m.lock.version}
         </small>
       </article>
-      <div className="roleTabs">
-        {["角色总览", "角色资料", "版本历史"].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === "版本历史" && <History />}
-            {t}
-          </button>
-        ))}
+      <div className={"roleTabs" + (card ? " withCard" : "")} ref={tabs}>
+        {[...(card ? ["角色卡"] : []), "角色总览", "角色资料", "版本历史"].map(
+          (t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+              {t === "版本历史" && <History />}
+              {t}
+            </button>
+          ),
+        )}
       </div>
+      {tab === "角色卡" && card && (
+        <CharacterCard
+          sheet={card}
+          sections={sections}
+          inspect={(record) => {
+            setTab("角色总览");
+            showSkill(
+              skills.findIndex((s) => s.id === record),
+              true,
+            );
+            if (!window.matchMedia("(max-width:930px)").matches)
+              requestAnimationFrame(() =>
+                tabs.current?.scrollIntoView({ block: "start" }),
+              );
+          }}
+        />
+      )}
       {tab === "角色总览" && (
         <div className={skill ? "roleGrid" : ""}>
           {!stats.length && (

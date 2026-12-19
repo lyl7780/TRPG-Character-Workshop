@@ -37,7 +37,7 @@ export function useTemplate(p: Project) {
   }, [template]);
   const current = result?.bytes === template ? result : undefined;
   const info = current?.info;
-  const review = info && reviewBindings(info.fields, p.def.pdf.bindings);
+  const review = info && reviewBindings(info.fields, p.def.pdf.bindings, p.def);
   return {
     info,
     review,

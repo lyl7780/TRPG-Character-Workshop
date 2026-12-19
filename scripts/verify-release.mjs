@@ -16,6 +16,7 @@ import { unzipSync, zipSync } from "fflate";
 import { chromium, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { checkTableRolls } from "./verify-table-rolls.mjs";
+import { checkCharacterCard } from "./verify-character-card.mjs";
 
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 const read = readFileSync;
@@ -175,8 +176,9 @@ async function checkGraded(p) {
   await press("返回编辑器");
   await press("返回工程列表");
   await checkTableRolls(p);
+  await checkCharacterCard(p);
   record(
-    "Table roll bindings, scoped batch, roll-funded pool and completed playtest passed",
+    "Per-table rolls, roll-funded pool, character card, final checks and branch changes passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

@@ -31,12 +31,20 @@ type Props = {
   choose: (id: string) => void;
   info: TemplateInfo;
   missing: TemplateField[];
+  conflicts: TemplateField[];
   list: boolean;
   setList: (list: boolean) => void;
 };
 const blockSize = 36;
 
-export function MappingDesk({ info, missing, list, setList, ...props }: Props) {
+export function MappingDesk({
+  info,
+  missing,
+  conflicts,
+  list,
+  setList,
+  ...props
+}: Props) {
   const { p, change } = props;
   const d = p.def;
   const [page, turn] = useState(1);
@@ -207,6 +215,15 @@ export function MappingDesk({ info, missing, list, setList, ...props }: Props) {
               >
                 <TriangleAlert />
                 {missing.length} 项必填未绑定
+              </button>
+            ) : conflicts.length ? (
+              <button
+                className="mapMissing"
+                title="定位首个仅在部分路线有来源的必填字段"
+                onClick={() => pick(conflicts[0], 0)}
+              >
+                <TriangleAlert />
+                {conflicts.length} 项必填只覆盖部分路线
               </button>
             ) : (
               <span>{filtered.length} 个字段</span>

@@ -1,0 +1,468 @@
+.panelBody:has(> .cardBuilder) {
+  padding: 0;
+}
+.cardBuilder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: 20px 24px;
+  overflow-wrap: anywhere;
+  --sheetBorder: 1px solid var(--studioLine);
+}
+.cardBuilder .cardBuilderTitle {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cardBuilderTitle h2 {
+  font-size: 21px;
+}
+.sheetDesk {
+  display: grid;
+  grid-template-columns: minmax(336px, 29%) minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+  flex: 1;
+}
+.sheetSettings,
+.sheetPreview {
+  min-width: 0;
+  min-height: 0;
+}
+.sheetSettings {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 0 8px 12px 0;
+}
+.sheetBlock,
+.sheetPreview {
+  background: var(--studioPanel);
+  border: var(--sheetBorder);
+  border-radius: 12px;
+}
+.sheetBlock {
+  padding: 15px;
+  margin-bottom: 12px;
+}
+.sheetBlock .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cardBuilder .sheetBlock b {
+  font-size: 14px;
+}
+.sheetStart {
+  padding: 23px;
+}
+.sheetStart h3 {
+  font-size: 18px;
+  margin: 14px 0;
+}
+.sheetStart p {
+  font-size: 14px;
+  line-height: 1.9;
+}
+.sheetStart > button {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.sheetStart small,
+.sheetSettings > small {
+  font-size: 13px;
+  margin-top: 10px;
+  line-height: 1.7;
+}
+.sheetStartIcon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid #685337;
+  background: #382e21;
+  color: var(--gold);
+}
+.sheetSwitch {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #364155;
+  padding: 3px;
+  border-radius: 9px;
+  background: #101620;
+  gap: 2px;
+}
+.cardBuilder .sheetSwitch button {
+  flex: 1;
+  min-height: 31px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--dim);
+  font-size: 13px;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.cardBuilder .sheetSwitch button[aria-pressed="true"] {
+  background: #2b3646;
+  color: var(--gold);
+  border-color: #445168;
+}
+.cardBuilder .sheetSwitch svg,
+.cardBuilder button svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.sheetSectionsHeading {
+  margin: 16px 0 10px;
+}
+.cardBuilder .sheetSectionsHeading button,
+.cardEntries > .row button,
+.sheetExample button,
+.cardBuilder .cardBuilderTitle button {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+.sectionList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-height: 225px;
+  overflow: auto;
+}
+.cardBuilder .sectionList button {
+  padding: 7px 9px;
+  min-height: 36px;
+  font-size: 14px;
+  gap: 8px;
+  text-align: start;
+  justify-content: flex-start;
+  font-weight: 500;
+  cursor: grab;
+}
+.cardBuilder .sectionList button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #83663b;
+  background: #352e24;
+}
+.sectionList button span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sectionList button small {
+  font-size: 12px;
+  flex: none;
+}
+.sheetEdit > .row button,
+.cardBuilder .cardItemLine button {
+  padding: 4px 6px;
+  min-height: 30px;
+  min-width: 28px;
+}
+.cardBuilder .sheetEdit label {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.sheetEdit .sheetFormat {
+  margin-top: 14px;
+}
+.sheetOptions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 14px 0;
+}
+.cardBuilder .sheetOptions .studioCheck,
+.cardBuilder .sheetExample .studioCheck {
+  margin: 0;
+  gap: 6px;
+  white-space: normal;
+  font-size: 13px;
+}
+.cardEntries {
+  border-block: var(--sheetBorder);
+  padding: 14px 0;
+}
+.cardEntries > small {
+  font-size: 12px;
+  margin: 8px 0;
+}
+.cardItem {
+  border: 1px solid #313c4e;
+  border-radius: 8px;
+  background: #131a25;
+}
+.cardItem + .cardItem {
+  margin-top: 7px;
+}
+.cardItem[data-drag] {
+  opacity: 0.6;
+}
+.cardItemLine,
+.cardItemName {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cardItemLine {
+  padding: 8px 6px;
+  gap: 2px;
+}
+.cardItemName {
+  flex: 1;
+  cursor: grab;
+}
+.cardItemName svg {
+  flex: none;
+  color: #889bb2;
+}
+.cardItemName > span {
+  min-width: 0;
+}
+.cardItemName b,
+.cardItemName small {
+  display: block;
+  font-size: 13px;
+}
+.cardItemName small {
+  font-size: 12px;
+}
+.cardBuilder .cardItemLine button {
+  padding: 2px;
+  min-width: 25px;
+  background: none;
+  border-color: transparent;
+  color: var(--dim);
+}
+.cardBuilder
+  .cardItemLine
+  button:is([aria-expanded="true"], :hover):not(:disabled) {
+  background: #2b374a;
+  color: var(--gold);
+}
+.cardItemProps {
+  padding: 0 10px 10px;
+}
+.cardBuilder .sheetEdit .characterCondition label {
+  margin: 0;
+}
+.cardBuilder .characterCondition {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cardBuilder .sheetEdit textarea {
+  resize: vertical;
+}
+.sheetPreview {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sheetPreview .sheetPreviewTop,
+.sheetPreview .sheetExample {
+  padding: 12px 18px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sheetPreviewTop > svg {
+  color: var(--gold);
+  width: 18px;
+}
+.sheetPreview .sheetExample {
+  padding-top: 0;
+  border-bottom: var(--sheetBorder);
+}
+.sheetExample small {
+  font-size: 13px;
+  flex: 1 1 65%;
+}
+.sheetScroll {
+  background: #101620;
+  overflow: auto;
+  padding: 18px;
+  flex: 1;
+  min-height: 0;
+}
+.sheetFrame.phone {
+  width: min(390px, 100%);
+  margin-inline: auto;
+  border: 1px solid #374358;
+  border-radius: 22px;
+  padding: 13px;
+  background: #10161e;
+}
+.sheetPreview .cardSection {
+  background: #1b2330;
+}
+.sheetPreview .selectedSection {
+  border-color: #a9854b;
+}
+.sheetPreview .sectionPick {
+  padding: 3px 8px;
+  font-size: 12px;
+  min-height: 28px;
+}
+.sheetPreview .selectedSection .sectionPick {
+  color: var(--gold);
+}
+.sheetUnused {
+  color: var(--gold);
+}
+.cardFilter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cardPicker .cardFilter label {
+  margin: 0 0 10px;
+  min-width: 0;
+}
+.cardPicker .rollSetBody > .row {
+  margin: 14px 0 12px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cardPicker .rollSetBody > .row button {
+  font-size: 13px;
+  padding: 6px 9px;
+  min-height: 33px;
+}
+.cardSourceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cardPicker .cardSourceGrid label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #364052;
+  border-radius: 9px;
+  margin: 0;
+  cursor: pointer;
+  padding: 10px 13px;
+  background: #131a24;
+}
+.cardPicker .cardSourceGrid .chosen {
+  border-color: #9f814b;
+  background: #342e25;
+  color: var(--gold);
+}
+.cardPicker .cardSourceGrid .blocked {
+  opacity: 0.46;
+}
+.cardPicker .cardSourceGrid label span {
+  min-width: 0;
+}
+.cardPicker .cardSourceGrid label input:not([hidden]) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+}
+.cardSourceGrid small {
+  font-size: 12px;
+}
+.cardPicker footer .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cardPicker footer .row button {
+  white-space: nowrap;
+}
+@media (max-width: 1250px) {
+  .cardBuilder {
+    padding: 16px;
+  }
+  .sheetDesk {
+    gap: 12px;
+  }
+  .sheetScroll {
+    padding: 12px;
+  }
+}
+.cardBuilder .sheetMode,
+.cardBuilder .sheetJump {
+  display: none;
+}
+@media (max-width: 890px), (max-height: 545px) {
+  .cardBuilder .sheetMode,
+  .cardBuilder .sheetJump {
+    display: flex;
+    width: 100%;
+  }
+  .cardBuilder .sheetJump {
+    margin-top: 12px;
+  }
+  .sheetDesk[data-preview="true"] .sheetSettings,
+  .sheetDesk[data-preview="false"] .sheetPreview {
+    display: none;
+  }
+  .cardBuilder {
+    height: auto;
+  }
+  .sheetDesk {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .sheetSettings {
+    overflow: visible;
+    scrollbar-gutter: auto;
+    padding: 0;
+  }
+  .sheetScroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .sheetPreview {
+    overflow: visible;
+  }
+}
+@media (max-width: 520px) {
+  .cardBuilder {
+    padding: 12px;
+  }
+  .cardBuilder .cardBuilderTitle {
+    gap: 6px;
+  }
+  .cardBuilder .sheetBlock {
+    padding: 13px;
+  }
+  .cardFilter,
+  .cardSourceGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .cardBuilder .sheetEdit .characterCondition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sheetPreview .sheetPreviewTop,
+  .sheetPreview .sheetExample {
+    padding-inline: 12px;
+  }
+  .sheetFrame.phone {
+    padding: 6px;
+  }
+  .editor .cardItemLine button {
+    padding: 4px;
+    min-width: 24px;
+  }
+  .sheetEdit .cardItemName svg {
+    display: none;
+  }
+  .sheetEdit .cardItemName b {
+    font-size: 13px;
+  }
+  .cardBuilder .sheetSwitch button {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .sheetPreviewTop > svg {
+    display: none;
+  }
+}

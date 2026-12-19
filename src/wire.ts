@@ -86,6 +86,9 @@ export function encodePart(d: Definition, part: keyof Definition) {
     })),
     effects: r.effects,
     modifiers: r.modifiers,
-    validation: { id: r.validation.id },
+    validation: {
+      id: r.validation.id,
+      ...(r.validation.checks ? { checks: r.validation.checks } : {}),
+    },
   };
 }

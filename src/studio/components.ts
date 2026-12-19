@@ -1,4 +1,5 @@
 import { bindTable } from "./records";
+import { cardUses } from "./cardDesign";
 import type { Definition, Page } from "../contracts";
 import { poolRules, rollRules } from "../mechanics";
 import { requireSpec, uid } from "./project";
@@ -169,6 +170,8 @@ export function removeDefinition(d: Definition, c: Component) {
   if (c.type === "summary" || placed(d, c)) return;
   const { rules, tables } = d;
   const id = c.bind;
+  if (cardUses(d, { kind: c.type === "pool" ? "pool" : "field", id }).length)
+    return;
   if (
     c.type === "roll" &&
     poolRules(rules).some((p) => p.budgetRoll?.target === id)
@@ -244,7 +247,10 @@ export function changeFieldType(
   const f = d.model.fields[index];
   if (!d.tables.collections || !f || f.type === "roll" || f.type === type)
     return;
-  if (f.type === "choice") bindTable(d, id, "");
+  if (f.type === "choice") {
+    if (cardUses(d, { kind: "choice", id }).length) return;
+    bindTable(d, id, "");
+  }
   if (d.model.nameField === id) delete d.model.nameField;
   const common = { id, label: f.label, required: f.required };
   d.model.fields[index] =
