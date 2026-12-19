@@ -8,7 +8,7 @@ import {
   optionsFor,
   selection,
 } from "./data";
-import { balance, budgetSource, effectiveRoll, poolRules } from "./mechanics";
+import { balance, fundedBudget, poolRules } from "./mechanics";
 
 export type Requirement = NonNullable<
   Definition["rules"]["validation"]["checks"]
@@ -102,9 +102,7 @@ export function testValue(d: Definition, draft: TestData, t: CharacterTest) {
   if (t.type === "remaining") {
     const pool = poolRules(d.rules).find((p) => p.id === t.source);
     if (!pool) return;
-    const source = budgetSource(d.rules, pool);
-    if (pool.budgetRoll && (!source || !effectiveRoll(source, draft.rolls)))
-      return;
+    if (fundedBudget(d.rules, pool, draft.rolls) === undefined) return;
     return balance(d.rules, draft, pool);
   }
   const values = draft.snapshot.values;

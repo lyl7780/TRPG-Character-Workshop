@@ -10,7 +10,7 @@ import {
   account,
   budgetFor,
 } from "../mechanics";
-import { costTo } from "../pricing";
+import { incoming, paidFrom } from "../settlement";
 
 export type TestMode = "random" | "fixed" | "low" | "high";
 type Step = {
@@ -214,13 +214,17 @@ function costs(mod: Mod, trial: Trial) {
       label: pool.label + " · 余额",
       value: balance(mod.rules, trial.draft, pool),
     });
-    for (const [id, rank] of Object.entries(
-      account(mod.rules, trial.draft, pool.id),
-    )) {
-      if (rank)
+    const targets = new Set(
+      [pool, ...incoming(mod.rules, pool.id).map((v) => v.buyer)].flatMap((p) =>
+        Object.keys(account(mod.rules, trial.draft, p.id)),
+      ),
+    );
+    for (const id of targets) {
+      const value = paidFrom(mod.rules, trial.draft, pool, id);
+      if (value)
         costs.set(pool.id + ":" + id, {
           label: pool.label + " · " + numericLabel(mod, id) + "花费",
-          value: costTo(pool, rank),
+          value,
         });
     }
   }

@@ -13,6 +13,8 @@ import {
 import type { Mod, Lock, Purchase, ActiveRoute } from "./contracts";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
+import { hasSharedLedger, paidFrom } from "./settlement";
+import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
 import { failedChecks } from "./characterTests";
 import { lookupMatch, lookupFields, applyLookups } from "./lookup";
 import { modifierPlan } from "./derivation";
@@ -171,7 +173,7 @@ function calculate(m: Mod, d: InputState, route?: ActiveRoute) {
         base: s.base,
         bonus,
         spent: ranks,
-        paid: pool ? costTo(pool, ranks) : 0,
+        paid: pool ? paidFrom(rules, d, pool, s.id) : 0,
         remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
         roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
       };
@@ -369,6 +371,12 @@ function move(m: Mod, d: Draft, port: string) {
 // Recheck each priced change against the locked MOD, including intermediate
 // balances. Retry receipts are deliberately absent from portable backups.
 function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
+  if (hasSharedLedger(m.rules)) return verifySharedPurchases(m, d, numericIds);
+  if (
+    d.rolls.some((v) => v.revision !== undefined) ||
+    d.purchases?.some((e) => e.charges)
+  )
+    throw Error("SAVE_PURCHASE_INVALID");
   const priced = new Map(
     poolRules(m.rules)
       .filter((p) => p.pricing)
@@ -618,6 +626,12 @@ export function dispatch(
   if (req.expectedRevision !== old.revision) throw Error("SAVE_REV_CONFLICT");
   const d = structuredClone(old),
     { page } = current(m, d);
+  const shared = hasSharedLedger(m.rules);
+  const recordRoll = (rule: Mod["rules"]["roll"]) => {
+    const record = drawRoll(rule, roll);
+    if (shared) record.revision = d.revision + 1;
+    d.rolls.push(record);
+  };
   const allows = (type: string, key: string) =>
     page?.components.some(
       (c) => c.type !== "summary" && c.type === type && c.bind === key,
@@ -695,7 +709,7 @@ export function dispatch(
           ? plan.pending
           : plan.tables.find((t) => t.id === req.payload.table)?.pending;
       if (!pending?.length) throw Error("ROLL_LOCKED");
-      for (const rule of pending) d.rolls.push(drawRoll(rule, roll));
+      for (const rule of pending) recordRoll(rule);
       break;
     }
     case "roll":
@@ -714,7 +728,7 @@ export function dispatch(
         const problem = rerollProblem(m.rules, d, r);
         if (problem) throw Error(problem);
       }
-      d.rolls.push(drawRoll(r, roll));
+      recordRoll(r);
       break;
     }
     case "allocation.set": {
@@ -729,31 +743,22 @@ export function dispatch(
         amount < 0
       )
         throw Error("ALLOCATION_INVALID");
-      const ledger =
-        pool === m.rules.pool.id
-          ? d.ledger
-          : ((d.allocations ??= {})[pool] ??= {});
-      const from = ledger[target] ?? 0;
-      const source = budgetSource(m.rules, rule);
-      const sourceAttempt =
-        source && d.rolls.filter((r) => r.id === source.id).length;
-      if (source && !sourceAttempt) throw Error("请先完成预算来源掷骰。");
-      const delta = costTo(rule, amount) - costTo(rule, from);
-      if (delta > balance(m.rules, d, rule)) throw Error("POOL_INSUFFICIENT");
-      if (amount > limitFor(rule, target, budgetFor(m.rules, rule, d.rolls)))
-        throw Error("ALLOCATION_LIMIT");
-      if (rule.pricing && from !== amount)
+      const quote = quotePurchase(m.rules, d, rule, target, amount);
+      if ((shared || rule.pricing) && quote.from !== amount) {
+        const source = !shared && budgetSource(m.rules, rule);
+        const sourceAttempt =
+          source && d.rolls.filter((r) => r.id === source.id).length;
         (d.purchases ??= []).push({
           actionId: req.actionId,
           revision: d.revision + 1,
           pool,
-          ...(sourceAttempt ? { sourceAttempt } : {}),
           target,
-          from,
           to: amount,
-          delta,
+          ...quote,
+          ...(sourceAttempt ? { sourceAttempt } : {}),
         });
-      ledger[target] = amount;
+      }
+      setRanks(m.rules, d, pool, target, amount);
       break;
     }
     case "exit":

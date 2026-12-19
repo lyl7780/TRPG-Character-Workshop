@@ -920,6 +920,165 @@
       ]
     }
   },
+  "jointPurchase": {
+    "name": "联合购点",
+    "description": "两个骰点共同决定研习点。学习技艺时还要支付材料，退级时两池分别返还。试跑可填入骰面 2、5、1。",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      },
+      {
+        "id": "prepDie",
+        "type": "roll",
+        "label": "准备骰点",
+        "required": true
+      },
+      {
+        "id": "practiceDie",
+        "type": "roll",
+        "label": "练习骰点",
+        "required": true
+      }
+    ],
+    "nameField": "name",
+    "tables": [
+      {
+        "id": "craft",
+        "name": "工坊技艺",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "repair",
+            "name": "修补",
+            "base": 1,
+            "description": "修复器具。研习点实付满 6 点，修补额外加 1。"
+          },
+          {
+            "id": "forge",
+            "name": "锻造",
+            "base": 1,
+            "description": "打造新的工具，每学一级消耗一份材料。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "prep",
+          "target": "prepDie",
+          "expression": "1d4",
+          "rerolls": 1
+        },
+        {
+          "id": "practice",
+          "target": "practiceDie",
+          "expression": "1d6",
+          "rerolls": 1
+        }
+      ],
+      "pools": [
+        {
+          "id": "study",
+          "label": "研习点",
+          "table": "craft",
+          "budget": 1,
+          "budgetRoll": { "target": "prepDie", "multiplier": 2 },
+          "extraBudgetRolls": [{ "target": "practiceDie", "multiplier": 1 }],
+          "pricing": [
+            { "from": 1, "cost": 1 },
+            { "from": 3, "cost": 2 }
+          ],
+          "jointCosts": [{ "pool": "supply", "basis": "rank", "cost": 1 }],
+          "spendAll": false
+        },
+        {
+          "id": "supply",
+          "label": "材料",
+          "budget": 5,
+          "spendAll": false,
+          "targets": []
+        }
+      ],
+      "effects": [],
+      "modifiers": [
+        {
+          "id": "mastery",
+          "label": "熟能生巧",
+          "target": "repair",
+          "pool": "study",
+          "when": "paid >= 6",
+          "amount": "1"
+        }
+      ],
+      "validation": { "id": "required" }
+    },
+    "pages": [
+      {
+        "id": "start",
+        "title": "准备与练习",
+        "components": [
+          { "type": "input", "bind": "name" },
+          { "type": "roll", "bind": "prepDie" },
+          { "type": "roll", "bind": "practiceDie" }
+        ]
+      },
+      {
+        "id": "workshop",
+        "title": "研习技艺",
+        "components": [
+          { "type": "pool", "bind": "study" },
+          { "type": "pool", "bind": "supply" }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对记录",
+        "components": [{ "type": "summary" }]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [{ "kind": "field", "source": "name" }]
+        },
+        {
+          "id": "skills",
+          "title": "工坊技艺",
+          "layout": "tiles",
+          "wide": true,
+          "items": [{ "kind": "table", "source": "craft" }]
+        },
+        {
+          "id": "resources",
+          "title": "剩余资源",
+          "layout": "list",
+          "items": [
+            { "kind": "pool", "source": "study" },
+            { "kind": "pool", "source": "supply" }
+          ]
+        },
+        {
+          "id": "basis",
+          "title": "预算骰点",
+          "layout": "tiles",
+          "items": [
+            { "kind": "field", "source": "prepDie" },
+            { "kind": "field", "source": "practiceDie" }
+          ]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

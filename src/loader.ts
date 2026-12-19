@@ -70,6 +70,8 @@ export function validate(d: Definition) {
           !r.pool.budget &&
           !r.pool.targets &&
           !r.pool.budgetRoll &&
+          !r.pool.extraBudgetRolls &&
+          !r.pool.jointCosts &&
           !r.pool.pricing),
     );
   } else {

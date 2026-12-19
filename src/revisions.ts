@@ -1,7 +1,7 @@
 import { type Draft, create } from "./engine";
 import type { Mod } from "./contracts";
-import { account, poolRules, type Rules } from "./mechanics";
-import { costTo } from "./pricing";
+import { poolRules, type Rules } from "./mechanics";
+import { incoming, paidFrom } from "./settlement";
 
 export type Stamp = { at: number; restoredFrom?: number };
 export type Revision = Stamp & { draft: Draft };
@@ -38,7 +38,11 @@ export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
   next.fields.forEach((field, i) =>
     compare(field.label, old.fields[i]?.value, field.value),
   );
-  const priced = rules ? poolRules(rules).filter((p) => p.pricing) : [];
+  const priced = rules
+    ? poolRules(rules).filter(
+        (p) => p.pricing || p.jointCosts || incoming(rules, p.id).length,
+      )
+    : [];
   for (const skill of next.skills) {
     const prior = old.skills.find((s) => s.id === skill.id);
     if (next.pools) {
@@ -60,7 +64,7 @@ export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
       const amount = (draft: Draft) =>
         draft.snapshot.route && !draft.snapshot.route.pools.includes(pool.id)
           ? 0
-          : costTo(pool, account(rules!, draft, pool.id)[skill.id] ?? 0);
+          : paidFrom(rules!, draft, pool, skill.id);
       compare(
         skill.name + " · " + pool.label + "花费",
         amount(before),

@@ -2,6 +2,7 @@ import { bindTable } from "./records";
 import { cardUses } from "./cardDesign";
 import type { Definition, Page } from "../contracts";
 import { poolRules, rollRules } from "../mechanics";
+import { budgetLinks } from "../settlement";
 import { requireSpec, uid } from "./project";
 
 export type Component = Page["components"][number];
@@ -137,6 +138,48 @@ export function createControl(
   return { type, bind: id };
 }
 
+export function placesForPool(d: Definition, id: string) {
+  return d.pages.filter((page) =>
+    page.components.some((c) => c.type === "pool" && c.bind === id),
+  );
+}
+// A fee-only account must be available on the same routes as its buyer.
+// Mirror its placements and create all references in a single undoable edit.
+export function addChargePool(
+  d: Definition,
+  id: string,
+  label: string,
+  budget: number,
+) {
+  const pages = placesForPool(d, id);
+  const buyer =
+    d.rules.pool.id === id
+      ? d.rules.pool
+      : d.rules.extraPools?.find((p) => p.id === id);
+  if (
+    !buyer ||
+    !pages.length ||
+    pages.some((page) => page.components.length >= 120) ||
+    poolRules(d.rules).length >= 120
+  )
+    return;
+  const input = createControl(d, "pool");
+  if (input.type !== "pool") return;
+  const extra = d.rules.extraPools!.find((p) => p.id === input.bind)!;
+  extra.label = label.trim();
+  extra.budget = budget;
+  extra.spendAll = false;
+  extra.targets = [];
+  for (const page of pages) {
+    const i = page.components.findIndex(
+      (c) => c.type === "pool" && c.bind === id,
+    );
+    page.components.splice(i + 1, 0, { ...input });
+  }
+  (buyer.jointCosts ??= []).push({ pool: input.bind, cost: 1, basis: "rank" });
+  requireSpec(d, "0.2.10");
+}
+
 export function createRollSet(
   d: Definition,
   pageId: string,
@@ -174,7 +217,9 @@ export function removeDefinition(d: Definition, c: Component) {
     return;
   if (
     c.type === "roll" &&
-    poolRules(rules).some((p) => p.budgetRoll?.target === id)
+    poolRules(rules).some((p) =>
+      budgetLinks(p).some((link) => link.target === id),
+    )
   )
     return;
   if (c.type === "pool") {

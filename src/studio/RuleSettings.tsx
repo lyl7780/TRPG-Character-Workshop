@@ -1,8 +1,21 @@
 import { useState } from "react";
 import { Plus, Dices, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { PointsInput } from "../PointsInput";
-import { affordable, costTo, spendable, totalCost } from "../pricing";
-import { RankPrice, SpendHint } from "../PriceDetails";
+import { spendable, totalCost } from "../pricing";
+import {
+  budgetLinks,
+  buyingLimit,
+  incoming,
+  shareFor,
+  type PaymentSource,
+} from "../settlement";
+import { BudgetSettings, JointSettings, FundingPreview } from "./PoolFunding";
+import {
+  RankPrice,
+  SpendHint,
+  JointPrice,
+  JointSummary,
+} from "../PriceDetails";
 import { PoolPricing } from "./PoolPricing";
 import {
   diceRange,
@@ -407,20 +420,33 @@ export function RollSettings({ p, change, id }: Props) {
       </div>
       <small>0 次表示首掷后锁定。每项最多重掷 20 次，正式保存后锁定。</small>
       {poolRules(rules)
-        .filter((pool) => pool.budgetRoll?.target === id)
+        .filter((pool) => budgetLinks(pool).some((link) => link.target === id))
         .map((pool) => (
           <small key={pool.id}>
             用于「{pool.label}」预算 · 固定 {pool.budget} ＋ 采用结果 ×{" "}
-            {pool.budgetRoll!.multiplier}
+            {budgetLinks(pool).find((link) => link.target === id)!.multiplier}
+            {pool.extraBudgetRolls && " ＋ 其他骰点来源"}
           </small>
         ))}
     </div>
   );
 }
 
-function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
+function PoolPreview({
+  pool,
+  p,
+  payments = [],
+}: {
+  pool: Pool;
+  p: Project;
+  payments?: PaymentSource[];
+}) {
   const [spent, set] = useState<Record<string, number>>({});
   const left = pool.budget - totalCost(pool, spent);
+  const sources = payments.map((c) => ({
+    ...c,
+    remaining: c.remaining - shareFor(spent, pool, c),
+  }));
   const items = numericRows(p.def).filter((s) => eligible(p.def, pool, s.id));
   return (
     <div className="poolPreview">
@@ -435,9 +461,12 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
         </button>
       </div>
       <small>
-        只试算本池，调整预算、价格、数值项范围或离开页面后清空，不写入角色。
+        {sources.length
+          ? "试分配假定其他池尚未消费。调整参数后清空，完整流程请用试跑。"
+          : "只试算本池，调整预算、价格、数值项范围或离开页面后清空，不写入角色。"}
       </small>
-      {pool.pricing && (
+      <JointSummary sources={sources} />
+      {pool.pricing && !incoming(p.def.rules, pool.id).length && (
         <SpendHint
           pool={pool}
           left={left}
@@ -457,11 +486,12 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
                 {s.base + n}
               </small>
               <RankPrice pool={pool} rank={n} cap={cap} left={left} />
+              <JointPrice pool={pool} rank={n} cap={cap} sources={sources} />
             </div>
             <PointsInput
               value={n}
               priced={!!pool.pricing}
-              max={affordable(pool, costTo(pool, n) + left, cap)}
+              max={buyingLimit(pool, left, n, cap, sources)}
               name={numericLabel(p.def, s.id)}
               apply={(v) => set((prev) => ({ ...prev, [s.id]: v }))}
             />
@@ -483,8 +513,9 @@ export function PoolSettings({ p, change, id }: Props) {
   const [sample, simulate] = useState(0);
   const pool = poolRules(rules).find((p) => p.id === id);
   if (!pool) return <small role="alert">找不到绑定的点数池。</small>;
-  const rolls = rollRules(rules);
   const link = pool.budgetRoll;
+  const complex = !!(pool.extraBudgetRolls || pool.jointCosts);
+  const receives = !!incoming(rules, id).length;
   const range = budgetRange(rules, pool);
   const low =
     link && !range.error ? (range.min - pool.budget) / link.multiplier : 0;
@@ -494,7 +525,7 @@ export function PoolSettings({ p, change, id }: Props) {
   const index = Math.min(sample, Math.max(0, budgets.length - 1));
   const simulated = link ? { ...pool, budget: budgets[index] ?? 0 } : pool;
   const result = link ? (simulated.budget - pool.budget) / link.multiplier : 0;
-  const issue = link ? poolProblem(p.def, pool) : "";
+  const issue = link || complex || receives ? poolProblem(p.def, pool) : "";
   const table =
     tables.find((t) => t.id === (pool.table ?? tableId)) ?? tables[0];
   const skills = numericRows(p.def, pool.table, "allocation");
@@ -511,6 +542,7 @@ export function PoolSettings({ p, change, id }: Props) {
       if (pool.targets) requireSpec(def, "0.2.3");
       if (pool.pricing) requireSpec(def, "0.2.5");
       if (pool.budgetRoll) requireSpec(def, "0.2.7");
+      if (pool.extraBudgetRolls || pool.jointCosts) requireSpec(def, "0.2.10");
     });
   }
   return (
@@ -544,74 +576,22 @@ export function PoolSettings({ p, change, id }: Props) {
           />
         </label>
       </div>
-      {(!!rolls.length || link) && (
-        <>
-          <div className="formPair">
-            <label>
-              预算骰点来源
-              <select
-                value={link?.target ?? ""}
-                onChange={(e) => {
-                  const target = e.target.value;
-                  simulate(0);
-                  update((v) => {
-                    if (target)
-                      v.budgetRoll = {
-                        target,
-                        multiplier: v.budgetRoll?.multiplier ?? 1,
-                      };
-                    else delete v.budgetRoll;
-                  });
-                }}
-              >
-                <option value="">只用固定点数</option>
-                {link && !rolls.some((r) => r.target === link.target) && (
-                  <option value={link.target}>来源已失效，请重新选择</option>
-                )}
-                {rolls.map((rule) => {
-                  const field = p.def.model.fields.find(
-                    (f) => f.id === rule.target,
-                  );
-                  return (
-                    <option key={rule.id} value={rule.target}>
-                      {field?.label ?? rule.target} · {rule.expression}
-                      {rule.skill && " → " + numericLabel(p.def, rule.skill)}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-            {link && (
-              <label>
-                骰点倍率
-                <input
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={link.multiplier}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) =>
-                    update((v) => {
-                      v.budgetRoll!.multiplier = Math.max(
-                        1,
-                        numeric(e.target.value),
-                      );
-                    })
-                  }
-                />
-              </label>
-            )}
-          </div>
-          {link && !range.error && (
-            <small className="budgetTrace">
-              预算 {range.min} – {range.max} 点 ＝ 固定 {pool.budget} ＋
-              采用的骰点 × {link.multiplier}
-              。只读取骰点，数值项的基础值和加值不参与。重掷后重新计算。
-            </small>
-          )}
-          {issue && <small role="alert">{issue}</small>}
-        </>
-      )}
+      <BudgetSettings
+        d={p.def}
+        pool={pool}
+        update={(edit) => {
+          simulate(0);
+          update(edit);
+        }}
+      />
+      <JointSettings
+        key={id}
+        d={p.def}
+        pool={pool}
+        update={update}
+        change={change}
+      />
+      {issue && <small role="alert">{issue}</small>}
       {!!tables.length && (
         <label>
           分配来源
@@ -643,7 +623,11 @@ export function PoolSettings({ p, change, id }: Props) {
         </label>
       )}
       <PoolPricing
-        pool={link ? { ...pool, budget: range.max } : pool}
+        pool={{
+          ...pool,
+          budget: range.max,
+          spendAll: pool.spendAll && !receives,
+        }}
         budgets={budgets}
         caps={caps}
         apply={(pricing) =>
@@ -680,7 +664,7 @@ export function PoolSettings({ p, change, id }: Props) {
           {preview ? "收起试分配" : "试分配"}
         </button>
       </div>
-      {preview && enabled.length > 0 && link && !range.error && (
+      {preview && !complex && enabled.length > 0 && link && !range.error && (
         <label>
           模拟预算骰点 · {result}（{low} – {high}）
           <input
@@ -695,7 +679,19 @@ export function PoolSettings({ p, change, id }: Props) {
           />
         </label>
       )}
-      {preview && enabled.length > 0 && !range.error && (
+      {preview && complex && enabled.length > 0 && !range.error && (
+        <FundingPreview d={p.def} pool={pool}>
+          {(test, payments) => (
+            <PoolPreview
+              key={JSON.stringify([test, payments, skills.map((s) => s.id)])}
+              pool={test}
+              p={p}
+              payments={payments}
+            />
+          )}
+        </FundingPreview>
+      )}
+      {preview && !complex && enabled.length > 0 && !range.error && (
         <PoolPreview
           key={JSON.stringify([
             id,
@@ -839,6 +835,7 @@ export function PoolSettings({ p, change, id }: Props) {
         }
       />
       {!link &&
+        !receives &&
         (!pool.budget ? (
           <small>当前为 0 点。填写可分配点数后，玩家就能加点。</small>
         ) : (

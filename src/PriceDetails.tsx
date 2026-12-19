@@ -1,7 +1,8 @@
 import type { Mod } from "./contracts";
 import { numericLabel } from "./data";
 import type { Draft } from "./engine";
-import type { Pool, PoolRule } from "./mechanics";
+import { fundedBudget, poolRules, type Pool, type PoolRule } from "./mechanics";
+import { type PaymentSource, hasSharedLedger } from "./settlement";
 import { bill, costTo, spendable, type Tier } from "./pricing";
 import "./pricing.css";
 
@@ -121,6 +122,67 @@ export function PriceBreakdown({
   );
 }
 
+export function JointSummary({ sources }: { sources: PaymentSource[] }) {
+  if (!sources.length) return null;
+  return (
+    <div className="jointSummary">
+      {sources.map((v) => (
+        <div key={v.pool}>
+          <span>
+            {v.basis === "rank" ? "每升 1 级" : "本池每花 1 点"}，同时扣「
+            {v.label}」{v.cost} 点
+          </span>
+          <b>{v.ready ? "剩余 " + v.remaining + " 点" : "待掷骰"}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function JointPrice({
+  pool,
+  rank,
+  cap,
+  sources,
+}: {
+  pool: PoolRule;
+  rank: number;
+  cap: number;
+  sources: PaymentSource[];
+}) {
+  if (!sources.length) return null;
+  return (
+    <div className="additionalPrice">
+      {sources.map((c) => {
+        const cost = (n: number) =>
+          c.cost * (c.basis === "rank" ? n : costTo(pool, n));
+        const next = cost(rank + 1) - cost(rank);
+        return (
+          <small key={c.pool}>
+            <b>
+              {c.label} · 已扣 {cost(rank)} 点
+            </b>
+            {!c.ready ? (
+              <span>还需完成预算掷骰</span>
+            ) : (
+              rank < cap && (
+                <span className={next > c.remaining ? "priceShort" : ""}>
+                  下一级 {next} 点
+                  {next > c.remaining
+                    ? "（差 " + (next - c.remaining) + " 点）"
+                    : ""}
+                </span>
+              )
+            )}
+            {rank > 0 && (
+              <span>退一级返还 {cost(rank) - cost(rank - 1)} 点</span>
+            )}
+          </small>
+        );
+      })}
+    </div>
+  );
+}
+
 export function PurchaseHistory({
   m,
   d,
@@ -132,9 +194,12 @@ export function PurchaseHistory({
   pool: Pool;
   target?: string;
 }) {
-  if (!pool.pricing) return null;
+  if (!pool.pricing && !hasSharedLedger(m.rules)) return null;
+  const pools = poolRules(m.rules);
   const entries = d.purchases?.filter(
-    (e) => e.pool === pool.id && (!target || target === e.target),
+    (e) =>
+      (e.pool === pool.id || e.charges?.some((c) => c.pool === pool.id)) &&
+      (!target || target === e.target),
   );
   if (!entries?.length) return null;
   return (
@@ -143,23 +208,51 @@ export function PurchaseHistory({
         {pool.label} · 购点明细（{entries.length} 笔）
       </summary>
       <ol reversed>
-        {entries.reverse().map((e) => (
-          <li key={e.actionId}>
-            <div>
-              <span>
-                {!target && numericLabel(m, e.target) + " · "}
-                {e.from} → {e.to} 级
-              </span>
-              <b className={e.delta < 0 ? "refunded" : ""}>
-                {e.delta < 0 ? "返还" : "花费"} {Math.abs(e.delta)} 点
-              </b>
-            </div>
-            <PriceBreakdown pool={pool} from={e.from} to={e.to} />
-            {e.sourceAttempt !== undefined && (
-              <small>预算依据 · 第 {e.sourceAttempt} 次掷骰后采用的结果</small>
-            )}
-          </li>
-        ))}
+        {entries.reverse().map((e) => {
+          const owner = pools.find((p) => p.id === e.pool)!;
+          const own = pool.id === e.pool;
+          const delta = own
+            ? e.delta
+            : e.charges!.find((c) => c.pool === pool.id)!.delta;
+          return (
+            <li key={e.actionId}>
+              <div>
+                <span>
+                  {!own && owner.label + "联动 · "}
+                  {!target && numericLabel(m, e.target) + " · "}
+                  {e.from} → {e.to} 级
+                </span>
+                <b className={delta < 0 ? "refunded" : ""}>
+                  {delta < 0 ? "返还" : "花费"} {Math.abs(delta)} 点
+                </b>
+              </div>
+              {own && <PriceBreakdown pool={pool} from={e.from} to={e.to} />}
+              {own &&
+                e.charges?.map((c) => (
+                  <small key={c.pool}>
+                    「{pools.find((v) => v.id === c.pool)?.label}」同步
+                    {c.delta < 0 ? "返还" : "扣除"} {Math.abs(c.delta)} 点
+                  </small>
+                ))}
+              {hasSharedLedger(m.rules) && pool.budgetRoll && (
+                <small>
+                  当时预算 ·{" "}
+                  {fundedBudget(
+                    m.rules,
+                    pool,
+                    d.rolls.filter((r) => r.revision! < e.revision),
+                  )}{" "}
+                  点
+                </small>
+              )}
+              {e.sourceAttempt !== undefined && (
+                <small>
+                  预算依据 · 第 {e.sourceAttempt} 次掷骰后采用的结果
+                </small>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </details>
   );

@@ -13,7 +13,8 @@ import { useReveal } from "./Checks";
 import {
   poolRules,
   budgetRange,
-  budgetSource,
+  fundedBudget,
+  paymentSources,
   eligible,
   limitFor,
   rollRules,
@@ -26,6 +27,7 @@ import {
   usesSource,
 } from "../formula";
 import { DerivedBatch } from "./DerivedBatch";
+import { budgetLinks, buyingLimit, incoming } from "../settlement";
 import { ConditionEditor } from "./ConditionEditor";
 import type { Metric, MetricLabels } from "./conditions";
 
@@ -53,7 +55,8 @@ function RuleEditor({
   const rule = rules.modifiers![index];
   const skill = numbers.find((s) => s.id === rule.target);
   const [roll, setRoll] = useState(12);
-  const [funding, fund] = useState(12);
+  const [funding, fund] = useState<Record<string, number>>({});
+  const [jointSpent, setJointSpent] = useState(0);
   const [spent, setSpent] = useState(2);
   const [other, setOther] = useState(0);
   const [testId, setTestId] = useState<string>();
@@ -79,24 +82,49 @@ function RuleEditor({
   const source = rolls.find((v) => v.target === rule.rollTarget) ?? rules.roll;
   const rollMax = rolls.length ? rollMaximum(source.expression) : 0;
   const link = configured?.budgetRoll;
-  const budgetRule = configured && budgetSource(rules, configured);
-  const budgetMax = budgetRule ? rollMaximum(budgetRule.expression) : 0;
-  const sameRoll = link?.target === source.target;
-  const probeRoll = Math.min(budgetMax, sameRoll ? roll : funding);
+  const payers = pools.filter((v) =>
+    configured?.jointCosts?.some((c) => c.pool === v.id),
+  );
+  const targets = new Set(
+    (configured ? [configured, ...payers] : []).flatMap((p) =>
+      budgetLinks(p).map((v) => v.target),
+    ),
+  );
+  const simulated = rolls
+    .filter((r) => targets.has(r.target))
+    .map((r) => {
+      const max = rollMaximum(r.expression);
+      const label =
+        p.def.model.fields.find((f) => f.id === r.target)?.label ?? r.target;
+      const same = r.target === source.target;
+      const total = Math.min(max, same ? roll : (funding[r.id] ?? 12));
+      return { id: r.id, faces: [], label, max, same, total };
+    });
+  const drawn = simulated.filter((v) => v.total || !v.max);
+  const sameRoll = simulated.some((v) => v.same);
   const pool = link
     ? {
         ...configured,
-        budget: probeRoll
-          ? Math.min(10000, configured.budget + probeRoll * link.multiplier)
-          : 0,
+        budget: Math.min(10000, fundedBudget(rules, configured, drawn) ?? 0),
       }
     : configured;
+  const receives = pool && incoming(rules, pool.id).length > 0;
+  const joint = receives ? Math.min(pool.budget, jointSpent) : 0;
+  const charges = pool
+    ? paymentSources(rules, { ledger: {}, rolls: drawn }, pool)
+    : [];
   const maximum =
     pool && eligible(p.def, pool, rule.target)
-      ? affordable(pool, pool.budget, limitFor(pool, rule.target))
+      ? buyingLimit(
+          pool,
+          pool.budget - joint,
+          0,
+          limitFor(pool, rule.target),
+          charges,
+        )
       : 0;
   const points = Math.min(spent, maximum);
-  const paid = pool ? costTo(pool, points) : 0;
+  const paid = pool ? costTo(pool, points) + joint : 0;
   const rest = (pool?.budget ?? 0) - paid;
   const caps = pool
     ? numbers
@@ -148,7 +176,11 @@ function RuleEditor({
   const canSpend =
     maximum || (link && pool && eligible(p.def, pool, rule.target));
   if (canSpend) available.push("spent");
-  if (canSpend && (pool?.pricing || usesPaid(rule))) available.push("paid");
+  if (
+    receives ||
+    (canSpend && (pool?.pricing || pool?.jointCosts || usesPaid(rule)))
+  )
+    available.push("paid");
   if (pool?.budget || link) available.push("remaining");
   available.push("base");
   if (rules.effects.some((e) => e.target === rule.target))
@@ -394,19 +426,41 @@ function RuleEditor({
               }
             />
           </label>
-          {link && !sameRoll && (
+          {simulated
+            .filter((v) => !v.same)
+            .map((v) => (
+              <label key={v.id}>
+                模拟预算骰点{simulated.length > 1 ? " · " + v.label : ""}
+                <input
+                  type="number"
+                  min="0"
+                  max={v.max}
+                  value={v.total}
+                  onChange={(e) =>
+                    fund({
+                      ...funding,
+                      [v.id]: Math.max(
+                        0,
+                        Math.min(v.max, Math.round(+e.target.value)),
+                      ),
+                    })
+                  }
+                />
+              </label>
+            ))}
+          {receives && (
             <label>
-              模拟预算骰点
+              本项联合扣费
               <input
                 type="number"
                 min="0"
-                max={budgetMax}
-                value={probeRoll}
+                max={pool.budget}
+                value={joint}
                 onChange={(e) =>
-                  fund(
+                  setJointSpent(
                     Math.max(
                       0,
-                      Math.min(budgetMax, Math.round(+e.target.value)),
+                      Math.min(pool.budget, Math.round(+e.target.value)),
                     ),
                   )
                 }
@@ -464,11 +518,14 @@ function RuleEditor({
             <>
               {" "}
               · 预算 {pool.budget}（
-              {sameRoll ? "沿用模拟骰点" : "独立模拟预算骰点"}，0 表示未掷）
+              {sameRoll ? "沿用模拟骰点" : "独立模拟预算骰点"}，
+              {simulated.length > 1 ? "逐项合计，" : ""}0 表示未掷）
             </>
           )}
           {pool && <> · 剩余 {inputs.remaining}</>}
           。仅试算当前选项、所选的骰点和点数池及本条加值。
+          {(receives || charges.length > 0) &&
+            "各池实际分配和联合扣费请在试跑中核对。"}
         </small>
         {requested !== elsewhere && (
           <small className="priceShort">

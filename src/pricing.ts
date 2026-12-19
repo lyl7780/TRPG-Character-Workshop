@@ -106,7 +106,7 @@ export function firstUnspendable(
   return budgets.find((amount) => !(bits & (1n << BigInt(amount))));
 }
 
-function reachable(
+export function reachable(
   pool: Price,
   limits: number[],
   money: number,

@@ -1,6 +1,7 @@
 import type { ActiveRoute, CharacterTest, Definition } from "./contracts";
 import type { Picks } from "./data";
 import { lookupFields } from "./lookup";
+import { budgetLinks, incoming, hasSharedLedger } from "./settlement";
 import { matchesTest, testProblem } from "./characterTests";
 import {
   type Accounts,
@@ -25,7 +26,11 @@ function analyzeBranches(d: Definition) {
   const nodes = new Map(d.flows.nodes.map((n) => [n.id, n]));
   const issues: { node: string; message: string }[] = [];
   const lookups = new Map(lookupFields(d).map((f) => [f.id, f]));
-  if (!lookups.size && !d.flows.nodes.some((n) => n.type === "branch"))
+  if (
+    !lookups.size &&
+    !hasSharedLedger(d.rules) &&
+    !d.flows.nodes.some((n) => n.type === "branch")
+  )
     return { issues };
   const stack = new Set<string>(),
     done = new Set<string>();
@@ -58,6 +63,24 @@ function analyzeBranches(d: Definition) {
   const guaranteed = new Map<string, Set<string>>();
   const commonFields = new Set(d.model.fields.map((f) => f.id));
   const pools = poolRules(d.rules);
+  // Linked balances may span several pages. Every completed route that uses
+  // one of the two accounts must also include the other, in either order.
+  // Otherwise the charge could disappear and reappear when switching arms.
+  const future = new Map<string, Set<string>>();
+  if (pools.some((p) => p.jointCosts))
+    for (const node of order) {
+      const paths = forward(node).map(
+        (child) => future.get(child) ?? new Set<string>(),
+      );
+      const ids = new Set(
+        [...(paths[0] ?? [])].filter((id) => paths.every((set) => set.has(id))),
+      );
+      if (node.type === "page")
+        for (const c of d.pages.find((p) => p.id === node.page)?.components ??
+          [])
+          if (c.type === "pool") ids.add(c.bind);
+      future.set(node.id, ids);
+    }
   for (const node of order.reverse()) {
     const seen = guaranteed.get(node.id) ?? new Set<string>();
     if (node.type === "end") {
@@ -100,13 +123,52 @@ function analyzeBranches(d: Definition) {
         }
         if (c.type !== "pool") continue;
         const pool = pools.find((p) => p.id === c.bind);
-        if (pool?.budgetRoll && !seen.has("field:" + pool.budgetRoll.target))
+        if (!pool) continue;
+        if (budgetLinks(pool).some((link) => !seen.has("field:" + link.target)))
           note(
             node,
             "的「" +
               pool.label +
               "」缺少预算来源，请在每条路径的同页或更早放置骰点",
           );
+        if (future.size) {
+          const payers = (pool.jointCosts ?? []).map((link) =>
+            pools.find((v) => v.id === link.pool),
+          );
+          for (const other of [
+            ...payers,
+            ...incoming(d.rules, pool.id).map((v) => v.buyer),
+          ]) {
+            if (
+              other &&
+              !seen.has("pool:" + other.id) &&
+              !future.get(node.id)?.has(other.id)
+            )
+              note(
+                node,
+                "的联合扣费需要「" +
+                  pool.label +
+                  "」和「" +
+                  other.label +
+                  "」在相同的完成路线上出现",
+              );
+          }
+          for (const other of payers)
+            if (
+              other &&
+              budgetLinks(other).some(
+                (link) => !seen.has("field:" + link.target),
+              )
+            )
+              note(
+                node,
+                "的「" +
+                  pool.label +
+                  "」还需先掷出「" +
+                  other.label +
+                  "」的预算来源，请移到同页或更早的页面",
+              );
+        }
       }
     }
     for (const next of forward(node)) {

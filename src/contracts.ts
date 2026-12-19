@@ -61,6 +61,7 @@ const specVersions = [
   "0.2.7",
   "0.2.8",
   "0.2.9",
+  "0.2.10",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -147,7 +148,23 @@ const sheet = obj({
 export type CardLayout = Static<typeof sheet>;
 export type CardSection = CardLayout["sections"][number];
 export type CardItem = Static<typeof sheetEntry>;
-const budgetRoll = T.Optional(obj({ target: id, multiplier: positive }));
+const funding = obj({ target: id, multiplier: positive });
+const poolFunding = {
+  budgetRoll: T.Optional(funding),
+  extraBudgetRolls: T.Optional(
+    T.Array(funding, { minItems: 1, maxItems: 119 }),
+  ),
+  jointCosts: T.Optional(
+    T.Array(
+      obj({
+        pool: id,
+        basis: T.Union([T.Literal("rank"), T.Literal("paid")]),
+        cost: positive,
+      }),
+      { minItems: 1, maxItems: 119 },
+    ),
+  ),
+};
 const pricing = T.Optional(
   T.Array(obj({ from: positive, cost: positive }), {
     minItems: 1,
@@ -159,7 +176,7 @@ const poolRule = {
   table: T.Optional(id),
   label: text,
   budget: amount,
-  budgetRoll,
+  ...poolFunding,
   pricing,
   targets: T.Optional(
     optionalRows(obj({ skill: id, max: T.Optional(amount) }), 500),
@@ -231,7 +248,7 @@ export const rulesSchema = obj({
       id,
       label: text,
       budget: amount,
-      budgetRoll,
+      ...poolFunding,
       pricing,
       table: T.Optional(id),
       spendAll: T.Boolean(),
@@ -429,15 +446,22 @@ export const checkRequest = ajv.compile(
   ]),
 );
 const revision = T.Integer({ minimum: 0 });
+const costChange = T.Integer({ minimum: -10000, maximum: 10000 });
 const purchase = obj({
   actionId: text,
   revision,
   pool: id,
   sourceAttempt: T.Optional(T.Integer({ minimum: 1, maximum: 21 })),
+  charges: T.Optional(
+    T.Array(obj({ pool: id, delta: costChange }), {
+      minItems: 1,
+      maxItems: 119,
+    }),
+  ),
   target: id,
   from: amount,
   to: amount,
-  delta: T.Integer({ minimum: -10000, maximum: 10000 }),
+  delta: costChange,
 });
 export type Purchase = Static<typeof purchase>;
 export const checkSave = ajv.compile(
@@ -457,6 +481,7 @@ export const checkSave = ajv.compile(
         id,
         faces: list(T.Integer({ minimum: 1, maximum: 1000 })),
         total: revision,
+        revision: T.Optional(revision),
       }),
       { maxItems: 120 * 21 },
     ),

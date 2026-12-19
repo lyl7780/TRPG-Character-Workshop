@@ -70,7 +70,7 @@ export function RollPanel({
   skill?: string;
   total?: string | number;
   rerollIssue: string;
-  budgets: { id: string; label: string; value: number }[];
+  budgets: { id: string; label: string; value?: number }[];
   records: RollRecord[];
   locked: boolean;
   editing: boolean;
@@ -137,7 +137,9 @@ export function RollPanel({
       {budgets.map((pool) => (
         <small className="budgetTrace" key={pool.id}>
           {result
-            ? pool.label + "预算 · " + pool.value + " 点"
+            ? pool.value === undefined
+              ? pool.label + "预算 · 还需其他骰点"
+              : pool.label + "预算 · " + pool.value + " 点"
             : "用于计算「" + pool.label + "」预算"}
         </small>
       ))}

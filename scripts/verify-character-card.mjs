@@ -61,4 +61,31 @@ export async function checkCharacterCard(p) {
   await press("编辑成卡展示");
   await expect(p.locator(".sheetPreview .cardSpotlight")).toHaveText("行舟");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 联合购点");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("试跑骰点").selectOption("fixed");
+  await p.getByLabel("待用骰面").fill("2 5 1");
+  await p.getByLabel("角色名", { exact: true }).fill("澄霁");
+  await press("一键掷骰");
+  await press("下一步");
+  const materials = p.getByRole("group", { name: "材料", exact: true });
+  await press("给修补分配至上限");
+  await expect(materials).toContainText("0 / 5");
+  await press("减少修补");
+  await expect(materials).toContainText("1 / 5");
+  await press("上一步");
+  await p
+    .getByRole("group", { name: "练习骰点", exact: true })
+    .getByRole("button", { name: "重掷", exact: true })
+    .click();
+  await press("确认重掷");
+  await press("下一步");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText("剩余 0 / 6");
+  await expect(p.locator(".characterCard")).toContainText("剩余 1 / 5");
+  await press("编辑成卡展示");
+  await press("返回工程列表");
 }

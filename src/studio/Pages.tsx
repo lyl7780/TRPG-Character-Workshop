@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { Page } from "../contracts";
 import { poolRules } from "../mechanics";
+import { budgetLinks } from "../settlement";
 import { type Project, type Change, requireSpec } from "./project";
 import { optionUses } from "./records";
 import { cardUses } from "./cardDesign";
@@ -65,7 +66,9 @@ export function Pages({
   const cardReferences = (c: Component) =>
     cardUses(d, { kind: c.type === "pool" ? "pool" : "field", id: binding(c) });
   const budgetUsers = (target: string) =>
-    poolRules(d.rules).filter((pool) => pool.budgetRoll?.target === target);
+    poolRules(d.rules).filter((pool) =>
+      budgetLinks(pool).some((link) => link.target === target),
+    );
   const canCreate = (type: Component["type"]) =>
     page.components.length < 120 &&
     (type === "summary" ||

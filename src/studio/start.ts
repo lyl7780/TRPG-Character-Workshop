@@ -4,6 +4,7 @@ import { decodeRules, decodeTables } from "../wire";
 import { pricingAllowed } from "../pricing";
 import { referencesAllowed } from "../derivation";
 import { budgetsAllowed } from "../mechanics";
+import { hasSharedLedger } from "../settlement";
 import { cardFeaturesAllowed, minimumCardSpec } from "../characterTests";
 import { parse } from "../contracts";
 import definitions from "../../templates/studio.json" with { type: "json" };
@@ -74,7 +75,8 @@ export function starterProject(definition: (typeof starters)[number]): Project {
     if (!pricingAllowed(d)) d.manifest.specVersion = "0.2.5";
   }
   if (!referencesAllowed(d)) d.manifest.specVersion = "0.2.6";
-  if (!budgetsAllowed(d)) d.manifest.specVersion = "0.2.7";
+  if (!budgetsAllowed(d))
+    d.manifest.specVersion = hasSharedLedger(d.rules) ? "0.2.10" : "0.2.7";
   d.pages = parse("pages", item.name, item.pages);
   d.flows.start = "step0";
   d.pages.forEach((page, i) => {

@@ -24,7 +24,8 @@ import { lookupMatch } from "./lookup";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
-import { pageRolls, poolRules, rerollProblem, budgetFor } from "./mechanics";
+import { pageRolls, poolRules, rerollProblem, fundedBudget } from "./mechanics";
+import { budgetLinks } from "./settlement";
 import { Diff } from "./Character";
 export function Summary({ ws }: { ws: Workspace }) {
   const { snapshot: s } = ws.draft;
@@ -480,13 +481,15 @@ export function PlayerFlow({
                       }
                       rerollIssue={rerollProblem(m.rules, d, rule)}
                       budgets={pools
-                        .filter(
-                          (pool) => pool.budgetRoll?.target === rule.target,
+                        .filter((pool) =>
+                          budgetLinks(pool).some(
+                            (link) => link.target === rule.target,
+                          ),
                         )
                         .map((pool) => ({
                           id: pool.id,
                           label: pool.label,
-                          value: budgetFor(m.rules, pool, d.rolls),
+                          value: fundedBudget(m.rules, pool, d.rolls),
                         }))}
                       records={d.rolls.filter((v) => v.id === rule.id)}
                       locked={locked || failed}

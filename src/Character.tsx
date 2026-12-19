@@ -22,7 +22,7 @@ import { CharacterCard } from "./CharacterCard";
 import { filterInputs } from "./routes";
 import { visibleSections } from "./characterSheet";
 import { PurchaseHistory } from "./PriceDetails";
-import { costTo } from "./pricing";
+import { paidFrom, incoming } from "./settlement";
 import {
   rollRules,
   poolRules,
@@ -533,21 +533,29 @@ export function Character({
                     </div>
                   ))}
                   {pools
-                    .filter((pool) => eligible(m, pool, skill.id))
+                    .filter(
+                      (pool) =>
+                        eligible(m, pool, skill.id) ||
+                        paidFrom(m.rules, d, pool, skill.id) > 0,
+                    )
                     .map((pool) => (
                       <div key={pool.id}>
                         <dt>
                           {pool.label}
-                          {pool.pricing
+                          {pool.pricing ||
+                          pool.jointCosts ||
+                          incoming(m.rules, pool.id).length
                             ? " · 花费 " +
-                              costTo(
-                                pool,
-                                account(m.rules, d, pool.id)[skill.id] ?? 0,
-                              ) +
+                              paidFrom(m.rules, d, pool, skill.id) +
                               " 点"
                             : "投入"}
                         </dt>
-                        <dd>+{account(m.rules, d, pool.id)[skill.id] ?? 0}</dd>
+                        <dd>
+                          {eligible(m, pool, skill.id)
+                            ? "+" +
+                              (account(m.rules, d, pool.id)[skill.id] ?? 0)
+                            : "联合扣费"}
+                        </dd>
                       </div>
                     ))}
                   <div>

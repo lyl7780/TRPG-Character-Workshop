@@ -11,8 +11,7 @@ import {
   balance,
   budgetFor,
   budgetRange,
-  budgetSource,
-  effectiveRoll,
+  fundedBudget,
   poolRules,
   type Pool,
 } from "./mechanics";
@@ -205,7 +204,6 @@ export function visibleSections(
       used.add(key);
       if (item.kind === "pool" && src.pool) {
         const p = src.pool;
-        const origin = budgetSource(d.rules, p);
         if (!draft) {
           const range = budgetRange(d.rules, p);
           const value = range.error
@@ -219,10 +217,7 @@ export function visibleSections(
             value: single ? String(value) : "预算 " + value,
             empty: false,
           });
-        } else if (
-          p.budgetRoll &&
-          (!origin || !effectiveRoll(origin, draft.rolls))
-        ) {
+        } else if (fundedBudget(d.rules, p, draft.rolls) === undefined) {
           items.push({ key, label: name, value: "—", empty: true });
         } else {
           const budget = budgetFor(d.rules, p, draft.rolls),

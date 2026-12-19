@@ -706,7 +706,12 @@ export function packProject(p: Project) {
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
     (def.rules.inactivePool &&
-      !!(def.rules.pool.pricing || def.rules.pool.budgetRoll)) ||
+      !!(
+        def.rules.pool.pricing ||
+        def.rules.pool.budgetRoll ||
+        def.rules.pool.extraBudgetRolls ||
+        def.rules.pool.jointCosts
+      )) ||
     (current &&
       (!validCurrentDraft(saved) ||
         def.tables.skills.length ||
@@ -755,7 +760,10 @@ export function unpackProject(data: Uint8Array): Project {
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
   if (!referencesAllowed(def))
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
-  if (!budgetsAllowed(def)) throw Error("骰点预算需要规约 0.2.7");
+  if (!budgetsAllowed(def))
+    throw Error(
+      "单项骰点预算需要规约 0.2.7，多来源预算与联合扣费需要规约 0.2.10",
+    );
   if (!cardFeaturesAllowed(def))
     throw Error(
       "当前成卡展示、查表、校验或条件分支需要规约 " + minimumCardSpec(def),

@@ -103,6 +103,10 @@ lookup = Path('output/studio/lookup.pdf')
 if lookup.exists():
     verify(lookup, '行舟', '一枚罗盘', inspiration='6', observe='1', note='3')
 
+settlement = Path('output/studio/settlement.pdf')
+if settlement.exists():
+    verify(settlement, '澄霁', '1', inspiration='2', observe='6', note='1', checked=False)
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

@@ -35,6 +35,7 @@
   color: #93deca;
 }
 small.priceShort,
+.additionalPrice .priceShort,
 .rankPrice .priceShort {
   color: #ffd098;
 }
@@ -80,4 +81,41 @@ small.priceShort {
   overflow-wrap: anywhere;
   line-height: 1.65;
   margin-top: 4px;
+}
+.jointSummary {
+  background: #15282e;
+  color: #bde3d9;
+  border: 1px solid #33534f;
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.jointSummary > div,
+.additionalPrice small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.jointSummary > div {
+  justify-content: space-between;
+}
+.jointSummary b {
+  white-space: nowrap;
+}
+.additionalPrice small {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.additionalPrice small b {
+  color: #a7decf;
+}
+.priceLog li > small {
+  display: block;
+  overflow-wrap: anywhere;
 }
