@@ -53,7 +53,7 @@ export function choiceRow(d: Definition, group: string, name: string) {
   };
 }
 
-function nextLabel(d: Definition, base: string) {
+export function nextLabel(d: Definition, base: string) {
   const labels = new Set([
     ...d.model.fields.map((f) => f.label),
     ...poolRules(d.rules).map((p) => p.label),

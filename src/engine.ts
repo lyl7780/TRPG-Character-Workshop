@@ -14,6 +14,7 @@ import type { Mod, Lock, Purchase, ActiveRoute } from "./contracts";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
 import { failedChecks } from "./characterTests";
+import { lookupMatch, lookupFields, applyLookups } from "./lookup";
 import { modifierPlan } from "./derivation";
 import { checkRequest, checkSave } from "./contracts";
 import type { Roller } from "./dice";
@@ -534,6 +535,10 @@ export function verifyDraft(m: Mod, d: Draft) {
     counts.set(item.id, attempts + 1);
   }
   verifyPurchases(m, d, numericIds);
+  for (const field of lookupFields(m)) {
+    if (d.inputs[field.id] !== lookupMatch(m, field, d.rolls)?.row.id)
+      throw Error("SAVE_LOOKUP_INVALID");
+  }
   if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
     throw Error("SAVE_SNAPSHOT_INVALID");
   const active = d.snapshot.route?.nodes;
@@ -650,7 +655,11 @@ export function dispatch(
     }
     case "choice.clear": {
       const { target } = req.payload;
-      if (!allows("choice", target) || !selection(m, target))
+      if (
+        !allows("choice", target) ||
+        !selection(m, target) ||
+        selection(m, target)?.lookup
+      )
         throw Error("CHOICE_INVALID");
       delete d.inputs[target];
       if (d.picks) delete d.picks[target];
@@ -662,6 +671,7 @@ export function dispatch(
       if (
         !allows("choice", target) ||
         !f ||
+        f.lookup ||
         !optionsFor(m, target).some((row) => row.id === value)
       )
         throw Error("CHOICE_INVALID");
@@ -752,6 +762,12 @@ export function dispatch(
     default:
       throw Error("ACTION_UNKNOWN");
   }
+  if (
+    req.action === "roll" ||
+    req.action === "roll.page" ||
+    req.action === "reroll"
+  )
+    applyLookups(m, d);
   d.snapshot = project(m, d);
   const after = d.snapshot.route?.nodes,
     before = old.snapshot.route?.nodes;

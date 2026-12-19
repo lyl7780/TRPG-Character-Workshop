@@ -22,10 +22,16 @@ export const operators = {
   lt: "<",
 };
 export const cardFeaturesAllowed = (d: Definition) =>
-  supports(d.manifest.specVersion, "0.2.8") ||
+  supports(d.manifest.specVersion, minimumCardSpec(d)) ||
   (!d.model.sheet &&
     !d.rules.validation.checks &&
+    !d.model.fields.some((f) => f.type === "choice" && f.lookup) &&
     !d.flows.nodes.some((n) => n.type === "branch"));
+export const minimumCardSpec = (d: Definition) =>
+  d.model.sheet?.sections.some((s) => s.layout === "spotlight") ||
+  d.model.fields.some((f) => f.type === "choice" && f.lookup)
+    ? "0.2.9"
+    : "0.2.8";
 export function testOnRoute(t: CharacterTest, route?: ActiveRoute) {
   return (
     !route ||

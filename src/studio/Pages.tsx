@@ -394,6 +394,7 @@ export function Pages({
                           <select
                             value={field.type}
                             disabled={
+                              (field.type === "choice" && !!field.lookup) ||
                               !!cardUses(d, { kind: "choice", id: field.id })
                                 .length
                             }

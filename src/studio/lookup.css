@@ -1,0 +1,151 @@
+.lookupEditor .lookupColumns,
+.lookupEditor .lookupDice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.lookupEditor .lookupDice {
+  grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) auto;
+  align-items: end;
+}
+.lookupTableName,
+.lookupActions,
+.lookupLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lookupTableName b {
+  color: var(--gold);
+}
+.lookupActions,
+.lookupLinks {
+  margin: 10px 0;
+}
+.lookupActions small {
+  flex: 1 1 100%;
+}
+.lookupActions button,
+.lookupLinks button {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 10px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lookupActions .batchAdd {
+  color: var(--gold);
+}
+.lookupEditor .lookupLinks small {
+  flex: 1 1 180px;
+}
+.lookupEditor .lookupColumns label,
+.lookupEditor .lookupDice label {
+  min-width: 0;
+  margin: 0;
+}
+.lookupEditor .lookupDice .studioCheck {
+  min-height: 39px;
+}
+.lookupEditor .lookupPreview {
+  padding: 12px;
+  margin-top: 14px;
+  background: #111720;
+  border: 1px solid var(--studioLine);
+  border-radius: 10px;
+}
+.lookupEditor .lookupPreview .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lookupEditor .lookupPreview label {
+  white-space: nowrap;
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.editor .lookupEditor .lookupPreview input[type="number"] {
+  margin: 0;
+  padding: 5px 7px;
+  width: 90px;
+  min-width: 0;
+  min-height: 32px;
+  font-size: 14px;
+}
+.editor .lookupEditor .lookupPreview .lookupRows input[type="number"] {
+  width: min(28%, 104px);
+  flex: none;
+}
+.lookupRows .lookupLabels {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--dim);
+  background: #111720;
+  border: 0;
+  font-size: 13px;
+}
+.lookupLabels b {
+  width: min(28%, 104px);
+  text-align: center;
+}
+.lookupPreview > small {
+  color: var(--gold);
+}
+.lookupRows {
+  max-height: 224px;
+  overflow: auto;
+  margin: 10px 0;
+}
+.lookupRows > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--studioLine);
+  font-size: 14px;
+  min-width: 0;
+}
+.lookupRows span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lookupRows .lookupHit {
+  background: #382f20;
+  color: var(--gold);
+  border-radius: 6px;
+}
+.lookupEditor footer .row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lookupEditor footer small {
+  flex: 1 1 220px;
+}
+.lookupEditor footer [role="alert"] {
+  color: #ffb291;
+}
+@media (max-width: 550px) {
+  .lookupEditor .lookupColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lookupEditor .lookupDice {
+    grid-template-columns: minmax(0, 1fr) 90px;
+  }
+  .lookupEditor .lookupDice .studioCheck {
+    grid-column: 1/-1;
+    min-height: 22px;
+  }
+  .lookupEditor .lookupRows div {
+    padding: 6px 2px;
+    gap: 4px;
+  }
+}

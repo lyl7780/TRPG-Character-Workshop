@@ -21,6 +21,7 @@ import { pricingAllowed } from "./pricing";
 import { cardFeaturesAllowed, requirementIssues } from "./characterTests";
 import { sheetIssues } from "./characterSheet";
 import { branchIssues } from "./routes";
+import { lookupProblem } from "./lookup";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -218,6 +219,13 @@ export function validate(d: Definition) {
       );
   });
   model.fields.forEach((v, i) => {
+    if (v.type === "choice" && v.lookup) {
+      const problem = lookupProblem(d, v);
+      if (problem)
+        throw Error(
+          "MOD_REF " + m.files.model + "#/fields/" + i + "/lookup · " + problem,
+        );
+    }
     if (v.type === "choice")
       ref(
         "model",

@@ -30,6 +30,8 @@ import {
 } from "./project";
 import { poolRules } from "../mechanics";
 import { RollBatch } from "./RollBatch";
+import { LookupButton } from "./LookupEditor";
+import { lookupFields, readsColumn } from "../lookup";
 import {
   addRecord,
   canAdd,
@@ -236,6 +238,9 @@ function Columns({ table, p, change }: TableProps) {
       </p>
       {table.columns.map((c) => {
         const uses = columnUses(p.def, table, c);
+        const lookups = lookupFields(p.def).filter(
+          (f) => f.table === table.id && readsColumn(f.lookup, c.id),
+        );
         return (
           <div className="columnRow" key={c.id} data-anchor={"column:" + c.id}>
             <label>
@@ -271,7 +276,7 @@ function Columns({ table, p, change }: TableProps) {
             </label>
             <button
               aria-label={"删除列" + c.label}
-              disabled={!!uses.length}
+              disabled={!!uses.length || !!lookups.length}
               onClick={() => {
                 if (
                   !window.confirm(
@@ -291,6 +296,11 @@ function Columns({ table, p, change }: TableProps) {
             {!!uses.length && (
               <small>
                 先解除 PDF 绑定 · {uses.map((b) => b.field).join("、")}
+              </small>
+            )}
+            {!!lookups.length && (
+              <small>
+                删除前先解除掷骰查表 · {lookups.map((f) => f.label).join("、")}
               </small>
             )}
           </div>
@@ -625,6 +635,13 @@ function TableEditor({
         </label>
         <small>{table.kind === "numbers" ? "数值表" : "资料表"}</small>
         <span className="space" />
+        <LookupButton
+          p={p}
+          change={change}
+          table={table}
+          pageId={pageId}
+          go={go}
+        />
         {table.kind === "numbers" && (
           <RollBatch
             p={p}

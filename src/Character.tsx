@@ -1,5 +1,6 @@
 import {
   characterName,
+  titleField,
   subtitleField,
   numericLabel,
   legacyOption,
@@ -259,10 +260,20 @@ export function Character({
   const { skills } = d.snapshot;
   const fields = d.snapshot.fields.filter((f) => !f.hidden);
   const skill = skills[selected];
-  const subtitle =
-    d.snapshot.fields[
-      m.model.fields.findIndex((f) => f.id === subtitleField(m))
-    ]?.value;
+  const spotlight = (field?: string) =>
+    tab === "角色卡" && field
+      ? sections.find(
+          ({ section, values }) =>
+            section.layout === "spotlight" &&
+            values[0]?.key === "field:" + field &&
+            !values[0].empty,
+        )?.section.id
+      : undefined;
+  const subtitleId = subtitleField(m);
+  const subtitle = spotlight(subtitleId)
+    ? undefined
+    : d.snapshot.fields[m.model.fields.findIndex((f) => f.id === subtitleId)]
+        ?.value;
   const stats = rollRules(m.rules).filter(
     (r) =>
       (!route || route.fields.includes(r.target)) &&
@@ -273,6 +284,7 @@ export function Character({
   );
   const roll = stats.length ? effectiveRoll(stats[0], d.rolls) : undefined;
   const name = characterName(d.snapshot);
+  const nameSection = spotlight(titleField(m)?.id);
   return (
     <div className="characterPage">
       <div className="roleTop">
@@ -306,13 +318,13 @@ export function Character({
             : "此浏览器无法锁定编辑草稿。请使用支持 Web Locks 的浏览器打开本机或 HTTPS 站点。"}
         </p>
       )}
-      <article className="roleCover">
+      <article className={"roleCover" + (nameSection ? " compactCover" : "")}>
         <strong>
           <Sparkles size={18} />
           {m.manifest.name}
         </strong>
         <div className="row">
-          <h1>{name}</h1>
+          {!nameSection && <h1>{name}</h1>}
           <span>正式版 V{version}</span>
         </div>
         <small>
@@ -334,6 +346,7 @@ export function Character({
         <CharacterCard
           sheet={card}
           sections={sections}
+          nameSection={nameSection}
           inspect={(record) => {
             setTab("角色总览");
             showSkill(

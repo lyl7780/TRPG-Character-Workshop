@@ -52,6 +52,7 @@ export function quickOption(d: Definition, field: string, name: string) {
 }
 export function optionUses(d: Definition, id: string) {
   return [
+    ...(selection(d, id)?.lookup ? ["掷骰查表"] : []),
     ...d.rules.effects.filter((e) => e.field === id).map(() => "选项加值"),
     ...(d.rules.modifiers ?? [])
       .filter((m) => m.selected?.field === id)
@@ -65,6 +66,7 @@ export function bindTable(d: Definition, field: string, table: string) {
   const f = selection(d, field)!;
   if (f.table === table) return;
   if (cardUses(d, { kind: "choice", id: field }).length) return;
+  delete f.lookup;
   if (table) f.table = table;
   else delete f.table;
   // Text bindings to the field name remain valid across table switches.

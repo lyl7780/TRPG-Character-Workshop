@@ -36,6 +36,7 @@ import {
 } from "./records";
 import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
+import { LookupButton } from "./LookupEditor";
 
 type Props = { p: Project; change: Change; id: string };
 const numeric = (value: string, max = 10000) =>
@@ -118,7 +119,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
           来源数据表
           <select
             value={f.table ?? ""}
-            disabled={!!conditionRefs.length}
+            disabled={!!conditionRefs.length || !!f.lookup}
             onChange={(e) => switchTo(e.target.value)}
           >
             <option value="">选择已有表，或新建数据表</option>
@@ -131,7 +132,9 @@ export function ChoiceSettings({ p, change, id }: Props) {
         </label>
         <button
           aria-pressed={adding}
-          disabled={tables.length >= 120 || !!conditionRefs.length}
+          disabled={
+            tables.length >= 120 || !!conditionRefs.length || !!f.lookup
+          }
           onClick={() => show(!adding)}
         >
           <Plus />
@@ -163,75 +166,109 @@ export function ChoiceSettings({ p, change, id }: Props) {
           </button>
         </div>
       )}
-      <div className={"formPair " + (max > 1 ? "textProps" : "")}>
-        <label>
-          选择方式
-          <select
-            value={max > 1 ? "many" : "one"}
-            onChange={(e) =>
-              change(({ def }) => {
-                const field = selection(def, id)!;
-                if (e.target.value === "many") field.maxSelections = 2;
-                else {
-                  delete field.maxSelections;
-                  delete field.minSelections;
+      {table && (
+        <div className="lookupActions">
+          <LookupButton p={p} change={change} table={table} field={f} />
+          {f.lookup && (
+            <>
+              <button
+                onClick={() =>
+                  change(({ def }) => {
+                    delete selection(def, id)!.lookup;
+                  })
                 }
-              })
-            }
-          >
-            <option value="one">单选</option>
-            <option value="many">多选</option>
-          </select>
-        </label>
-        {max > 1 && (
+              >
+                改为手动选择
+              </button>
+              <small>
+                读取「
+                {d.model.fields.find((v) => v.id === f.lookup?.roll)?.label ??
+                  "骰点已失效"}
+                」，
+                {f.lookup.mode === "order"
+                  ? "按记录顺序"
+                  : f.lookup.mode === "exact"
+                    ? "按整数精确匹配"
+                    : "按整数区间匹配"}
+                。切回手动选择后可更换来源表。
+              </small>
+            </>
+          )}
+        </div>
+      )}
+      {!f.lookup && (
+        <div className={"formPair " + (max > 1 ? "textProps" : "")}>
           <label>
-            最少选择
-            <input
-              type="number"
-              min={0}
-              max={max}
-              value={minimumPicks(f)}
-              onFocus={(e) => e.currentTarget.select()}
+            选择方式
+            <select
+              value={max > 1 ? "many" : "one"}
               onChange={(e) =>
                 change(({ def }) => {
                   const field = selection(def, id)!;
-                  const min = numeric(e.target.value, max);
-                  field.required = min > 0;
-                  if (min > 1) field.minSelections = min;
-                  else delete field.minSelections;
+                  if (e.target.value === "many") field.maxSelections = 2;
+                  else {
+                    delete field.maxSelections;
+                    delete field.minSelections;
+                  }
                 })
               }
-            />
+            >
+              <option value="one">单选</option>
+              <option value="many">多选</option>
+            </select>
           </label>
-        )}
-        {max > 1 && (
-          <label>
-            最多可选
-            <input
-              type="number"
-              min={2}
-              max={120}
-              value={max}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) =>
-                change(({ def }) => {
-                  const field = selection(def, id)!;
-                  field.maxSelections = Math.max(
-                    2,
-                    numeric(e.target.value, 120),
-                  );
-                  if (field.minSelections)
-                    field.minSelections = Math.min(
-                      field.maxSelections,
-                      field.minSelections,
+          {max > 1 && (
+            <label>
+              最少选择
+              <input
+                type="number"
+                min={0}
+                max={max}
+                value={minimumPicks(f)}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) =>
+                  change(({ def }) => {
+                    const field = selection(def, id)!;
+                    const min = numeric(e.target.value, max);
+                    field.required = min > 0;
+                    if (min > 1) field.minSelections = min;
+                    else delete field.minSelections;
+                  })
+                }
+              />
+            </label>
+          )}
+          {max > 1 && (
+            <label>
+              最多可选
+              <input
+                type="number"
+                min={2}
+                max={120}
+                value={max}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) =>
+                  change(({ def }) => {
+                    const field = selection(def, id)!;
+                    field.maxSelections = Math.max(
+                      2,
+                      numeric(e.target.value, 120),
                     );
-                })
-              }
-            />
-          </label>
-        )}
-      </div>
-      <b>可选项 · {list.length}</b>
+                    if (field.minSelections)
+                      field.minSelections = Math.min(
+                        field.maxSelections,
+                        field.minSelections,
+                      );
+                  })
+                }
+              />
+            </label>
+          )}
+        </div>
+      )}
+      <b>
+        {f.lookup ? "查表记录" : "可选项"} · {list.length}
+      </b>
       <div className="optionList">
         {list.slice(0, 12).map((c) => (
           <span key={c.id}>{c.name}</span>

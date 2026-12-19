@@ -60,6 +60,7 @@ const specVersions = [
   "0.2.6",
   "0.2.7",
   "0.2.8",
+  "0.2.9",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -127,8 +128,12 @@ const sheet = obj({
   sections: T.Array(
     obj({
       id,
-      title: caption,
-      layout: T.Union([T.Literal("list"), T.Literal("tiles")]),
+      title: T.Optional(caption),
+      layout: T.Union([
+        T.Literal("list"),
+        T.Literal("tiles"),
+        T.Literal("spotlight"),
+      ]),
       wide: flag,
       hideEmpty: flag,
       details: flag,
@@ -177,6 +182,12 @@ const column = obj({
   ]),
   table: T.Optional(id),
 });
+const lookup = T.Union([
+  obj({ roll: id, mode: T.Literal("order") }),
+  obj({ roll: id, mode: T.Literal("exact"), column: id }),
+  obj({ roll: id, mode: T.Literal("range"), from: id, to: id }),
+]);
+export type Lookup = Static<typeof lookup>;
 const collection = obj({
   id,
   name: text,
@@ -287,6 +298,7 @@ export const schemas = {
           ...common,
           type: T.Literal("choice"),
           table: T.Optional(id),
+          lookup: T.Optional(lookup),
           minSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
           maxSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
         }),

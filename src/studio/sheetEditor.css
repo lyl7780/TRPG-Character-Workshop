@@ -168,6 +168,50 @@
 .sheetEdit .sheetFormat {
   margin-top: 14px;
 }
+.sheetEdit .sheetFormat button {
+  padding: 5px 3px;
+  gap: 4px;
+}
+.sheetEdit .spotlightHint {
+  margin-top: 10px;
+  display: block;
+  line-height: 1.65;
+}
+.spotlightSource .spotlightSelected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: var(--sheetBorder);
+  background: #131a25;
+  border-radius: 9px;
+  margin-top: 10px;
+}
+.spotlightSelected span {
+  flex: 1;
+  min-width: 0;
+}
+.spotlightSelected small {
+  display: block;
+}
+.spotlightSelected > svg {
+  flex: none;
+  color: var(--gold);
+}
+.spotlightSelected button {
+  min-height: 30px;
+  padding: 6px;
+}
+.sheetPreview .cardSpotlight .sectionPick {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  z-index: 1;
+  padding: 6px;
+}
+.sheetPreview .cardSpotlight .spotlightValue {
+  padding-inline: 44px;
+}
 .sheetOptions {
   display: flex;
   align-items: center;
@@ -424,6 +468,9 @@
   }
 }
 @media (max-width: 520px) {
+  .cardBuilder .sheetFormat button svg {
+    display: none;
+  }
   .cardBuilder {
     padding: 12px;
   }

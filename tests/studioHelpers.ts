@@ -26,6 +26,14 @@ export async function start(p: Page) {
 }
 export const panel = (p: Page, name: string) =>
   p.locator(".studioRail").getByRole("button", { name, exact: true }).click();
+export async function openStarter(p: Page, name: string) {
+  await p.route("**/catalog.json", (route) => route.fulfill({ json: [] }));
+  await p.goto("/#/studio");
+  await btn(p, "从模板新建").click();
+  await btn(p, "选择通用 · " + name).click();
+  await btn(p, "用此模板创建").click();
+  await expect(p.locator(".studioRail")).toBeVisible();
+}
 export async function download(p: Page, name: string, file: string) {
   const result = p.waitForEvent("download", { timeout: 12000 });
   await btn(p, name).click();

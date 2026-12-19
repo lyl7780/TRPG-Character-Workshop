@@ -10,11 +10,13 @@ export function CardPicker({
   idx,
   close,
   add,
+  mode = "add",
 }: {
   section: CardSection;
   idx: SourceIndex;
   close: () => void;
   add: (items: CardItem[]) => void;
+  mode?: "add" | "split" | "single";
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, show] = useState("all");
@@ -24,8 +26,12 @@ export function CardPicker({
     dialog.current?.showModal();
   }, []);
   const existing = sectionKeys(idx, section.items);
-  const choices = [...idx.sources.values()].filter((v) =>
-    canPlace(idx, existing, v.item),
+  const single = mode !== "add";
+  const choices = [...idx.sources.values()].filter(({ item }) =>
+    single
+      ? item.kind !== "table" &&
+        (mode === "single" || existing.has(itemKey(item)))
+      : canPlace(idx, existing, item),
   );
   const selected = choices
     .filter((v) => picks.has(itemKey(v.item)))
@@ -38,12 +44,12 @@ export function CardPicker({
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase().trim()),
   );
-  const limit = 500 - section.items.length;
+  const limit = single ? 1 : 500 - section.items.length;
   const filters = [
     ["all", "全部来源"],
     ["field", "角色字段与骰点"],
     ["pool", "点数池"],
-    ["table", "整张数值表"],
+    ...(!single ? [["table", "整张数值表"]] : []),
     ...[...idx.members.keys()].map((id) => [
       "row:" + id,
       idx.sources.get("table:" + id)?.name ?? id,
@@ -61,7 +67,7 @@ export function CardPicker({
     >
       <header className="row">
         <ListPlus />
-        <h2 id="cardPickerTitle">添加展示内容</h2>
+        <h2 id="cardPickerTitle">{single ? "选择特写内容" : "添加展示内容"}</h2>
         <span className="space" />
         <button aria-label="关闭内容选择" onClick={close}>
           <X />
@@ -90,12 +96,16 @@ export function CardPicker({
           </label>
         </div>
         <small>
-          整表会跟随可用记录变化。要分别改名、排序，可以直接勾选表中的单项。本组已有的内容已跳过。
+          {mode === "split"
+            ? "所选内容将单独放在本组上方，其余内容保留。若从整表选取一项，原表仍会完整显示。"
+            : single
+              ? "选择一项内容放大显示。玩家只会看到它的值。"
+              : "整表会跟随可用记录变化。要分别改名、排序，可以直接勾选表中的单项。本组已有的内容已跳过。"}
         </small>
         <div className="row">
           <b>可选 {visible.length} 项</b>
           <span className="space" />
-          {tab.startsWith("row:") && (
+          {!single && tab.startsWith("row:") && (
             <button
               disabled={!batch.length || selected.length + batch.length > limit}
               onClick={() =>
@@ -114,18 +124,22 @@ export function CardPicker({
             const key = itemKey(item);
             const checked = picks.has(key);
             const blocked =
-              !checked && (!canPlace(idx, used, item) || picks.size >= limit);
+              !single &&
+              !checked &&
+              (!canPlace(idx, used, item) || picks.size >= limit);
             return (
               <label
                 key={key}
                 className={checked ? "chosen" : blocked ? "blocked" : ""}
               >
                 <input
-                  type="checkbox"
+                  type={single ? "radio" : "checkbox"}
+                  name={single ? "spotlightChoice" : undefined}
                   aria-label={group + " · " + name}
                   checked={checked}
                   disabled={blocked}
                   onChange={() => {
+                    if (single) return set(new Set([key]));
                     const next = new Set(picks);
                     if (checked) next.delete(key);
                     else next.add(key);
@@ -163,7 +177,7 @@ export function CardPicker({
             disabled={!selected.length || selected.length > limit}
             onClick={() => add(selected)}
           >
-            添加 {selected.length} 项内容
+            {single ? "设为单项特写" : "添加 " + selected.length + " 项内容"}
           </button>
         </div>
       </footer>

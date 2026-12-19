@@ -42,4 +42,23 @@ export async function checkCharacterCard(p) {
   await expect(p.getByLabel("渡口名称")).toBeVisible();
   await press("返回编辑器");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 掷骰查表");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("试跑骰点").selectOption("fixed");
+  await p.getByLabel("待用骰面").fill("2 6");
+  await p.getByLabel("角色名", { exact: true }).fill("行舟");
+  await press("掷骰");
+  await expect(p.locator(".lookupResult")).toContainText("渡船");
+  await press("重掷");
+  await press("确认重掷");
+  await expect(p.locator(".lookupResult")).toContainText("一枚罗盘");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".cardSpotlight")).toHaveText("行舟");
+  await expect(p.locator(".characterCard")).toContainText("石径");
+  await press("编辑成卡展示");
+  await expect(p.locator(".sheetPreview .cardSpotlight")).toHaveText("行舟");
+  await press("返回工程列表");
 }

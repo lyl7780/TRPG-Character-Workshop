@@ -20,6 +20,7 @@ import {
 } from "./engine";
 import { testLabel, testValue } from "./characterTests";
 import { filterInputs } from "./routes";
+import { lookupMatch } from "./lookup";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
@@ -44,6 +45,58 @@ export function Summary({ ws }: { ws: Workspace }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function LookupResult({ ws, field }: { ws: Workspace; field: Selection }) {
+  const { mod, draft } = ws;
+  const match = lookupMatch(mod, field, draft.rolls);
+  const source = mod.model.fields.find((f) => f.id === field.lookup!.roll)!;
+  const table = sourceTable(mod, field.id)!;
+  const cells = match
+    ? table.columns
+        .filter((c) => c.shown !== false)
+        .flatMap((c) => {
+          const text = cellText(mod, match.row, c);
+          return text ? [{ ...c, text }] : [];
+        })
+    : [];
+  return (
+    <div role="group" aria-label={field.label} className="lookupResult">
+      <div className="row">
+        <Dices size={17} />
+        <b>{field.label}</b>
+        <small>掷骰查表</small>
+      </div>
+      <div aria-live="polite">
+        {match ? (
+          <>
+            <strong>{match.row.name}</strong>
+            <small>
+              {source.label} {match.total} · {table.name} ·{" "}
+              {match.min === match.max
+                ? match.min + " 点"
+                : match.min + " 至 " + match.max + " 点"}
+            </small>
+            {match.row.description && <p>{match.row.description}</p>}
+            {cells.length > 0 && (
+              <dl>
+                {cells.map((c) => (
+                  <div key={c.id}>
+                    <dt>{c.label}</dt>
+                    <dd>{c.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
+        ) : (
+          <small>
+            掷出「{source.label}」后自动从「{table.name}」读取结果。
+          </small>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -395,6 +448,8 @@ export function PlayerFlow({
                   );
                 }
                 case "choice":
+                  if (f?.type === "choice" && f.lookup)
+                    return <LookupResult key={target} ws={ws} field={f} />;
                   return (
                     f?.type === "choice" && (
                       <ChoicePanel

@@ -83,6 +83,13 @@ export function expandedKeys(idx: SourceIndex, item: CardItem) {
   return [itemKey(item)];
 }
 export const maxCardItems = 1200;
+export function sectionName(s: CardSection, idx: SourceIndex) {
+  if (s.layout === "spotlight") {
+    const item = s.items[0];
+    return (item && idx.sources.get(itemKey(item))?.name) || "单项特写";
+  }
+  return s.title?.trim() || "未命名分组";
+}
 export function sheetIssues(d: Definition) {
   const sheet = d.model.sheet;
   if (!sheet) return [];
@@ -90,13 +97,19 @@ export function sheetIssues(d: Definition) {
     ids = new Set<string>();
   let total = 0;
   return sheet.sections.flatMap((part, index) => {
-    const label = part.title.trim() || "分组 " + (index + 1);
+    const single = part.layout === "spotlight";
+    const label = single
+      ? sectionName(part, idx)
+      : part.title?.trim() || "分组 " + (index + 1);
     const error = (reason: string) => [
       { index, id: part.id, message: "成卡展示「" + label + "」 · " + reason },
     ];
     if (ids.has(part.id)) return error("存在重复的分组标识");
     ids.add(part.id);
-    if (!part.title.trim()) return error("请填写分组标题");
+    if (single) {
+      if (part.items.length !== 1 || part.items[0].kind === "table")
+        return error("单项特写需要选择一项内容，可以使用数值表中的单项");
+    } else if (!part.title?.trim()) return error("请填写分组标题");
     if (!part.items.length && !part.note?.trim())
       return error("请添加展示内容或说明");
     if (part.when) {
@@ -170,10 +183,12 @@ export function visibleSections(
   let remainingItems = maxCardItems;
   return sheet.sections.flatMap((section) => {
     if (draft && !matchesTest(d, draft, section.when)) return [];
+    const single = section.layout === "spotlight";
     const items: CardValue[] = [];
     const used = new Set<string>();
     const tables = section.items.filter((v) => v.kind === "table").length;
     for (const item of section.items) {
+      if (single && (item.kind === "table" || items.length)) break;
       if (items.length >= remainingItems) break;
       const route = snapshot?.route;
       if (
@@ -201,7 +216,7 @@ export function visibleSections(
           items.push({
             key,
             label: name,
-            value: "预算 " + value,
+            value: single ? String(value) : "预算 " + value,
             empty: false,
           });
         } else if (
@@ -215,9 +230,11 @@ export function visibleSections(
           items.push({
             key,
             label: name,
-            value: "剩余 " + remaining + " / " + budget,
+            value: single
+              ? String(remaining)
+              : "剩余 " + remaining + " / " + budget,
             empty: false,
-            meter: { remaining, budget },
+            ...(!single ? { meter: { remaining, budget } } : {}),
           });
         }
       } else if (item.kind === "field") {
@@ -228,7 +245,8 @@ export function visibleSections(
           label: name,
           value: empty ? "—" : String(value),
           empty,
-          detail: section.details ? detailFor(item.source) : undefined,
+          detail:
+            !single && section.details ? detailFor(item.source) : undefined,
         });
       } else if (item.kind === "table" || item.kind === "record") {
         const records =
@@ -258,7 +276,7 @@ export function visibleSections(
                 ? "—"
                 : (item.signed && value > 0 ? "+" : "") + value,
             empty: value === undefined,
-            detail: section.details ? row.info : undefined,
+            detail: !single && section.details ? row.info : undefined,
           });
         }
       }
@@ -266,7 +284,7 @@ export function visibleSections(
     remainingItems -= items.length;
     const shown =
       draft && section.hideEmpty ? items.filter((v) => !v.empty) : items;
-    return shown.length || section.note?.trim() || !draft
+    return shown.length || (!single && section.note?.trim()) || !draft
       ? [{ section, values: shown }]
       : [];
   });

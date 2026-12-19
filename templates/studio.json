@@ -740,6 +740,186 @@
       ]
     }
   },
+  "lookup": {
+    "name": "掷骰查表",
+    "description": "用 1d6 从旅途见闻中自动选出一条记录，重掷后同步更新本领加值。成卡时用单项特写展示角色名。",
+    "nameField": "name",
+    "subtitleField": "encounter",
+    "fields": [
+      {
+        "id": "name",
+        "label": "角色名",
+        "type": "text",
+        "limit": 80,
+        "required": true
+      },
+      {
+        "id": "roadDie",
+        "type": "roll",
+        "label": "旅途骰点",
+        "required": true
+      },
+      {
+        "id": "encounter",
+        "type": "choice",
+        "table": "places",
+        "label": "旅途见闻",
+        "lookup": {
+          "roll": "roadDie",
+          "mode": "range",
+          "from": "low",
+          "to": "high"
+        },
+        "required": true
+      },
+      {
+        "id": "note",
+        "label": "旅途笔记",
+        "type": "text",
+        "limit": 320,
+        "required": false
+      }
+    ],
+    "tables": [
+      {
+        "id": "places",
+        "name": "旅途见闻",
+        "kind": "records",
+        "columns": [
+          { "id": "low", "label": "起点", "type": "integer", "shown": false },
+          { "id": "high", "label": "终点", "type": "integer", "shown": false },
+          { "id": "gift", "label": "随行物品", "type": "text" }
+        ],
+        "rows": [
+          {
+            "id": "boat",
+            "name": "渡船",
+            "description": "跟着摆渡人学会辨认水流，操舟加 2。",
+            "values": { "low": 1, "high": 2, "gift": "一支木桨" }
+          },
+          {
+            "id": "bridge",
+            "name": "旧桥",
+            "description": "在断桥边搭好临时栈道，修补加 2。",
+            "values": { "low": 3, "high": 4, "gift": "一卷麻绳" }
+          },
+          {
+            "id": "path",
+            "name": "石径",
+            "description": "穿过岔路，学会从苔藓认路，辨向加 2。",
+            "values": { "low": 5, "high": 6, "gift": "一枚罗盘" }
+          }
+        ]
+      },
+      {
+        "id": "traits",
+        "name": "行路本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "sail",
+            "name": "操舟",
+            "description": "掌舵与划桨。",
+            "base": 1
+          },
+          {
+            "id": "mend",
+            "name": "修补",
+            "description": "修复损坏的工具。",
+            "base": 1
+          },
+          {
+            "id": "navigate",
+            "name": "辨向",
+            "description": "找到回去的路。",
+            "base": 1
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "roadTest",
+          "target": "roadDie",
+          "expression": "1d6",
+          "rerolls": 1
+        }
+      ],
+      "pools": [],
+      "effects": [
+        { "source": "boat", "field": "encounter", "target": "sail", "add": 2 },
+        {
+          "source": "bridge",
+          "field": "encounter",
+          "target": "mend",
+          "add": 2
+        },
+        {
+          "source": "path",
+          "field": "encounter",
+          "target": "navigate",
+          "add": 2
+        }
+      ],
+      "validation": { "id": "required" }
+    },
+    "pages": [
+      {
+        "id": "road",
+        "title": "旅途见闻",
+        "components": [
+          { "type": "input", "bind": "name" },
+          { "type": "roll", "bind": "roadDie" },
+          { "type": "choice", "bind": "encounter" }
+        ]
+      },
+      {
+        "id": "finishView",
+        "title": "行路记录",
+        "components": [
+          { "type": "input", "bind": "note" },
+          { "type": "summary" }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [{ "kind": "field", "source": "name" }]
+        },
+        {
+          "id": "impression",
+          "title": "沿途所见",
+          "layout": "list",
+          "details": true,
+          "items": [
+            { "kind": "field", "source": "encounter" },
+            { "kind": "field", "source": "roadDie" }
+          ]
+        },
+        {
+          "id": "ability",
+          "title": "行路本领",
+          "layout": "tiles",
+          "items": [{ "kind": "table", "source": "traits" }]
+        },
+        {
+          "id": "journal",
+          "title": "行路笔记",
+          "wide": true,
+          "layout": "list",
+          "hideEmpty": true,
+          "items": [{ "kind": "field", "source": "note", "label": "记录" }]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

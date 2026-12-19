@@ -12,9 +12,61 @@ import {
   itemKey,
   type SourceIndex,
 } from "../characterSheet";
+import { requireSpec } from "./project";
 
 export function blankSection(id: string): CardSection {
   return { id, title: "新分组", layout: "list", items: [] };
+}
+// Picking from a mixed section moves the exact binding into its own group.
+// Keep a whole-table binding intact so it can still follow future additions.
+export function setSpotlight(
+  d: Definition,
+  position: number,
+  item: CardItem | undefined,
+  id: string,
+) {
+  const list = d.model.sheet!.sections;
+  const group = list[position];
+  if (!group || item?.kind === "table") return;
+  const split =
+    group.layout !== "spotlight" &&
+    (group.items.length > 1 || group.items[0]?.kind === "table");
+  if (split && (!item || list.length >= 32)) return;
+  requireSpec(d, "0.2.9");
+  const original =
+    item && group.items.findIndex((v) => itemKey(v) === itemKey(item));
+  let entry =
+    original !== undefined && original >= 0 ? group.items[original] : item;
+  if (split) {
+    if (entry?.kind === "record" && original === -1) {
+      const row = entry.source;
+      const table = d.tables.collections?.find(
+        (t) => t.kind === "numbers" && t.rows.some((r) => r.id === row),
+      );
+      if (
+        group.items.some(
+          (v) => v.kind === "table" && v.source === table?.id && v.signed,
+        )
+      )
+        entry = { ...entry, signed: true };
+    }
+    if (original !== undefined && original >= 0)
+      group.items.splice(original, 1);
+    list.splice(position, 0, {
+      id,
+      layout: "spotlight",
+      wide: true,
+      items: [entry!],
+      ...(group.when ? { when: structuredClone(group.when) } : {}),
+      ...(group.hideEmpty ? { hideEmpty: true } : {}),
+    });
+    return id;
+  }
+  if (!group.items.length && group.layout !== "spotlight") group.wide = true;
+  if (!group.title?.trim() || group.title === "新分组") delete group.title;
+  group.layout = "spotlight";
+  group.items = entry ? [entry] : [];
+  return group.id;
 }
 export function suggestedSheet(d: Definition): CardLayout {
   const sections: CardSection[] = [];
@@ -100,6 +152,11 @@ function reads(t: CharacterTest | undefined, to: LinkTarget) {
 // Treat checks as references as well as the values that appear on the card.
 export function cardUses(d: Definition, to: LinkTarget) {
   const users: string[] = [];
+  if (to.kind === "field") {
+    for (const f of d.model.fields)
+      if (f.type === "choice" && f.lookup?.roll === to.id)
+        users.push("掷骰查表 · " + f.label);
+  }
   for (const node of d.flows.nodes) {
     if (node.type === "branch" && reads(node.when, to))
       users.push("条件分支 · " + node.title);
@@ -109,7 +166,10 @@ export function cardUses(d: Definition, to: LinkTarget) {
       s.items.some((v) => v.kind === to.kind && v.source === to.id) ||
       reads(s.when, to)
     )
-      users.push("成卡展示 · " + s.title);
+      users.push(
+        "成卡展示 · " +
+          (s.layout === "spotlight" ? "单项特写" : s.title || "未命名分组"),
+      );
   }
   for (const [i, r] of (d.rules.validation.checks ?? []).entries())
     if (reads(r.test, to) || reads(r.when, to))

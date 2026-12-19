@@ -122,7 +122,7 @@ try {
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, character card, final checks, branching, export and blank project",
+    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, character card, final checks, branching, spotlight, dice lookup, export and blank project",
   );
 } finally {
   await browser?.close();

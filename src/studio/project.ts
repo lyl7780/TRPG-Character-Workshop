@@ -26,9 +26,14 @@ import {
 } from "../contracts";
 import { loadMod, readArchive, validate } from "../loader";
 import { pricingAllowed } from "../pricing";
-import { cardFeaturesAllowed, requirementIssues } from "../characterTests";
+import {
+  cardFeaturesAllowed,
+  minimumCardSpec,
+  requirementIssues,
+} from "../characterTests";
 import { sheetIssues } from "../characterSheet";
 import { branchIssues, forward } from "../routes";
+import { lookupProblem } from "../lookup";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -437,7 +442,7 @@ export function inspectProject(d: Definition): ProjectIssue[] {
     });
   for (const field of d.model.fields) {
     if (field.type !== "choice") continue;
-    const issue = selectionIssue(d, field);
+    const issue = selectionIssue(d, field) || lookupProblem(d, field);
     if (issue) note(issue, "页面布局", placement(field.id));
   }
   for (const pool of poolRules(d.rules)) {
@@ -752,7 +757,9 @@ export function unpackProject(data: Uint8Array): Project {
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
   if (!budgetsAllowed(def)) throw Error("骰点预算需要规约 0.2.7");
   if (!cardFeaturesAllowed(def))
-    throw Error("成卡展示、校验与条件分支需要规约 0.2.8");
+    throw Error(
+      "当前成卡展示、查表、校验或条件分支需要规约 " + minimumCardSpec(def),
+    );
   const layout = arrange(def);
   for (const n of def.flows.nodes) {
     const pos = input.layout?.[n.id];

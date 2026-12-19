@@ -166,8 +166,10 @@ export function evaluateDice(
 // attainable. Keeping the highest/lowest k dice can yield every sum from k
 // to k*sides (assign the discarded dice all ones or all maximums).
 export function budgetRollTotals(expression: string) {
+  return possibleTotals(expression, 10000);
+}
+export function possibleTotals(expression: string, limit = 99 * 999) {
   const { root } = parseDice(expression);
-  const limit = 10000;
   const values = (mask: bigint) => {
     const bits = mask.toString(2);
     const items: number[] = [];
@@ -186,7 +188,7 @@ export function budgetRollTotals(expression: string) {
         : undefined;
     }
     if (term.type !== "binary" || (term.op !== "+" && term.op !== "*"))
-      throw Error("预算骰点只支持加法、乘法和普通骰组");
+      throw Error("只支持加法、乘法和普通骰组");
     const left = outcomes(term.left),
       right = outcomes(term.right);
     if (term.op === "*" && (left === 1n || right === 1n)) return 1n;
@@ -207,6 +209,9 @@ export function budgetRollTotals(expression: string) {
     return mask;
   }
   const result = outcomes(root);
-  if (!result) throw Error("骰点预算超出 10000 点");
+  if (!result)
+    throw Error(
+      limit === 10000 ? "骰点预算超出 10000 点" : "骰点超出可查询范围",
+    );
   return values(result);
 }

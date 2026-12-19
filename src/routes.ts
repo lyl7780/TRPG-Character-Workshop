@@ -1,5 +1,6 @@
 import type { ActiveRoute, CharacterTest, Definition } from "./contracts";
 import type { Picks } from "./data";
+import { lookupFields } from "./lookup";
 import { matchesTest, testProblem } from "./characterTests";
 import {
   type Accounts,
@@ -23,7 +24,9 @@ export function forward(node: Node): string[] {
 function analyzeBranches(d: Definition) {
   const nodes = new Map(d.flows.nodes.map((n) => [n.id, n]));
   const issues: { node: string; message: string }[] = [];
-  if (!d.flows.nodes.some((n) => n.type === "branch")) return { issues };
+  const lookups = new Map(lookupFields(d).map((f) => [f.id, f]));
+  if (!lookups.size && !d.flows.nodes.some((n) => n.type === "branch"))
+    return { issues };
   const stack = new Set<string>(),
     done = new Set<string>();
   const order: Node[] = [];
@@ -85,6 +88,16 @@ function analyzeBranches(d: Definition) {
         if (c.type !== "summary")
           seen.add((c.type === "pool" ? "pool:" : "field:") + c.bind);
       for (const c of items) {
+        if (c.type === "choice") {
+          const f = lookups.get(c.bind);
+          if (f && !seen.has("field:" + f.lookup.roll))
+            note(
+              node,
+              "的「" +
+                f.label +
+                "」缺少查表来源，请在每条路径的同页或更早放置骰点",
+            );
+        }
         if (c.type !== "pool") continue;
         const pool = pools.find((p) => p.id === c.bind);
         if (pool?.budgetRoll && !seen.has("field:" + pool.budgetRoll.target))

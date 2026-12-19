@@ -15,9 +15,16 @@ import {
   PanelsTopLeft,
   Eye,
   ChevronRight,
+  Type,
 } from "lucide-react";
-import type { CardLayout, CardSection } from "../contracts";
-import { cardSources, visibleSections } from "../characterSheet";
+import type { CardLayout, CardSection, CardItem } from "../contracts";
+import { titleField } from "../data";
+import {
+  cardSources,
+  visibleSections,
+  sectionName,
+  itemKey,
+} from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
 import { testLabel } from "../characterTests";
 import { type Project, type Change, requireSpec, uid } from "./project";
@@ -26,7 +33,9 @@ import {
   suggestedSheet,
   missingSources,
   sectionKeys,
+  setSpotlight,
 } from "./cardDesign";
+import { CardPicker } from "./CardPicker";
 import { CharacterCondition } from "./CharacterCondition";
 import { CardEntries } from "./CardEntries";
 import { previewDraft, type Sample } from "./trial";
@@ -55,6 +64,7 @@ export function SheetEditor({
   const [current, select] = useState(initial);
   const [phone, narrow] = useState(false);
   const [preview, showPreview] = useState(false);
+  const [picking, chooseSource] = useState<"split" | "single">();
   const [demo, placeholder] = useState(false);
   const [dragged, drag] = useState<number>();
   const editArea = useRef<HTMLDivElement>(null);
@@ -72,6 +82,28 @@ export function SheetEditor({
   const index = cardSources(d);
   const unused = sheet ? missingSources(d, sheet) : [];
   const hasData = index.sources.size > 0;
+  const single = section?.layout === "spotlight";
+  const split =
+    !single &&
+    !!section &&
+    (section.items.length > 1 || section.items[0]?.kind === "table");
+  const value = single ? section?.items[0] : undefined;
+  const nameId = titleField(d)?.id;
+  const nameSource = nameId && index.sources.get("field:" + nameId)?.item;
+  function spotlight(item?: CardItem) {
+    const id = uid("section");
+    change(({ def }) => {
+      setSpotlight(def, position, item, id);
+    });
+    chooseSource(undefined);
+    if (split) pick(id);
+  }
+  function format(layout: "list" | "tiles") {
+    update((s) => {
+      if (!s.title?.trim()) s.title = sectionName(s, index).slice(0, 100);
+      s.layout = layout;
+    });
+  }
   function replace(next?: CardLayout) {
     if (
       !next &&
@@ -222,7 +254,7 @@ export function SheetEditor({
                     <button
                       key={s.id + ":" + i}
                       data-anchor={"sheet:" + s.id}
-                      aria-label={"选择分组" + s.title}
+                      aria-label={"选择分组" + sectionName(s, index)}
                       aria-pressed={i === position}
                       draggable
                       onDragStart={(e) => {
@@ -242,8 +274,14 @@ export function SheetEditor({
                       }}
                       onClick={() => select(s.id)}
                     >
-                      {s.layout === "list" ? <List /> : <LayoutGrid />}
-                      <span>{s.title || "未命名分组"}</span>
+                      {s.layout === "list" ? (
+                        <List />
+                      ) : s.layout === "spotlight" ? (
+                        <Type />
+                      ) : (
+                        <LayoutGrid />
+                      )}
+                      <span>{sectionName(s, index)}</span>
                       {s.when && <small>条件</small>}
                       <small>{sectionKeys(index, s.items).size}</small>
                     </button>
@@ -285,14 +323,6 @@ export function SheetEditor({
                     <Trash2 />
                   </button>
                 </div>
-                <label>
-                  分组标题
-                  <input
-                    maxLength={100}
-                    value={section.title}
-                    onChange={(e) => update((s) => (s.title = e.target.value))}
-                  />
-                </label>
                 <div
                   className="sheetSwitch sheetFormat"
                   role="group"
@@ -300,45 +330,153 @@ export function SheetEditor({
                 >
                   <button
                     aria-pressed={section.layout === "list"}
-                    onClick={() => update((s) => (s.layout = "list"))}
+                    onClick={() => format("list")}
                   >
                     <List />
                     列表
                   </button>
                   <button
                     aria-pressed={section.layout === "tiles"}
-                    onClick={() => update((s) => (s.layout = "tiles"))}
+                    onClick={() => format("tiles")}
                   >
                     <LayoutGrid />
                     卡片
                   </button>
+                  <button
+                    aria-pressed={single}
+                    disabled={split && sheet.sections.length >= 32}
+                    onClick={() => {
+                      if (single) return;
+                      if (split) chooseSource("split");
+                      else spotlight(section.items[0]);
+                    }}
+                  >
+                    <Type />
+                    单项特写
+                  </button>
                 </div>
+                {single ? (
+                  <small className="spotlightHint">
+                    只放大显示一项的值，隐藏分组标题、字段名与说明。
+                    {value?.kind === "pool" && "点数池只显示剩余点数。"}
+                  </small>
+                ) : (
+                  <label>
+                    分组标题
+                    <input
+                      maxLength={100}
+                      value={section.title ?? ""}
+                      onChange={(e) =>
+                        update((s) => (s.title = e.target.value))
+                      }
+                    />
+                  </label>
+                )}
+                {split && sheet.sections.length >= 32 && (
+                  <small>分组已满，请先腾出一个分组再拆出特写。</small>
+                )}
                 <div className="sheetOptions">
                   {sheet.columns === 2 && toggle("wide", "占满一行")}
                   {toggle("hideEmpty", "隐藏空值")}
-                  {toggle("details", "显示记录说明")}
+                  {!single && toggle("details", "显示记录说明")}
                 </div>
-                <CardEntries
-                  key={section.id}
-                  section={section}
-                  idx={index}
-                  edit={update}
-                />
-                <label>
-                  分组说明
-                  <textarea
-                    maxLength={1000}
-                    placeholder="选填，可单独作为说明分组"
-                    rows={2}
-                    value={section.note ?? ""}
-                    onChange={(e) =>
-                      update((s) => {
-                        if (e.target.value) s.note = e.target.value;
-                        else delete s.note;
-                      })
-                    }
+                {picking && (
+                  <CardPicker
+                    section={section}
+                    idx={index}
+                    mode={picking}
+                    close={() => chooseSource(undefined)}
+                    add={(items) => spotlight(items[0])}
                   />
-                </label>
+                )}
+                {single ? (
+                  <div className="cardEntries spotlightSource">
+                    <div className="row">
+                      <b>特写内容</b>
+                      <span className="space" />
+                      <button
+                        disabled={!hasData}
+                        onClick={() => chooseSource("single")}
+                      >
+                        {value ? "更换内容" : "选择内容"}
+                      </button>
+                    </div>
+                    {value ? (
+                      <div className="spotlightSelected">
+                        <Type size={17} />
+                        <span>
+                          <b>
+                            {index.sources.get(itemKey(value))?.name ??
+                              value.source}
+                          </b>
+                          <small>
+                            {index.sources.get(itemKey(value))?.group ??
+                              "来源失效"}
+                          </small>
+                        </span>
+                        <button
+                          aria-label="移除特写内容"
+                          onClick={() => spotlight()}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ) : (
+                      <small>
+                        {hasData
+                          ? "选择角色字段、骰点、数值项或点数池。"
+                          : "请先在页面布局或规则数据里添加内容。"}
+                      </small>
+                    )}
+                    {nameSource && !value && (
+                      <button onClick={() => spotlight(nameSource)}>
+                        使用角色名
+                      </button>
+                    )}
+                    {value?.kind === "record" && (
+                      <label className="studioCheck">
+                        <input
+                          type="checkbox"
+                          checked={!!value.signed}
+                          onChange={(e) =>
+                            update((s) => {
+                              const entry = s.items[0];
+                              if (entry.kind === "record") {
+                                if (e.target.checked) entry.signed = true;
+                                else delete entry.signed;
+                              }
+                            })
+                          }
+                        />
+                        正数前显示加号
+                      </label>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <CardEntries
+                      key={section.id}
+                      section={section}
+                      idx={index}
+                      edit={update}
+                    />
+                    <label>
+                      分组说明
+                      <textarea
+                        maxLength={1000}
+                        placeholder="选填，可单独作为说明分组"
+                        rows={2}
+                        value={section.note ?? ""}
+                        onChange={(e) =>
+                          update((s) => {
+                            if (e.target.value) s.note = e.target.value;
+                            else delete s.note;
+                          })
+                        }
+                      />
+                    </label>
+                  </>
+                )}
                 <CharacterCondition
                   caption="显示条件"
                   d={d}

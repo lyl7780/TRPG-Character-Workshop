@@ -178,7 +178,7 @@ async function checkGraded(p) {
   await checkTableRolls(p);
   await checkCharacterCard(p);
   record(
-    "Per-table rolls, roll-funded pool, character card, final checks and branch changes passed",
+    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight and dice lookup passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

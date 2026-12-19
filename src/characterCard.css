@@ -25,6 +25,81 @@
 .cardSection.spanCard {
   grid-column: 1/-1;
 }
+.characterPage .roleCover.compactCover {
+  min-height: 0;
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  background: var(--panel);
+}
+.compactCover strong {
+  min-width: 0;
+}
+.compactCover strong svg {
+  flex: none;
+}
+.roleCover.compactCover .row {
+  grid-area: 1/2/3;
+  margin: 0;
+  max-width: 100%;
+}
+.roleCover.compactCover small {
+  max-width: 100%;
+  font-size: 14px;
+}
+.cardSection.cardSpotlight {
+  position: relative;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: stretch;
+  align-items: center;
+  background:
+    radial-gradient(ellipse at 50% 0%, #42372942, transparent 85%), var(--panel);
+}
+.cardSpotlight .spotlightValue {
+  width: 100%;
+  display: block;
+  color: var(--gold);
+  font-size: clamp(28px, 8cqi, 46px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: center;
+  margin: 0;
+  padding: clamp(18px, 5cqi, 30px) 22px;
+  white-space: pre-wrap;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.cardSpotlight .valueMuted {
+  color: var(--dim);
+}
+.cardSpotlight .spotlightInspect {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+}
+.cardSpotlight .spotlightInspect:is(:hover, :focus-visible) {
+  background: #293449;
+}
+@media (max-width: 480px) {
+  .characterPage .roleCover.compactCover {
+    padding: 12px;
+    gap: 6px 8px;
+  }
+  .roleCover.compactCover .row span {
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+}
 .cardSectionTitle {
   display: flex;
   align-items: center;

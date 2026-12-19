@@ -99,6 +99,10 @@ branches = Path('output/studio/branches.pdf')
 if branches.exists():
     verify(branches, '溪桥', inspiration='7', observe='1', note='10', checked=False)
 
+lookup = Path('output/studio/lookup.pdf')
+if lookup.exists():
+    verify(lookup, '行舟', '一枚罗盘', inspiration='6', observe='1', note='3')
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')
