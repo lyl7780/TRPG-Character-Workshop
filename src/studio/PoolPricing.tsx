@@ -11,6 +11,7 @@ import type { Pool } from "../mechanics";
 import {
   affordable,
   costTo,
+  firstUnspendable,
   pricingProblem,
   spendable,
   type Tier,
@@ -19,11 +20,17 @@ import { PriceSummary, PriceBreakdown, priceRange } from "../PriceDetails";
 import "./conditions.css";
 import "./poolPricing.css";
 
-type Props = { pool: Pool; caps: number[]; apply: (pricing?: Tier[]) => void };
+type Props = {
+  pool: Pool;
+  budgets: number[];
+  caps: number[];
+  apply: (pricing?: Tier[]) => void;
+};
 const unit = [{ from: 1, cost: 1 }];
 
 function PricingEditor({
   pool,
+  budgets,
   caps,
   apply,
   close,
@@ -53,6 +60,10 @@ function PricingEditor({
       ? pool.budget
       : spendable(test, caps, pool.budget);
   const cost = problem || !sampleValid ? 0 : costTo(test, rank);
+  const gap =
+    !problem && pool.spendAll && pool.budgetRoll
+      ? firstUnspendable(test, caps, budgets)
+      : undefined;
   const last = draft.at(-1)!;
   function edit(i: number, field: keyof Tier, v: string) {
     set(draft.map((t, j) => (i === j ? { ...t, [field]: Number(v) } : t)));
@@ -83,7 +94,9 @@ function PricingEditor({
       </div>
       <div className="conditionBody">
         <b>
-          {pool.label} · 共 {pool.budget} 点
+          {pool.label} ·{" "}
+          {pool.budgetRoll ? "预算 " + (budgets[0] ?? 0) + " – " : "共 "}
+          {pool.budget} 点{pool.budgetRoll && "，以下按最高预算试算"}
         </b>
         <small>
           每项从第 1
@@ -187,11 +200,17 @@ function PricingEditor({
             )}
           </div>
         )}
-        {capacity < pool.budget && (
+        {gap !== undefined ? (
           <small className="priceShort">
-            按当前档位和上限最多能分配 {capacity}{" "}
-            点。请调整预算、档位、上限或取消必须用完。
+            预算为 {gap} 点时无法用完。请调整价格、上限或取消必须用完。
           </small>
+        ) : (
+          capacity < pool.budget && (
+            <small className="priceShort">
+              按当前档位和上限最多能分配 {capacity}{" "}
+              点。请调整预算、档位、上限或取消必须用完。
+            </small>
+          )
         )}
       </div>
       <div className="row conditionFooter">

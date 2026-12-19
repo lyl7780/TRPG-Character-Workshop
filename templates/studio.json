@@ -277,5 +277,215 @@
         ]
       }
     ]
+  },
+  "tableRolls": {
+    "name": "数值表掷骰",
+    "description": "分别投掷旅人特质和随行物资，用补给骰点计算历练点。可试单项重掷、分配和跨项加值。",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "observeRoll",
+        "type": "roll",
+        "label": "观察骰点",
+        "required": true
+      },
+      {
+        "id": "staminaRoll",
+        "type": "roll",
+        "label": "耐力骰点",
+        "required": true
+      },
+      {
+        "id": "suppliesRoll",
+        "type": "roll",
+        "label": "补给骰点",
+        "required": true
+      },
+      {
+        "id": "gearRoll",
+        "type": "roll",
+        "label": "器械骰点",
+        "required": true
+      }
+    ],
+    "nameField": "name",
+    "tables": [
+      {
+        "id": "traits",
+        "name": "旅人特质",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "observe",
+            "name": "观察",
+            "base": 2,
+            "description": "先加基础值，再计算骰点。"
+          },
+          {
+            "id": "stamina",
+            "name": "耐力",
+            "base": 0,
+            "description": "耐力每满 4 点，攀登加 1。"
+          }
+        ]
+      },
+      {
+        "id": "supplies",
+        "name": "随行物资",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "rations",
+            "name": "补给",
+            "base": 1,
+            "description": "额外带一份口粮。只有投出的点数影响历练点。"
+          },
+          {
+            "id": "gear",
+            "name": "器械",
+            "base": 0,
+            "description": "行囊里有用的工具。"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "行路本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "climb",
+            "name": "攀登",
+            "base": 0,
+            "description": "耐力每满 4 点，攀登加 1。"
+          },
+          {
+            "id": "camp",
+            "name": "扎营",
+            "base": 1,
+            "description": "找一块平整干燥的地方过夜。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "check",
+          "target": "observeRoll",
+          "expression": "2d6",
+          "numericTarget": "observe",
+          "rerolls": 1,
+          "keep": "highest"
+        },
+        {
+          "id": "hike",
+          "target": "staminaRoll",
+          "expression": "4d6kh3",
+          "numericTarget": "stamina",
+          "rerolls": 1,
+          "keep": "highest"
+        },
+        {
+          "id": "pack",
+          "target": "suppliesRoll",
+          "expression": "1d6",
+          "numericTarget": "rations",
+          "rerolls": 1
+        },
+        {
+          "id": "tool",
+          "target": "gearRoll",
+          "expression": "1d8",
+          "numericTarget": "gear",
+          "rerolls": 0
+        }
+      ],
+      "pools": [
+        {
+          "id": "training",
+          "table": "skills",
+          "label": "历练点",
+          "budget": 2,
+          "budgetRoll": {
+            "target": "suppliesRoll",
+            "multiplier": 2
+          },
+          "spendAll": true
+        }
+      ],
+      "effects": [],
+      "modifiers": [
+        {
+          "id": "trail",
+          "label": "耐力加值",
+          "target": "climb",
+          "sourceRecord": "stamina",
+          "when": "source >= 4",
+          "amount": "floor(source / 4)"
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "packing",
+        "title": "旅人和行装",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "roll",
+            "bind": "observeRoll"
+          },
+          {
+            "type": "roll",
+            "bind": "staminaRoll"
+          },
+          {
+            "type": "roll",
+            "bind": "suppliesRoll"
+          },
+          {
+            "type": "roll",
+            "bind": "gearRoll"
+          }
+        ]
+      },
+      {
+        "id": "assign",
+        "title": "分配历练点",
+        "components": [
+          {
+            "type": "pool",
+            "bind": "training"
+          }
+        ]
+      },
+      {
+        "id": "checkStats",
+        "title": "核对数据",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ]
   }
 }

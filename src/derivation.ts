@@ -3,6 +3,7 @@ import { numericLabel, numericRows } from "./data";
 import { compileModifier, usesSource, type Modifier } from "./formula";
 import {
   poolRules,
+  budgetRange,
   rollRules,
   eligible,
   limitFor,
@@ -71,7 +72,9 @@ export function modifierPlan(d: Definition, rows = numericRows(d)) {
       if (e.target === id) limit += Math.abs(e.add);
     for (const r of rolls)
       if (r.skill === id) limit += diceRange(r.expression).max;
-    for (const p of pools) if (eligible(d, p, id)) limit += limitFor(p, id);
+    for (const p of pools)
+      if (eligible(d, p, id))
+        limit += limitFor(p, id, budgetRange(d.rules, p).max);
     return limit;
   }
   const path: string[] = [];

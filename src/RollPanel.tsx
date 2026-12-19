@@ -57,6 +57,9 @@ export function RollPanel({
   rule,
   label,
   skill,
+  total,
+  rerollIssue,
+  budgets,
   records,
   locked,
   editing,
@@ -65,6 +68,9 @@ export function RollPanel({
   rule: RollRule;
   label: string;
   skill?: string;
+  total?: string | number;
+  rerollIssue: string;
+  budgets: { id: string; label: string; value: number }[];
   records: RollRecord[];
   locked: boolean;
   editing: boolean;
@@ -96,15 +102,26 @@ export function RollPanel({
             掷骰
           </button>
         )}
-        {canRetry && !confirming && (
-          <button disabled={locked} onClick={() => ask(true)}>
+        {canRetry && (!confirming || rerollIssue) && (
+          <button disabled={locked || !!rerollIssue} onClick={() => ask(true)}>
             <RotateCcw />
             重掷
           </button>
         )}
       </div>
-      <small>
-        {skill && <span>结果计入「{skill}」</span>}
+      <small className="rollNote">
+        {skill && (
+          <span>
+            结果计入「{skill}」
+            {result && total !== undefined && (
+              <>
+                {" "}
+                · 当前合计 <b>{total}</b>
+              </>
+            )}{" "}
+            ·{" "}
+          </span>
+        )}
         {rule.rerolls
           ? editing && result
             ? "正式角色已锁定"
@@ -117,7 +134,17 @@ export function RollPanel({
             ? "骰点已锁定"
             : "首掷后锁定"}
       </small>
-      {canRetry && confirming && (
+      {budgets.map((pool) => (
+        <small className="budgetTrace" key={pool.id}>
+          {result
+            ? pool.label + "预算 · " + pool.value + " 点"
+            : "用于计算「" + pool.label + "」预算"}
+        </small>
+      ))}
+      {canRetry && rerollIssue && (
+        <small className="refundNotice">{rerollIssue}</small>
+      )}
+      {canRetry && confirming && !rerollIssue && (
         <div
           className="rerollPrompt"
           role="group"

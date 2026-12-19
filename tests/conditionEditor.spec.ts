@@ -184,7 +184,10 @@ test("The selected die and pool control both the simulation and actual playtest,
   await openProject(p, project);
   const click = (s: string) => btn(p, s).click();
   await click("添加条件加值");
-  await p.getByLabel("骰点来源").selectOption(roll.target);
+  await p
+    .locator(".formulaCard")
+    .getByLabel("骰点来源")
+    .selectOption(roll.target);
   await p.getByLabel("点数池来源").selectOption(pool.id);
   await expect(p.getByLabel("模拟骰点")).toHaveValue("6");
   await p.getByLabel("模拟骰点").fill("4");

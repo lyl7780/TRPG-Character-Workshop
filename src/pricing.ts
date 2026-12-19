@@ -85,8 +85,36 @@ export function spendable(
       money,
       limits.reduce((n, cap, i) => n + cap - (ranks?.[i] ?? 0), 0),
     );
-  const goal = 1n << BigInt(money);
-  const mask = (goal << 1n) - 1n;
+  return (
+    reachable(pool, limits, money, 1n << BigInt(money), ranks).toString(2)
+      .length - 1
+  );
+}
+
+// Dynamic spend-all pools must also be feasible between the two endpoints.
+// Compute the price curve once for all the budgets under consideration.
+export function firstUnspendable(
+  pool: Price,
+  limits: number[],
+  budgets: number[],
+) {
+  if (!pool.pricing) {
+    const capacity = limits.reduce((sum, n) => sum + n, 0);
+    return budgets.find((amount) => amount > capacity);
+  }
+  const bits = reachable(pool, limits, Math.max(0, ...budgets), 0n);
+  return budgets.find((amount) => !(bits & (1n << BigInt(amount))));
+}
+
+function reachable(
+  pool: Price,
+  limits: number[],
+  money: number,
+  goal: bigint,
+  ranks?: number[],
+) {
+  const ceiling = 1n << BigInt(money);
+  const mask = (ceiling << 1n) - 1n;
   let bits = 1n;
   const caps = ranks ? limits : [...limits].sort((a, b) => b - a);
   for (const [i, cap] of caps.entries()) {
@@ -104,12 +132,12 @@ export function spendable(
         left -= n;
       }
       next |= run;
-      if (next & goal) return money;
+      if (next & goal) return next;
       paid += count * part.cost;
     }
     // With equal starts and descending caps later items offer only a subset.
     if (next === bits && !ranks) break;
     bits = next;
   }
-  return bits.toString(2).length - 1;
+  return bits;
 }

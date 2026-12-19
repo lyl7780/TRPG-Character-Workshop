@@ -6,7 +6,13 @@ import {
 } from "../derivation";
 import { selectionIssue, dataProblem } from "../data";
 import { encodePart, expandRules } from "../wire";
-import { diceRange, poolProblem, poolRules, rollRules } from "../mechanics";
+import {
+  budgetsAllowed,
+  diceRange,
+  poolProblem,
+  poolRules,
+  rollRules,
+} from "../mechanics";
 import Ajv from "ajv";
 import { strFromU8, strToU8, zipSync } from "fflate";
 import {
@@ -618,9 +624,11 @@ export function packProject(p: Project) {
   if (
     !validDraft(def) ||
     !pricingAllowed(def) ||
+    !budgetsAllowed(def) ||
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
-    (def.rules.inactivePool && !!def.rules.pool.pricing) ||
+    (def.rules.inactivePool &&
+      !!(def.rules.pool.pricing || def.rules.pool.budgetRoll)) ||
     (current &&
       (!validCurrentDraft(saved) ||
         def.tables.skills.length ||
@@ -669,6 +677,7 @@ export function unpackProject(data: Uint8Array): Project {
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
   if (!referencesAllowed(def))
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
+  if (!budgetsAllowed(def)) throw Error("骰点预算需要规约 0.2.7");
   const layout = arrange(def);
   for (const n of def.flows.nodes) {
     const pos = input.layout?.[n.id];

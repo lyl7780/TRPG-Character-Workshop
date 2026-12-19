@@ -80,20 +80,20 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.tableTitle small,
+.tableTitle > small,
 .columnRow small {
   min-height: 38px;
 }
-.editor .tableTitle label,
+.editor .tableTitle > label,
 .editor .columnEditor label {
   margin: 0;
   flex: 1;
   min-width: 120px;
 }
-.editor .tableTitle label {
+.editor .tableTitle > label {
   max-width: 420px;
 }
-.editor .tableTitle input {
+.editor .tableTitle > label > input {
   font-weight: 600;
   font-size: 16px;
 }

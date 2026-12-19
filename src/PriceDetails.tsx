@@ -155,6 +155,9 @@ export function PurchaseHistory({
               </b>
             </div>
             <PriceBreakdown pool={pool} from={e.from} to={e.to} />
+            {e.sourceAttempt !== undefined && (
+              <small>预算依据 · 第 {e.sourceAttempt} 次掷骰后采用的结果</small>
+            )}
           </li>
         ))}
       </ol>

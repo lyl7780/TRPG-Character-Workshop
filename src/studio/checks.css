@@ -1,6 +1,19 @@
 .editor .diagnostics {
   padding-block: 6px;
 }
+.diagnostics > span:not(.space) {
+  min-width: 0;
+  line-height: 1.5;
+  max-height: 6em;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.diagnostics > span.issueText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 .diagnostics .versionFix {
   flex-shrink: 0;
   color: var(--gold);

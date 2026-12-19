@@ -5,6 +5,7 @@ import {
   originalDice,
   diceRange,
   poolProblem,
+  budgetsAllowed,
 } from "./mechanics";
 import {
   dataIssue,
@@ -39,6 +40,7 @@ export function validate(d: Definition) {
   const native = usesTables(m.specVersion);
   ref("manifest", "specVersion", pricingAllowed(d));
   ref("manifest", "specVersion", referencesAllowed(d));
+  ref("manifest", "specVersion", budgetsAllowed(d));
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -62,6 +64,7 @@ export function validate(d: Definition) {
         (!r.extraPools?.length &&
           !r.pool.budget &&
           !r.pool.targets &&
+          !r.pool.budgetRoll &&
           !r.pool.pricing),
     );
   } else {

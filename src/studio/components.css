@@ -160,6 +160,15 @@
   border-radius: 10px;
   background: var(--studioPanel);
 }
+.unplaced > .row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.studioForm .unplaced > .row > small {
+  flex: 1 0 100%;
+  max-width: none;
+  line-height: 1.6;
+}
 .unplaced button,
 .settingBlock .row button,
 .quickAdd button {

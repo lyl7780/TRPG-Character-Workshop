@@ -4,6 +4,7 @@ import type { Workspace } from "./storage";
 import {
   account,
   balance,
+  budgetFor,
   eligible,
   limitFor,
   sourceName,
@@ -33,6 +34,12 @@ export function Allocation({
 }) {
   const { mod: m, draft: d } = ws;
   const left = balance(m.rules, d, pool);
+  const budget = budgetFor(m.rules, pool, d.rolls);
+  const linkedRoll = pool.budgetRoll;
+  const rollLabel =
+    linkedRoll && m.model.fields.find((f) => f.id === linkedRoll.target)?.label;
+  const rolled = linkedRoll && d.snapshot.values[linkedRoll.target];
+  const waiting = !!linkedRoll && rolled === undefined;
   const ledger = account(m.rules, d, pool.id);
   const items = d.snapshot.skills.filter((x) => eligible(m, pool, x.id));
   const linked = new Map<string, typeof items>();
@@ -52,9 +59,25 @@ export function Allocation({
         <small>{pool.spendAll ? "需用完" : "可保留"}</small>
         <span className="space" />
         <strong aria-live="polite">
-          {left} / {pool.budget}
+          {waiting ? "待掷骰" : left + " / " + budget}
         </strong>
       </div>
+      {linkedRoll && (
+        <small className="budgetTrace">
+          {waiting
+            ? "请先投掷「" + rollLabel + "」，再分配点数。"
+            : "预算 " +
+              budget +
+              " ＝ 固定 " +
+              pool.budget +
+              " ＋「" +
+              rollLabel +
+              "」" +
+              rolled +
+              " × " +
+              linkedRoll.multiplier}
+        </small>
+      )}
       {pool.pricing && (
         <>
           <PriceSummary pool={pool} />
@@ -64,14 +87,14 @@ export function Allocation({
           <SpendHint
             pool={pool}
             left={left}
-            caps={items.map((x) => limitFor(pool, x.id))}
+            caps={items.map((x) => limitFor(pool, x.id, budget))}
             ranks={items.map((x) => ledger[x.id] ?? 0)}
           />
         </>
       )}
       {items.map((x) => {
         const value = ledger[x.id] ?? 0;
-        const cap = limitFor(pool, x.id);
+        const cap = limitFor(pool, x.id, budget);
         const related = linked.get(x.id);
         const results = related && (
           <small className="relatedTotals">
@@ -86,7 +109,7 @@ export function Allocation({
           <div className="skill" key={x.id}>
             <div className="row">
               <strong>{numericLabel(m, x.id)}</strong>
-              {cap < pool.budget && (
+              {cap < budget && (
                 <small>
                   本池上限 {cap}
                   {pool.pricing && " 级"}
@@ -96,8 +119,8 @@ export function Allocation({
               <PointsInput
                 name={numericLabel(m, x.id)}
                 value={value}
-                locked={locked}
-                failed={failed}
+                locked={locked || waiting}
+                failed={failed || waiting}
                 priced={!!pool.pricing}
                 max={affordable(pool, costTo(pool, value) + left, cap)}
                 apply={(amount) =>

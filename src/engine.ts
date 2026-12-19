@@ -18,12 +18,17 @@ import type { Roller } from "./dice";
 import {
   account,
   balance,
+  budgetFor,
+  budgetRange,
+  budgetSource,
   drawRoll,
   effectiveRoll,
   eligible,
   limitFor,
+  pageRolls,
   poolRules,
   replayRoll,
+  rerollProblem,
   rollRules,
   type Accounts,
   type RollRecord,
@@ -35,7 +40,7 @@ export type Action =
     }
   | { action: "choice.clear"; payload: { target: string } }
   | { action: "roll" | "reroll"; payload: { target: string } }
-  | { action: "roll.page"; payload: Record<string, never> }
+  | { action: "roll.page"; payload: { table?: string } }
   | { action: "edit.jump"; payload: { target: string } }
   | {
       action: "allocation.set";
@@ -244,22 +249,50 @@ function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
   const priced = new Map(
     poolRules(m.rules)
       .filter((p) => p.pricing)
-      .map((pool) => [
-        pool.id,
-        {
+      .map((pool) => {
+        const rule = budgetSource(m.rules, pool);
+        const rolls = rule ? d.rolls.filter((v) => v.id === rule.id) : [];
+        const state = {
           pool,
           amounts: new Map<string, number>(),
           paid: 0,
-        },
-      ]),
+          attempt: 0,
+          safe:
+            rule?.keep === "highest"
+              ? Infinity
+              : budgetRange(m.rules, pool).min,
+          budgets: rolls.map((_, i) =>
+            budgetFor(m.rules, pool, rolls.slice(0, i + 1)),
+          ),
+        };
+        return [pool.id, state] as const;
+      }),
   );
   const seen = new Set<string>();
+  const attempts = new Map<string, number>();
   let revision = 0;
   for (const entry of d.purchases ?? []) {
     const { target, from, to, delta, actionId } = entry;
     const state = priced.get(entry.pool);
+    if (!state) throw Error("SAVE_PURCHASE_INVALID");
+    const source = state.pool.budgetRoll?.target;
+    let budget = state.pool.budget;
+    if (source) {
+      const attempt = entry.sourceAttempt;
+      if (
+        !attempt ||
+        attempt > state.budgets.length ||
+        attempt >= entry.revision ||
+        attempt < (attempts.get(source) ?? 0) ||
+        (attempt !== state.attempt && state.paid > state.safe)
+      )
+        throw Error("SAVE_PURCHASE_INVALID");
+      budget = state.budgets[attempt - 1];
+      state.attempt = attempt;
+      attempts.set(source, attempt);
+    } else if (entry.sourceAttempt !== undefined)
+      throw Error("SAVE_PURCHASE_INVALID");
     if (
-      !state ||
       actionId === "__proto__" ||
       seen.has(actionId) ||
       entry.revision <= revision ||
@@ -268,9 +301,9 @@ function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
       !eligible(m, state.pool, target) ||
       from !== (state.amounts.get(target) ?? 0) ||
       from === to ||
-      to > limitFor(state.pool, target) ||
+      to > limitFor(state.pool, target, budget) ||
       delta !== costTo(state.pool, to) - costTo(state.pool, from) ||
-      state.paid + delta > state.pool.budget
+      state.paid + delta > budget
     )
       throw Error("SAVE_PURCHASE_INVALID");
     revision = entry.revision;
@@ -278,10 +311,18 @@ function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
     state.paid += delta;
     state.amounts.set(target, to);
   }
-  for (const { pool, amounts, paid } of priced.values()) {
+  for (const {
+    pool,
+    amounts,
+    paid,
+    attempt,
+    budgets,
+    safe,
+  } of priced.values()) {
     const ledger = account(m.rules, d, pool.id);
     if (
-      paid !== pool.budget - balance(m.rules, d, pool) ||
+      (attempt < budgets.length && paid > safe) ||
+      paid !== budgetFor(m.rules, pool, d.rolls) - balance(m.rules, d, pool) ||
       [...amounts].some(([id, n]) => (ledger[id] ?? 0) !== n)
     )
       throw Error("SAVE_PURCHASE_INVALID");
@@ -340,18 +381,18 @@ export function verifyDraft(m: Mod, d: Draft) {
     throw Error("SAVE_ALLOCATION_INVALID");
   for (const pool of pools) {
     const entries = account(m.rules, d, pool.id);
+    const budget = budgetFor(m.rules, pool, d.rolls);
     if (
       balance(m.rules, d, pool) < 0 ||
       Object.entries(entries).some(
         ([key, amount]) =>
           !numericIds.has(key) ||
           !eligible(m, pool, key) ||
-          amount > limitFor(pool, key),
+          amount > limitFor(pool, key, budget),
       )
     )
       throw Error("SAVE_ALLOCATION_INVALID");
   }
-  verifyPurchases(m, d, numericIds);
   const rules = rollRules(m.rules);
   const counts = new Map<string, number>();
   for (const item of d.rolls) {
@@ -370,6 +411,7 @@ export function verifyDraft(m: Mod, d: Draft) {
     }
     counts.set(item.id, attempts + 1);
   }
+  verifyPurchases(m, d, numericIds);
   if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
     throw Error("SAVE_SNAPSHOT_INVALID");
 }
@@ -489,10 +531,12 @@ export function dispatch(
       break;
     }
     case "roll.page": {
-      const pending = rollRules(m.rules).filter(
-        (r) => allows("roll", r.target) && !d.rolls.some((v) => v.id === r.id),
-      );
-      if (!pending.length) throw Error("ROLL_LOCKED");
+      const plan = pageRolls(m, page, d.rolls);
+      const pending =
+        req.payload.table === undefined
+          ? plan.pending
+          : plan.tables.find((t) => t.id === req.payload.table)?.pending;
+      if (!pending?.length) throw Error("ROLL_LOCKED");
       for (const rule of pending) d.rolls.push(drawRoll(rule, roll));
       break;
     }
@@ -508,6 +552,10 @@ export function dispatch(
           : editing || !count || count > (r.rerolls ?? 0)
       )
         throw Error("ROLL_LOCKED");
+      if (req.action === "reroll") {
+        const problem = rerollProblem(m.rules, d, r);
+        if (problem) throw Error(problem);
+      }
       d.rolls.push(drawRoll(r, roll));
       break;
     }
@@ -528,14 +576,20 @@ export function dispatch(
           ? d.ledger
           : ((d.allocations ??= {})[pool] ??= {});
       const from = ledger[target] ?? 0;
+      const source = budgetSource(m.rules, rule);
+      const sourceAttempt =
+        source && d.rolls.filter((r) => r.id === source.id).length;
+      if (source && !sourceAttempt) throw Error("请先完成预算来源掷骰。");
       const delta = costTo(rule, amount) - costTo(rule, from);
       if (delta > balance(m.rules, d, rule)) throw Error("POOL_INSUFFICIENT");
-      if (amount > limitFor(rule, target)) throw Error("ALLOCATION_LIMIT");
+      if (amount > limitFor(rule, target, budgetFor(m.rules, rule, d.rolls)))
+        throw Error("ALLOCATION_LIMIT");
       if (rule.pricing && from !== amount)
         (d.purchases ??= []).push({
           actionId: req.actionId,
           revision: d.revision + 1,
           pool,
+          ...(sourceAttempt ? { sourceAttempt } : {}),
           target,
           from,
           to: amount,
@@ -551,7 +605,11 @@ export function dispatch(
       throw Error("ACTION_UNKNOWN");
   }
   d.snapshot = project(m, d);
-  if (d.snapshot.remaining < 0) throw Error("POOL_INSUFFICIENT");
+  if (
+    d.snapshot.remaining < 0 ||
+    d.snapshot.pools?.some((p) => p.remaining < 0)
+  )
+    throw Error("POOL_INSUFFICIENT");
   const result = { revision: ++d.revision, node: d.node };
   d.receipts[req.actionId] = { signature, result };
   return { draft: d, result };

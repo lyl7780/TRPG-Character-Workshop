@@ -61,6 +61,8 @@ export function Pages({
   const options = definitions(d);
   const current = options.find((c) => c.type + ":" + binding(c) === available);
   const unplaced = options.filter((c) => !placed(d, c));
+  const budgetUsers = (target: string) =>
+    poolRules(d.rules).filter((pool) => pool.budgetRoll?.target === target);
   const canCreate = (type: Component["type"]) =>
     page.components.length < 120 &&
     (type === "summary" ||
@@ -540,6 +542,7 @@ export function Pages({
                   </button>
                   <button
                     aria-label={"彻底删除" + label(d, c)}
+                    disabled={c.type === "roll" && !!budgetUsers(c.bind).length}
                     onClick={() => {
                       if (
                         window.confirm(
@@ -553,6 +556,15 @@ export function Pages({
                   >
                     <Trash2 />
                   </button>
+                  {c.type === "roll" && budgetUsers(c.bind).length > 0 && (
+                    <small>
+                      删除前，请先更换「
+                      {budgetUsers(c.bind)
+                        .map((pool) => pool.label)
+                        .join("、")}
+                      」的预算骰点来源。
+                    </small>
+                  )}
                 </div>
               ))}
             </div>

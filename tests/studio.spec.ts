@@ -821,7 +821,10 @@ test("Reusable library supports linked data across pages, batch skills and indep
   await expect(p.getByLabel("记录名称")).toHaveValue("歌者");
   await panel(p, "计算与条件");
   await btn(p, "添加条件加值").click();
-  await p.getByLabel("骰点来源").selectOption({ label: "敏捷 · 4d6kh3" });
+  await p
+    .locator(".formulaCard")
+    .getByLabel("骰点来源")
+    .selectOption({ label: "敏捷 · 4d6kh3" });
   await btn(p, "手写公式").click();
   await p.getByLabel("触发条件").fill("roll >= 3");
   await p.getByLabel("加值公式").fill("1");

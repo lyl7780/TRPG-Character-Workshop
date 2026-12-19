@@ -139,7 +139,7 @@ export function createControl(
 export function createRollSet(
   d: Definition,
   pageId: string,
-  rows: { name: string; skill?: string }[],
+  rows: { name: string; skill?: string; expression?: string }[],
   expression: string,
   rerolls: number,
   highest: boolean,
@@ -152,7 +152,7 @@ export function createRollSet(
     page.components.push(c);
     d.model.fields.find((f) => f.id === c.bind)!.label = fieldLabel;
     const rule = rollRules(d.rules).find((v) => v.target === c.bind)!;
-    rule.expression = expression;
+    rule.expression = row.expression ?? expression;
     rule.rerolls = rerolls;
     if (row.skill) rule.skill = row.skill;
     else delete rule.skill;
@@ -169,6 +169,11 @@ export function removeDefinition(d: Definition, c: Component) {
   if (c.type === "summary" || placed(d, c)) return;
   const { rules, tables } = d;
   const id = c.bind;
+  if (
+    c.type === "roll" &&
+    poolRules(rules).some((p) => p.budgetRoll?.target === id)
+  )
+    return;
   if (c.type === "pool") {
     const first = rules.pool.id === id;
     if (first) {

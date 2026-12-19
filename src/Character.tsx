@@ -27,6 +27,7 @@ import {
   sourceName,
   eligible,
   balance,
+  budgetFor,
   originalDice,
   replayRoll,
 } from "./mechanics";
@@ -387,12 +388,15 @@ export function Character({
                   </h2>
                   <span className="space" />
                   <div>
-                    {pools.map((pool) => (
-                      <small key={pool.id}>
-                        {pool.label} {pool.budget - balance(m.rules, d, pool)} /{" "}
-                        {pool.budget}
-                      </small>
-                    ))}
+                    {pools.map((pool) => {
+                      const budget = budgetFor(m.rules, pool, d.rolls);
+                      return (
+                        <small key={pool.id}>
+                          {pool.label} {budget - balance(m.rules, d, pool)} /{" "}
+                          {budget}
+                        </small>
+                      );
+                    })}
                   </div>
                 </div>
                 {skills.map((s, i) => (

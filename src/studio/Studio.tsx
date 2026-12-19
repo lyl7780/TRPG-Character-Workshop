@@ -581,7 +581,13 @@ function Editor({
                 <Pages {...props} id={page} choose={choose} />
               )}
               {tab === "规则数据" && (
-                <Data {...props} key={jump} initial={target} />
+                <Data
+                  {...props}
+                  key={jump}
+                  initial={target}
+                  pageId={page}
+                  go={locate}
+                />
               )}
               {tab === "计算与条件" && <Rules {...props} />}
               {tab === "PDF 映射" && (
@@ -612,7 +618,10 @@ function Editor({
                 ? "待修正"
                 : "检查通过"}
         </b>
-        <span>
+        <span
+          title={!failure && !error ? issue : undefined}
+          className={!failure && !error && issue ? "issueText" : undefined}
+        >
           {failure ||
             error ||
             issue ||

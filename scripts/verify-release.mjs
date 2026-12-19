@@ -15,6 +15,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { unzipSync, zipSync } from "fflate";
 import { chromium, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
+import { checkTableRolls } from "./verify-table-rolls.mjs";
 
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 const read = readFileSync;
@@ -170,6 +171,12 @@ async function checkGraded(p) {
   await expect(p.locator(".priceLog li").first()).toContainText("返还 5 点");
   record(
     "Graded template, price preview, batch conversions, purchase and cross-tier refund passed",
+  );
+  await press("返回编辑器");
+  await press("返回工程列表");
+  await checkTableRolls(p);
+  record(
+    "Table roll bindings, scoped batch, roll-funded pool and completed playtest passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

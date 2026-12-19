@@ -17,19 +17,31 @@ function draw(roll: Roller, sides: number) {
   return face;
 }
 
-// Parse the whole expression before consuming the first random value.
-export function evaluateDice(
-  expression: string,
-  roll: Roller = randomFace,
-): DiceRecord {
-  const groups: Group[] = [];
+type Term =
+  | number
+  | { type: "negate"; value: Term }
+  | { type: "binary"; left: Term; op: string; right: Term; at: number }
+  | {
+      type: "group";
+      text: string;
+      count: number;
+      sides: number;
+      keep: number;
+      mode?: string;
+      explode: boolean;
+      at: number;
+    };
+
+function diceError(what: string, at: number): never {
+  throw Error(what + "（第 " + (at + 1) + " 位）");
+}
+
+// Both actual draws and budget validation use the same parser.
+function parseDice(expression: string) {
   const input = expression.trim().toLowerCase();
   let pos = 0,
-    requested = 0,
-    draws = 0;
-  const fail = (what: string, at = pos): never => {
-    throw Error(what + "（第 " + (at + 1) + " 位）");
-  };
+    requested = 0;
+  const fail = (what: string, at = pos) => diceError(what, at);
   function skip() {
     while (/\s/.test(input[pos] ?? "")) pos++;
   }
@@ -39,11 +51,9 @@ export function evaluateDice(
     pos++;
     return true;
   }
-  type Eval = () => number;
-  function atom(): Eval {
+  function atom(): Term {
     if (take("-")) {
-      const f = atom();
-      return () => -f();
+      return { type: "negate", value: atom() };
     }
     if (take("+")) return atom();
     if (take("(")) {
@@ -58,7 +68,7 @@ export function evaluateDice(
       if (!value) return fail("请输入骰式或整数");
       pos += value.length;
       if (!Number.isSafeInteger(Number(value))) fail("整数超出范围", at);
-      return () => Number(value);
+      return Number(value);
     }
     const [text, n, s, mode, k, explode] = match;
     const count = Number(n || 1),
@@ -70,61 +80,133 @@ export function evaluateDice(
       fail("每次最多投 100 枚，数量至少为 1", at);
     if (sides < 2 || sides > 1000) fail("骰面应为 2 到 1000", at);
     if (keep < 1 || keep > count) fail("保留数量不在骰组范围内", at);
-    return () => {
-      const dice: Die[] = [];
-      for (let i = 0; i < count; i++) {
-        let chain = 0;
-        while (true) {
-          if (++draws > 200 || chain > 32)
-            fail("爆骰超出上限，未记录本次结果", at);
-          const face = draw(roll, sides);
-          dice.push({ face, kept: !mode, extra: chain > 0 });
-          if (!explode || face !== sides) break;
-          chain++;
-        }
-      }
-      if (mode) {
-        const ranked = [...dice].sort((a, b) =>
-          mode === "kh" ? b.face - a.face : a.face - b.face,
-        );
-        for (const d of ranked.slice(0, keep)) d.kept = true;
-      }
-      const subtotal = dice.reduce((acc, d) => acc + (d.kept ? d.face : 0), 0);
-      groups.push({ text, dice, subtotal });
-      return subtotal;
+    return {
+      type: "group",
+      text,
+      count,
+      sides,
+      keep,
+      mode,
+      explode: !!explode,
+      at,
     };
   }
-  function binary(left: Eval, op: string, right: Eval, at: number): Eval {
-    return () => {
-      const a = left(),
-        b = right();
-      if (op === "/" && b === 0) fail("不能除以零", at);
-      const v =
-        op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b;
-      if (!Number.isFinite(v) || Math.abs(v) > Number.MAX_SAFE_INTEGER)
-        fail("结果超出范围", at);
-      return v;
-    };
-  }
-  function product() {
-    let f = atom();
+  function product(): Term {
+    let f: Term = atom();
     while (take("*") || take("/")) {
       const i = pos - 1;
-      f = binary(f, input[i], atom(), i);
+      f = { type: "binary", left: f, op: input[i], right: atom(), at: i };
     }
     return f;
   }
-  function sum() {
-    let f = product();
+  function sum(): Term {
+    let f: Term = product();
     while (take("+") || take("-")) {
       const i = pos - 1;
-      f = binary(f, input[i], product(), i);
+      f = { type: "binary", left: f, op: input[i], right: product(), at: i };
     }
     return f;
   }
   if (input.length > 128) fail("骰式最多 128 个字符");
-  const run = sum();
+  const root = sum();
   if (pos !== input.length) fail("无法识别的符号");
   if (!requested) fail("请至少加入一组骰子");
-  return { expression: input, total: run(), groups };
+  return { input, root };
+}
+
+// Parse the whole expression before consuming the first random value.
+export function evaluateDice(
+  expression: string,
+  roll: Roller = randomFace,
+): DiceRecord {
+  const { input, root } = parseDice(expression);
+  const groups: Group[] = [];
+  let draws = 0;
+  function run(term: Term): number {
+    if (typeof term === "number") return term;
+    if (term.type === "negate") return -run(term.value);
+    if (term.type === "binary") {
+      const { left, op, right, at } = term;
+      const a = run(left),
+        b = run(right);
+      if (op === "/" && b === 0) diceError("不能除以零", at);
+      const v =
+        op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : a / b;
+      if (!Number.isFinite(v) || Math.abs(v) > Number.MAX_SAFE_INTEGER)
+        diceError("结果超出范围", at);
+      return v;
+    }
+    const { text, count, sides, keep, mode, explode, at } = term;
+    const dice: Die[] = [];
+    for (let i = 0; i < count; i++) {
+      let chain = 0;
+      while (true) {
+        if (++draws > 200 || chain > 32)
+          diceError("爆骰超出上限，未记录本次结果", at);
+        const face = draw(roll, sides);
+        dice.push({ face, kept: !mode, extra: chain > 0 });
+        if (!explode || face !== sides) break;
+        chain++;
+      }
+    }
+    if (mode) {
+      const ranked = [...dice].sort((a, b) =>
+        mode === "kh" ? b.face - a.face : a.face - b.face,
+      );
+      for (const d of ranked.slice(0, keep)) d.kept = true;
+    }
+    const subtotal = dice.reduce((acc, d) => acc + (d.kept ? d.face : 0), 0);
+    groups.push({ text, dice, subtotal });
+    return subtotal;
+  }
+  return { expression: input, total: run(root), groups };
+}
+
+// Exact support for non-negative creation dice. Bit i means a total of i is
+// attainable. Keeping the highest/lowest k dice can yield every sum from k
+// to k*sides (assign the discarded dice all ones or all maximums).
+export function budgetRollTotals(expression: string) {
+  const { root } = parseDice(expression);
+  const limit = 10000;
+  const values = (mask: bigint) => {
+    const bits = mask.toString(2);
+    const items: number[] = [];
+    for (let i = 0; i < bits.length; i++)
+      if (bits[bits.length - 1 - i] === "1") items.push(i);
+    return items;
+  };
+  // A too-large intermediate can only return to range when multiplied by 0.
+  function outcomes(term: Term): bigint | undefined {
+    if (typeof term === "number")
+      return term <= limit ? 1n << BigInt(term) : undefined;
+    if (term.type === "group" && !term.explode) {
+      const max = term.keep * term.sides;
+      return max <= limit
+        ? (1n << BigInt(max + 1)) - (1n << BigInt(term.keep))
+        : undefined;
+    }
+    if (term.type !== "binary" || (term.op !== "+" && term.op !== "*"))
+      throw Error("预算骰点只支持加法、乘法和普通骰组");
+    const left = outcomes(term.left),
+      right = outcomes(term.right);
+    if (term.op === "*" && (left === 1n || right === 1n)) return 1n;
+    if (!left || !right) return;
+    const a = left.toString(2).length - 1,
+      b = right.toString(2).length - 1;
+    let mask = 0n;
+    if (term.op === "+") {
+      if (a + b > limit) return;
+      const [small, large] = a < b ? [left, right] : [right, left];
+      for (const i of values(small)) mask |= large << BigInt(i);
+    } else {
+      if (a * b > limit) return;
+      const second = values(right);
+      for (const i of values(left))
+        for (const j of second) mask |= 1n << BigInt(i * j);
+    }
+    return mask;
+  }
+  const result = outcomes(root);
+  if (!result) throw Error("骰点预算超出 10000 点");
+  return values(result);
 }

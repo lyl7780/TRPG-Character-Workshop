@@ -91,6 +91,10 @@ if derived.exists():
     assert 2 <= int(stat) <= 12
     verify(derived, '青槐', '望山镇', inspiration=stat, observe='2', note='-1')
 
+rolls = Path('output/studio/table-rolls.pdf')
+if rolls.exists():
+    verify(rolls, '白舟', inspiration='6', observe='7', note='17', checked=False)
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

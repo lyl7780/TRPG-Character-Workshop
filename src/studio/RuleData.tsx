@@ -29,6 +29,7 @@ import {
   requireSpec,
 } from "./project";
 import { poolRules } from "../mechanics";
+import { RollBatch } from "./RollBatch";
 import {
   addRecord,
   canAdd,
@@ -41,6 +42,11 @@ import {
 import "./records.css";
 
 type Props = { p: Project; change: Change };
+type Navigation = {
+  initial?: Destination;
+  pageId: string;
+  go: (to: Destination) => void;
+};
 type TableProps = Props & { table: Table };
 type RecordProps = TableProps & { row: Row };
 const types = {
@@ -552,7 +558,9 @@ function TableEditor({
   table,
   change,
   initial,
-}: TableProps & { initial?: Destination }) {
+  go,
+  pageId,
+}: TableProps & Navigation) {
   const [id, choose] = useState(initial?.row ?? "");
   const [tab, switchTab] = useState<"records" | "columns" | "archived">(
     initial?.column
@@ -617,6 +625,15 @@ function TableEditor({
         </label>
         <small>{table.kind === "numbers" ? "数值表" : "资料表"}</small>
         <span className="space" />
+        {table.kind === "numbers" && (
+          <RollBatch
+            p={p}
+            change={change}
+            table={table}
+            pageId={pageId}
+            go={go}
+          />
+        )}
         <button
           disabled={!!blockers}
           title={blockers ? "存在关联，请先解除引用" : "删除表"}
@@ -800,11 +817,7 @@ function TableEditor({
   );
 }
 
-export function Data({
-  p,
-  change,
-  initial,
-}: Props & { initial?: Destination }) {
+export function Data({ p, change, initial, go, pageId }: Props & Navigation) {
   const [id, choose] = useState(initial?.table ?? "");
   const [adding, open] = useState(false);
   const tables = p.def.tables.collections!;
@@ -856,6 +869,8 @@ export function Data({
             table={table}
             key={table.id}
             change={change}
+            pageId={pageId}
+            go={go}
             initial={initial?.table === table.id ? initial : undefined}
           />
         </div>

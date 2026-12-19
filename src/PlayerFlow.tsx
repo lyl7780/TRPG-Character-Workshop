@@ -14,7 +14,7 @@ import { type Action, current, problems, editRoute } from "./engine";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
-import { rollRules, poolRules } from "./mechanics";
+import { pageRolls, poolRules, rerollProblem, budgetFor } from "./mechanics";
 import { Diff } from "./Character";
 export function Summary({ ws }: { ws: Workspace }) {
   const { snapshot: s } = ws.draft;
@@ -201,10 +201,8 @@ export function PlayerFlow({
   const interactive = node.type === "page" || node.type === "notice";
   const exit = (port: string) => send({ action: "exit", payload: { port } });
   const pools = poolRules(m.rules);
-  const rolls = rollRules(m.rules).filter((r) =>
-    page?.components.some((c) => c.type === "roll" && c.bind === r.target),
-  );
-  const unrolled = rolls.filter((r) => !d.rolls.some((v) => v.id === r.id));
+  const { rolls, pending: unrolled, tables } = pageRolls(m, page, d.rolls);
+  const onlyTable = tables.find((t) => t.size === rolls.length);
   const actions = (
     <div
       className="actions row"
@@ -307,8 +305,37 @@ export function PlayerFlow({
                 一键掷骰
               </button>
               <small>
+                {onlyTable && "「" + onlyTable.name + "」 · "}
                 仅投掷本页尚未掷过的 {unrolled.length} 项，已掷结果保留。
               </small>
+              {!onlyTable && tables.some((t) => t.pending.length) && (
+                <div
+                  className="rollByTable"
+                  role="group"
+                  aria-label="按数值表掷骰"
+                >
+                  {tables.map((table) => (
+                    <button
+                      key={table.id}
+                      title={table.name}
+                      disabled={locked || failed || !table.pending.length}
+                      onClick={() =>
+                        send({
+                          action: "roll.page",
+                          payload: { table: table.id },
+                        })
+                      }
+                    >
+                      <span>掷「{table.name}」</span>
+                      <small>
+                        {table.pending.length
+                          ? "剩 " + table.pending.length + " 项"
+                          : "已掷完"}
+                      </small>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           <div className={page?.columns === 2 ? "pageColumns" : "pageStack"}>
@@ -372,6 +399,19 @@ export function PlayerFlow({
                       skill={
                         rule.skill ? numericLabel(m, rule.skill) : undefined
                       }
+                      total={
+                        rule.skill ? d.snapshot.values[rule.skill] : undefined
+                      }
+                      rerollIssue={rerollProblem(m.rules, d, rule)}
+                      budgets={pools
+                        .filter(
+                          (pool) => pool.budgetRoll?.target === rule.target,
+                        )
+                        .map((pool) => ({
+                          id: pool.id,
+                          label: pool.label,
+                          value: budgetFor(m.rules, pool, d.rolls),
+                        }))}
                       records={d.rolls.filter((v) => v.id === rule.id)}
                       locked={locked || failed}
                       editing={!!ws.editToken}

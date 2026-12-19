@@ -12,6 +12,8 @@ import {
 import { useReveal } from "./Checks";
 import {
   poolRules,
+  budgetRange,
+  budgetSource,
   eligible,
   limitFor,
   rollRules,
@@ -51,6 +53,7 @@ function RuleEditor({
   const rule = rules.modifiers![index];
   const skill = numbers.find((s) => s.id === rule.target);
   const [roll, setRoll] = useState(12);
+  const [funding, fund] = useState(12);
   const [spent, setSpent] = useState(2);
   const [other, setOther] = useState(0);
   const [testId, setTestId] = useState<string>();
@@ -71,10 +74,23 @@ function RuleEditor({
       ? testId
       : selected;
   const pools = poolRules(rules);
-  const pool = pools.find((p) => p.id === rule.pool) ?? pools[0];
+  const configured = pools.find((p) => p.id === rule.pool) ?? pools[0];
   const rolls = rollRules(rules);
   const source = rolls.find((v) => v.target === rule.rollTarget) ?? rules.roll;
   const rollMax = rolls.length ? rollMaximum(source.expression) : 0;
+  const link = configured?.budgetRoll;
+  const budgetRule = configured && budgetSource(rules, configured);
+  const budgetMax = budgetRule ? rollMaximum(budgetRule.expression) : 0;
+  const sameRoll = link?.target === source.target;
+  const probeRoll = Math.min(budgetMax, sameRoll ? roll : funding);
+  const pool = link
+    ? {
+        ...configured,
+        budget: probeRoll
+          ? Math.min(10000, configured.budget + probeRoll * link.multiplier)
+          : 0,
+      }
+    : configured;
   const maximum =
     pool && eligible(p.def, pool, rule.target)
       ? affordable(pool, pool.budget, limitFor(pool, rule.target))
@@ -129,9 +145,11 @@ function RuleEditor({
   const available: Metric[] = [];
   if (referenced && referenced.id !== rule.target) available.push("source");
   if (rolls.length) available.push("roll");
-  if (maximum) available.push("spent");
-  if (maximum && (pool?.pricing || usesPaid(rule))) available.push("paid");
-  if (pool?.budget) available.push("remaining");
+  const canSpend =
+    maximum || (link && pool && eligible(p.def, pool, rule.target));
+  if (canSpend) available.push("spent");
+  if (canSpend && (pool?.pricing || usesPaid(rule))) available.push("paid");
+  if (pool?.budget || link) available.push("remaining");
   available.push("base");
   if (rules.effects.some((e) => e.target === rule.target))
     available.push("bonus");
@@ -376,6 +394,25 @@ function RuleEditor({
               }
             />
           </label>
+          {link && !sameRoll && (
+            <label>
+              模拟预算骰点
+              <input
+                type="number"
+                min="0"
+                max={budgetMax}
+                value={probeRoll}
+                onChange={(e) =>
+                  fund(
+                    Math.max(
+                      0,
+                      Math.min(budgetMax, Math.round(+e.target.value)),
+                    ),
+                  )
+                }
+              />
+            </label>
+          )}
           <label>
             {pool?.pricing ? "模拟等级" : "模拟投入"}
             <input
@@ -421,6 +458,13 @@ function RuleEditor({
             <>
               {" "}
               · 本项 {points} 级花费 {paid} 点
+            </>
+          )}
+          {link && (
+            <>
+              {" "}
+              · 预算 {pool.budget}（
+              {sameRoll ? "沿用模拟骰点" : "独立模拟预算骰点"}，0 表示未掷）
             </>
           )}
           {pool && <> · 剩余 {inputs.remaining}</>}
@@ -472,10 +516,11 @@ export function Modifiers(props: Props) {
               requireSpec(next.def, "0.2.0");
               const target = numbers[0].id;
               const pool = poolRules(next.def.rules)[0];
+              const max = pool ? budgetRange(next.def.rules, pool).max : 0;
               const hasPoints =
                 pool &&
                 eligible(next.def, pool, target) &&
-                affordable(pool, pool.budget, limitFor(pool, target)) >= 2;
+                affordable(pool, max, limitFor(pool, target, max)) >= 2;
               (next.def.rules.modifiers ??= []).push({
                 id,
                 target,

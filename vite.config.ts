@@ -1,9 +1,18 @@
 import { readFileSync } from "node:fs";
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 import { join } from "node:path";
 let directory: string;
 export default defineConfig({
   base: "./",
+  // Browser profiles can lock their temporary files during release checks.
+  // These generated directories never contain dev server inputs.
+  server: {
+    watch: {
+      ignored: ["tmp", "output", "test-results", "playwright-report"].map(
+        (name) => normalizePath(join(import.meta.dirname, name)),
+      ),
+    },
+  },
   // Only publish catalogued rules and assets. A file left in public/
   // after removing a preset must not become part of the deployable site.
   plugins: [

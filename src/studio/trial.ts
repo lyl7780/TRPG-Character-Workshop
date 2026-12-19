@@ -2,7 +2,13 @@ import type { Mod } from "../contracts";
 import { numericLabel, selection } from "../data";
 import { randomFace, type Roller } from "../dice";
 import { create, dispatch, type Action, type Draft } from "../engine";
-import { rollRules, poolRules, balance, account } from "../mechanics";
+import {
+  rollRules,
+  poolRules,
+  balance,
+  account,
+  budgetFor,
+} from "../mechanics";
 import { costTo } from "../pricing";
 
 export type TestMode = "random" | "fixed" | "low" | "high";
@@ -12,7 +18,7 @@ type Step = {
   action: Action;
   path: string[];
   draws: { sides: number; face: number }[];
-  groups: { id: string; target: string; count: number }[];
+  groups: { id: string; target: string; record?: string; count: number }[];
   mode: TestMode;
 };
 export type Trial = {
@@ -134,11 +140,15 @@ function apply(
     draw,
   ).draft;
   const rules = rollRules(mod.rules);
-  const groups = next.rolls.slice(draft.rolls.length).map((r) => ({
-    id: r.id,
-    target: rules.find((rule) => rule.id === r.id)!.target,
-    count: r.faces.length,
-  }));
+  const groups = next.rolls.slice(draft.rolls.length).map((r) => {
+    const rule = rules.find((item) => item.id === r.id)!;
+    return {
+      id: r.id,
+      target: rule.target,
+      record: rule.skill,
+      count: r.faces.length,
+    };
+  });
   const path = next.path.slice(draft.path.length);
   if (repeat) {
     if (
@@ -191,6 +201,11 @@ function labels(mod: Mod, t: Trial) {
 function costs(mod: Mod, trial: Trial) {
   const costs = new Map<string, { label: string; value: number }>();
   for (const pool of poolRules(mod.rules)) {
+    if (pool.budgetRoll)
+      costs.set(pool.id + ":budget:", {
+        label: pool.label + " · 预算",
+        value: budgetFor(mod.rules, pool, trial.draft.rolls),
+      });
     costs.set(pool.id, {
       label: pool.label + " · 余额",
       value: balance(mod.rules, trial.draft, pool),

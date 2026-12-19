@@ -1,0 +1,192 @@
+.tableTitle > .batchAdd {
+  color: var(--gold);
+  min-height: 39px;
+}
+.rollBatch.rollSet {
+  width: min(94vw, 680px);
+  max-height: 92dvh;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.rollSet[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rollSet > header,
+.rollSet > footer {
+  padding: 13px 22px;
+  flex: none;
+}
+.rollSet > header {
+  border-bottom: 1px solid var(--studioLine);
+}
+.rollSet h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.rollSetBody {
+  padding: 16px 22px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.rollSetBody > :first-child {
+  margin-top: 0;
+}
+.rollSetBody small {
+  line-height: 1.6;
+}
+.rollSetHeading,
+.rollSetOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.rollSetHeading b {
+  color: var(--gold);
+  font-size: 17px;
+}
+.rollSetOptions {
+  margin: 12px 0 0;
+}
+.editor .rollSet .formPair {
+  display: grid;
+  margin: 12px 0 6px;
+  gap: 12px;
+  align-items: end;
+}
+.editor .rollSet .formPair label:only-child {
+  grid-column: 1 / -1;
+}
+.editor .rollSet .studioCheck,
+.editor .rollSet .formPair label {
+  margin: 0;
+  white-space: normal;
+}
+.rollSetPick {
+  margin: 16px 0 5px;
+  border-top: 1px solid var(--studioLine);
+  padding-top: 12px;
+  flex-wrap: wrap;
+}
+.editor .rollSetSearch {
+  margin: 0 0 10px;
+}
+.rollSetSearch small {
+  display: block;
+  margin: 6px 0;
+}
+.rollSetRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(182px, 100%), 1fr));
+  margin-top: 10px;
+  gap: 8px;
+}
+.rollSetRows.custom {
+  grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr));
+}
+.rollSetRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  background: #111822;
+  border: 1px solid var(--studioLine);
+  border-radius: 8px;
+}
+.rollSetRow:has(:checked) {
+  border-color: #506784;
+  background: #1f2b39;
+}
+.editor .rollSetRow .studioCheck {
+  padding: 9px 0 9px 10px;
+  flex: 1;
+  min-width: 0;
+}
+.rollSetRow input[type="checkbox"] {
+  flex: none;
+}
+.rollSetRow span {
+  min-width: 0;
+}
+.rollSetRow:has(:checked) span {
+  color: #edf6ff;
+}
+.rollSetRow small,
+.rollSetBound small {
+  margin-top: 3px;
+  margin-left: 0;
+  display: block;
+  font-size: 12px;
+}
+.editor .rollSetRow input:not([type="checkbox"]) {
+  width: 44%;
+  margin: 0;
+  padding-inline: 7px;
+}
+.editor .rollSetRow input[aria-invalid="true"] {
+  border-color: #fb988a;
+}
+.rollSetBound {
+  margin-top: 16px;
+}
+.rollSetBound summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 14px;
+}
+.rollSetBound .row {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--studioLine);
+  font-size: 14px;
+}
+.rollSetBound span {
+  flex: 1;
+  min-width: 0;
+}
+.rollSet > footer {
+  display: block;
+  margin: 0;
+  border-top: 1px solid var(--studioLine);
+}
+.rollSet [role="alert"] {
+  color: var(--gold);
+  margin-bottom: 8px;
+  max-height: 5em;
+  overflow: auto;
+}
+.rollSet .batchActions {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.rollSet .batchActions small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+@media (max-width: 580px) {
+  .editor .rollSet .formPair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .rollSet > header,
+  .rollSet > footer,
+  .rollSetBody {
+    padding: 12px 14px;
+  }
+  .rollSet .batchActions {
+    gap: 6px;
+  }
+  .rollSetRows:not(.custom) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 460px) {
+  .rollBatch.rollSet[open] {
+    display: block;
+    overflow: auto;
+  }
+}

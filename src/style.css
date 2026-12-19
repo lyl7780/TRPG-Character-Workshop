@@ -561,6 +561,29 @@ footer svg {
 .batchRoll button {
   color: var(--gold);
 }
+.batchRoll small {
+  overflow-wrap: anywhere;
+}
+.rollByTable {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.rollByTable button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rollByTable small {
+  flex: none;
+}
+.rollByTable button span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .rollPanel {
   display: grid;
   gap: 11px;
@@ -571,6 +594,22 @@ footer svg {
 .allocation .row,
 .rollBox .row {
   flex-wrap: wrap;
+}
+.rollPanel .rollNote,
+.budgetTrace,
+.refundNotice {
+  display: block;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.budgetTrace {
+  color: #a2dfca;
+}
+.allocation .budgetTrace {
+  margin: 8px 0 12px;
+}
+.refundNotice {
+  color: var(--gold);
 }
 .rollPanel strong,
 .rollPanel small,

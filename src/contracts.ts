@@ -58,6 +58,7 @@ const specVersions = [
   "0.2.4",
   "0.2.5",
   "0.2.6",
+  "0.2.7",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -65,6 +66,7 @@ export const supports = (version: unknown, minimum: Spec) =>
 export const usesTables = (version: unknown) => supports(version, "0.2.4");
 export const maxTiers = 32;
 const positive = T.Integer({ minimum: 1, maximum: 10000 });
+const budgetRoll = T.Optional(obj({ target: id, multiplier: positive }));
 const pricing = T.Optional(
   T.Array(obj({ from: positive, cost: positive }), {
     minItems: 1,
@@ -76,6 +78,7 @@ const poolRule = {
   table: T.Optional(id),
   label: text,
   budget: amount,
+  budgetRoll,
   pricing,
   targets: T.Optional(
     optionalRows(obj({ skill: id, max: T.Optional(amount) }), 500),
@@ -141,6 +144,7 @@ export const rulesSchema = obj({
       id,
       label: text,
       budget: amount,
+      budgetRoll,
       pricing,
       table: T.Optional(id),
       spendAll: T.Boolean(),
@@ -316,7 +320,7 @@ export const checkRequest = ajv.compile(
     payload("choice.clear", { target: id }),
     payload("roll", { target: id }),
     payload("reroll", { target: id }),
-    payload("roll.page", {}),
+    payload("roll.page", { table: T.Optional(id) }),
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("exit", { port: id }),
     payload("edit.jump", { target: id }),
@@ -327,6 +331,7 @@ const purchase = obj({
   actionId: text,
   revision,
   pool: id,
+  sourceAttempt: T.Optional(T.Integer({ minimum: 1, maximum: 21 })),
   target: id,
   from: amount,
   to: amount,
