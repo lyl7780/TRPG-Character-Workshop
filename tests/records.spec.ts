@@ -21,6 +21,76 @@ async function choose(p: Page, source: string) {
   await btn(p, "用此模板创建").click();
   await expect(btn(p, "返回工程列表")).toBeVisible();
 }
+test("New table descriptions wrap inside both cards at desktop and phone widths", async ({
+  page: p,
+}) => {
+  await p.goto("/#/studio");
+  await btn(p, "新建空白工程").click();
+  await panel(p, "规则数据");
+  await btn(p, "新建数据表").click();
+  const dialog = p.getByRole("dialog", { name: "新建数据表" });
+  await dialog.getByLabel("数据表名称").fill("旅途见闻");
+  const cards = dialog.locator(".tableKinds button");
+  await expect(cards).toHaveCount(2);
+  for (const width of [1366, 720, 480, 360, 320]) {
+    await p.setViewportSize({ width, height: 760 });
+    await cards.nth(width < 600 ? 1 : 0).click();
+    expect(await dialog.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    const positions = await cards.evaluateAll((buttons) =>
+      buttons.map((b) => {
+        const box = b.getBoundingClientRect();
+        const text = b.querySelector("small")!;
+        const description = text.getBoundingClientRect();
+        const title = b.querySelector("b")!.getBoundingClientRect();
+        return {
+          top: box.top,
+          inside:
+            description.left >= box.left &&
+            description.right <= box.right &&
+            description.top >= title.bottom &&
+            description.bottom <= box.bottom,
+          overflow: Math.max(
+            b.scrollWidth - b.clientWidth,
+            text.scrollWidth - text.clientWidth,
+          ),
+        };
+      }),
+    );
+    expect(positions.every((pos) => pos.inside && pos.overflow === 0)).toBe(
+      true,
+    );
+    if (width >= 720) expect(positions[0].top).toBe(positions[1].top);
+    if (width <= 360)
+      expect(positions[1].top).toBeGreaterThan(positions[0].top);
+    await expect(btn(p, "创建数据表")).toBeInViewport();
+  }
+  await btn(p, "创建数据表").click();
+  await expect(p.getByLabel("数据表名称")).toHaveValue("旅途见闻");
+  await expect(p.getByLabel("允许点数分配")).toBeChecked();
+  const longName = "一段很长的名称" + "A".repeat(90);
+  await p.getByLabel("数据表名称").fill(longName);
+  await paste(p, longName + "\t8\t说明");
+  for (const width of [320, 768, 1280]) {
+    await p.setViewportSize({ width, height: 800 });
+    for (const selector of [".tableRail button", ".recordList button"]) {
+      const entry = p.locator(selector);
+      await expect(entry).toHaveAttribute("title", longName);
+      await expect(entry).toHaveCSS("white-space", "normal");
+      expect(
+        await entry.evaluate((b) => {
+          const box = b.getBoundingClientRect();
+          const count = b.querySelector("small")!.getBoundingClientRect();
+          return (
+            count.right <= box.right &&
+            count.left > box.left &&
+            b.scrollWidth === b.clientWidth
+          );
+        }),
+      ).toBe(true);
+    }
+  }
+  await expect(p.getByLabel("记录名称")).toHaveValue(longName);
+});
 test("The template picker never silently selects a preset, handles unavailable catalogs and clones projects independently", async ({
   page: p,
 }, info) => {

@@ -1,6 +1,124 @@
+.modifierTitle {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.modifierTitle button {
+  font-size: 14px;
+  padding: 8px 11px;
+}
+.modifierTitle button svg {
+  width: 17px;
+  height: 17px;
+}
+.conversionFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.conversionEditor .conditionReview {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.conversionEditor .conditionHeading {
+  justify-content: space-between;
+}
+.conversionList {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 12px;
+}
+.editor .conversionList label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 18px minmax(0, 1.2fr);
+  gap: 10px;
+  padding: 9px 12px;
+  align-items: center;
+  border-radius: 7px;
+  background: #121923;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.conversionList svg {
+  color: var(--dim);
+  width: 16px;
+  height: 16px;
+}
+.conversionList span {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.conversionList b {
+  color: #c3d3e9;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.conversionList span:last-of-type:not(:only-of-type) b {
+  color: #9ce3ca;
+}
+.conversionEditor .conditionBody > small {
+  line-height: 1.6;
+}
+.conversionEditor .conditionFooter {
+  flex-wrap: wrap;
+}
+@media (max-width: 530px) {
+  .modifierTitle h3 {
+    width: 100%;
+  }
+  .modifierTitle .space {
+    display: none;
+  }
+  .conversionFields {
+    gap: 10px;
+  }
+  .conversionFields label:nth-child(-n + 3) {
+    grid-column: 1/-1;
+  }
+  .editor .conversionList label {
+    padding: 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .conversionList span {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+}
 .conditionFields {
   container: condition-fields / inline-size;
   margin-top: 5px;
+}
+.formulaCard .modifierInputs {
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+.editor .formulaCard .sourceProbe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0 3px;
+  padding-block: 10px;
+  border-block: 1px solid var(--studioLine);
+}
+.formulaCard .sourceProbe span {
+  flex: 1 1 130px;
+  overflow-wrap: anywhere;
+}
+.formulaCard .sourceProbe > small {
+  flex: 2 1 220px;
+  line-height: 1.6;
+}
+.editor .sourceProbe input[type="number"] {
+  width: 115px;
+  margin: 0;
+}
+.formulaCard .unusedReference {
+  margin-top: 10px;
+  line-height: 1.6;
+  color: #f6cd96;
+  overflow-wrap: anywhere;
 }
 .conditionHeader,
 .conditionHeader > b {

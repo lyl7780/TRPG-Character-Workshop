@@ -71,6 +71,7 @@
   gap: 20px;
 }
 .roleGrid section {
+  min-width: 0;
   min-height: 352px;
   padding: 22px;
 }
@@ -150,11 +151,44 @@
   margin-top: 4px;
   font-size: 13px;
 }
+.breakdown {
+  scroll-margin-top: 16px;
+}
+.breakdown .backToSkill {
+  display: none;
+}
+@media (min-width: 931px) {
+  .roleGrid .breakdown {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    min-height: min(352px, 100dvh - 32px);
+    overflow: auto;
+  }
+}
 .breakdown dl div {
   padding: 15px 0;
 }
 .breakdown dd {
   color: #96dbc2;
+}
+.breakdown .sourceJump {
+  display: flex;
+  max-width: 100%;
+  margin-top: 8px;
+  font-size: 13px;
+  min-height: 32px;
+  padding: 5px 8px;
+  color: #bed7f2;
+  text-align: left;
+  gap: 4px;
+}
+.sourceJump span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sourceJump svg {
+  flex: none;
 }
 .breakdown dl div:last-child {
   align-items: center;
@@ -198,6 +232,17 @@
   }
   .breakdown {
     grid-column: 1/-1;
+  }
+  .breakdown .backToSkill {
+    display: flex;
+    margin-bottom: 14px;
+    font-size: 13px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .backToSkill svg {
+    width: 16px;
+    height: 16px;
   }
 }
 @media (max-width: 780px) {

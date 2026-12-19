@@ -678,6 +678,26 @@ footer svg {
 .allocation .skill p {
   overflow-wrap: anywhere;
 }
+.relatedTotals,
+.manyTotals {
+  margin-top: 7px;
+  font-size: 13px;
+}
+.relatedTotals span {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #1c3536;
+  color: #aedccc;
+  overflow-wrap: anywhere;
+}
+.relatedTotals b {
+  color: #d0ffec;
+  margin-left: 4px;
+}
+.manyTotals summary {
+  cursor: pointer;
+  color: var(--dim);
+}
 @container tcw-screen (max-width: 580px) {
   .allocation .pointsInput {
     width: 100%;

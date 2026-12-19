@@ -12,7 +12,7 @@ import {
 } from "./data";
 import type { Mod, Lock, Purchase } from "./contracts";
 import { costTo } from "./pricing";
-import { compileModifier } from "./formula";
+import { modifierPlan } from "./derivation";
 import { checkRequest, checkSave } from "./contracts";
 import type { Roller } from "./dice";
 import {
@@ -90,12 +90,26 @@ export function project(
     remaining: balance(rules, d, p),
   }));
   const remaining = balances[0]?.remaining ?? 0;
-  const skills = numericRows(m).map((s) => {
+  const rows = numericRows(m);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  type Contribution = Mod["rules"]["effects"][number] & {
+    read?: { record: string; value: number };
+  };
+  const computed = new Map<
+    string,
+    (typeof rows)[number] & {
+      spent: number;
+      sources: Contribution[];
+      total: number;
+    }
+  >();
+  for (const [id, { steps }] of modifierPlan(m, rows)) {
+    const s = byId.get(id)!;
     const spent = pools.reduce(
       (sum, p) => sum + (account(rules, d, p.id)[s.id] ?? 0),
       0,
     );
-    const sources = rules.effects.filter(
+    const sources: Contribution[] = rules.effects.filter(
       (e) =>
         e.target === s.id &&
         selected.has(e.field ? optionKey(e.field, e.source) : e.source),
@@ -106,13 +120,12 @@ export function project(
       if (rule.skill === s.id && typeof rolled === "number")
         sources.push({ source: rule.id, target: s.id, add: rolled });
     }
-    // Each modifier reads its selected pool and roll independently of all other modifiers.
-    for (const rule of rules.modifiers ?? []) {
-      if (rule.target !== s.id) continue;
+    for (const { rule, read, evaluate } of steps) {
       const poolId = rule.pool ?? rules.pool.id;
       const pool = pools.find((p) => p.id === poolId);
       const ranks = account(rules, d, poolId)[s.id] ?? 0;
       const context = {
+        source: read ? computed.get(read)!.total : 0,
         base: s.base,
         bonus,
         spent: ranks,
@@ -120,13 +133,22 @@ export function project(
         remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
         roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
       };
-      const add = compileModifier(rule)(context, selected);
+      const add = evaluate(context, selected);
       if (add !== undefined)
-        sources.push({ source: rule.id, target: s.id, add });
+        sources.push({
+          source: rule.id,
+          target: s.id,
+          add,
+          ...(read ? { read: { record: read, value: context.source } } : {}),
+        });
     }
     const total = s.base + spent + sources.reduce((n, e) => n + e.add, 0);
-    values[s.id] = total;
-    return { ...s, spent, sources, total };
+    computed.set(id, { ...s, spent, sources, total });
+  }
+  const skills = rows.map((row) => {
+    const item = computed.get(row.id)!;
+    values[row.id] = item.total;
+    return item;
   });
   return {
     values,

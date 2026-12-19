@@ -1,4 +1,9 @@
 import { compileModifier } from "../formula";
+import {
+  modifierPlan,
+  ModifierProblem,
+  referencesAllowed,
+} from "../derivation";
 import { selectionIssue, dataProblem } from "../data";
 import { encodePart, expandRules } from "../wire";
 import { diceRange, poolProblem, poolRules, rollRules } from "../mechanics";
@@ -11,6 +16,7 @@ import {
   tableSchema,
   rulesSchema,
   usesTables,
+  supports,
 } from "../contracts";
 import { loadMod, readArchive, validate } from "../loader";
 import { pricingAllowed } from "../pricing";
@@ -27,16 +33,7 @@ export function requireSpec(
   d: Definition,
   version: Definition["manifest"]["specVersion"],
 ) {
-  const versions = [
-    "0.1.0",
-    "0.2.0",
-    "0.2.1",
-    "0.2.2",
-    "0.2.3",
-    "0.2.4",
-    "0.2.5",
-  ];
-  if (versions.indexOf(d.manifest.specVersion) < versions.indexOf(version))
+  if (!supports(d.manifest.specVersion, version))
     d.manifest.specVersion = version;
 }
 export const kind = {
@@ -488,6 +485,14 @@ export function inspectProject(d: Definition): ProjectIssue[] {
       );
     }
   }
+  if (!issues.some((i) => i.anchor?.startsWith("formula:"))) {
+    try {
+      modifierPlan(d);
+    } catch (e) {
+      if (e instanceof ModifierProblem)
+        note(e.message, "计算与条件", { anchor: "formula:" + e.id });
+    }
+  }
   // Only submit structurally complete projects to the strict package loader.
   // Its first low-level error should not hide other actionable draft issues.
   if (!issues.length) {
@@ -613,6 +618,7 @@ export function packProject(p: Project) {
   if (
     !validDraft(def) ||
     !pricingAllowed(def) ||
+    !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
     (def.rules.inactivePool && !!def.rules.pool.pricing) ||
     (current &&
@@ -661,6 +667,8 @@ export function unpackProject(data: Uint8Array): Project {
       }
     : input.def;
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
+  if (!referencesAllowed(def))
+    throw Error("跨项引用和表分配设置需要规约 0.2.6");
   const layout = arrange(def);
   for (const n of def.flows.nodes) {
     const pos = input.layout?.[n.id];

@@ -4,7 +4,7 @@ import {
   numericLabel,
   legacyOption,
 } from "./data";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -224,6 +224,21 @@ export function Character({
   const [exporting, setExporting] = useState(false);
   const [tab, setTab] = useState("角色总览");
   const [selected, setSelected] = useState(0);
+  const detail = useRef<HTMLElement>(null);
+  const active = useRef<HTMLButtonElement>(null);
+  function showSkill(index: number, fromLink = false) {
+    if (index < 0) return;
+    setSelected(index);
+    requestAnimationFrame(() => {
+      const area = detail.current;
+      if (!area) return;
+      area.scrollTop = 0;
+      const stacked = window.matchMedia("(max-width:930px)").matches;
+      if (stacked || fromLink)
+        area.querySelector("h2")?.focus({ preventScroll: true });
+      if (stacked) area.scrollIntoView({ block: "start" });
+    });
+  }
   const { fields, skills } = d.snapshot;
   const skill = skills[selected];
   const subtitle =
@@ -384,8 +399,9 @@ export function Character({
                   <button
                     key={s.id}
                     className="skillChoice"
+                    ref={i === selected ? active : undefined}
                     aria-pressed={i === selected}
-                    onClick={() => setSelected(i)}
+                    onClick={() => showSkill(i)}
                   >
                     <BookOpen />
                     <span>
@@ -397,8 +413,18 @@ export function Character({
                   </button>
                 ))}
               </section>
-              <section aria-live="polite" className="breakdown">
-                <h2>
+              <section aria-live="polite" className="breakdown" ref={detail}>
+                <button
+                  className="backToSkill"
+                  onClick={() => {
+                    active.current?.focus({ preventScroll: true });
+                    active.current?.scrollIntoView({ block: "center" });
+                  }}
+                >
+                  <ArrowLeft />
+                  返回选中项
+                </button>
+                <h2 tabIndex={-1}>
                   <Layers3 size={19} />
                   {skill.name}的数值来源
                 </h2>
@@ -416,6 +442,30 @@ export function Character({
                           : stats.some((r) => r.skill && r.id === source.source)
                             ? "骰点"
                             : "条件加值"}
+                        {source.read && (
+                          <button
+                            className="sourceJump"
+                            onClick={() =>
+                              showSkill(
+                                skills.findIndex(
+                                  (s) => s.id === source.read!.record,
+                                ),
+                                true,
+                              )
+                            }
+                            aria-label={
+                              "查看" +
+                              numericLabel(m, source.read.record) +
+                              "的数值来源"
+                            }
+                          >
+                            <span>
+                              {numericLabel(m, source.read.record)} ·{" "}
+                              {source.read.value}
+                            </span>
+                            <ChevronRight size={15} />
+                          </button>
+                        )}
                       </dt>
                       <dd>
                         {source.add > 0 ? "+" : ""}

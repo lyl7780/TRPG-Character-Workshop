@@ -210,7 +210,8 @@ export function Rules({ p, change }: Props) {
         </button>
       </div>
       <p>
-        数值总和 = 基础值 + 各池投入 + 选项加值 + 绑定骰点 + 已触发的条件加值
+        数值总和 = 基础值 + 各池取得的等级或点数 + 选项加值 + 绑定骰点 +
+        已触发的条件加值
       </p>
       {r.effects.map((e, i) => (
         <div key={i} className="formCard effectLine">

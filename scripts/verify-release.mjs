@@ -147,22 +147,29 @@ async function checkGraded(p) {
   await press("设置购点价格");
   await expect(p.getByRole("dialog")).toContainText("共花费 6 点");
   await press("取消");
+  await press("批量换算");
+  const convert = p.getByRole("dialog", { name: "批量换算" });
+  await convert.getByLabel("基准值").fill("3");
+  await convert.getByLabel("每档点数").fill("2");
+  await press("生成 2 项");
   await press("试跑");
   await p.getByLabel("姓名").fill("青槐");
   await click(p, "观星员");
   await press("掷骰");
   await press("下一步");
-  const input = p.getByLabel("给调查购买等级");
+  const input = p.getByLabel("给研习项目 · 调查购买等级");
   await input.fill("4");
-  await press("给记录分配至上限");
+  await press("给研习项目 · 记录分配至上限");
+  await expect(p.locator(".relatedTotals b")).toHaveText(["2", "0"]);
   await expect(p.locator(".allocation")).toContainText("0 / 8");
   await expect(p.locator(".skill").first()).toContainText("＝ 7");
   await input.fill("1");
+  await expect(p.locator(".relatedTotals b")).toHaveText(["0", "0"]);
   await expect(p.locator(".allocation")).toContainText("5 / 8");
   await p.locator(".priceLog summary").click();
   await expect(p.locator(".priceLog li").first()).toContainText("返还 5 点");
   record(
-    "Graded template, price preview, purchase and cross-tier refund passed",
+    "Graded template, price preview, batch conversions, purchase and cross-tier refund passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

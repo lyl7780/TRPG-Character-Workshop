@@ -17,7 +17,15 @@ const rule: Modifier = {
   when: "roll >= 8 and spent >= 2",
   amount: "2",
 };
-const inputs = { roll: 8, spent: 2, paid: 2, remaining: 3, bonus: -1, base: 4 };
+const inputs = {
+  roll: 8,
+  spent: 2,
+  paid: 2,
+  remaining: 3,
+  bonus: -1,
+  base: 4,
+  source: 3,
+};
 const always = { ...rule, when: "1 == 1" };
 it("supports an optional baseline and rounds negative differences down before scaling", () => {
   const source = {
@@ -60,6 +68,7 @@ const names = {
   roll: "灵感",
   spent: "投入",
   paid: "花费",
+  source: "引用值",
   remaining: "余额",
   bonus: "选项加值",
   base: "基础值",

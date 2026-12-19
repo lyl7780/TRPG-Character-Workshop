@@ -115,7 +115,7 @@
   width: 26px;
   height: 26px;
 }
-.editor button {
+:where(.editor) button {
   white-space: nowrap;
 }
 .studioTop button:not(.studioAction, .primary),

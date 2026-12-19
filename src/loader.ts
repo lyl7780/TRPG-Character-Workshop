@@ -14,7 +14,7 @@ import {
   selectionIssue,
 } from "./data";
 import { decodeRules, decodeTables } from "./wire";
-import { compileModifier } from "./formula";
+import { modifierPlan, referencesAllowed } from "./derivation";
 import { parse, usesTables, type Mod, type Definition } from "./contracts";
 import { pricingAllowed } from "./pricing";
 
@@ -38,6 +38,7 @@ export function validate(d: Definition) {
   }
   const native = usesTables(m.specVersion);
   ref("manifest", "specVersion", pricingAllowed(d));
+  ref("manifest", "specVersion", referencesAllowed(d));
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -186,10 +187,12 @@ export function validate(d: Definition) {
       path + "/table",
       !p.table ||
         tables.collections?.some(
-          (t) => t.id === p.table && t.kind === "numbers",
+          (t) => t.id === p.table && t.kind === "numbers" && !t.noAllocation,
         ),
     );
-    const allowed = new Set(numericRows(d, p.table).map((row) => row.id));
+    const allowed = new Set(
+      numericRows(d, p.table, "allocation").map((row) => row.id),
+    );
     unique("rules", path + "/targets/", p.targets?.map((t) => t.skill) ?? []);
     p.targets?.forEach((t, j) =>
       ref("rules", path + "/targets/" + j, allowed.has(t.skill)),
@@ -306,12 +309,8 @@ export function validate(d: Definition) {
       path + "/pool",
       !item.pool || pools.some((p) => p.id === item.pool),
     );
-    try {
-      compileModifier(item);
-    } catch (e) {
-      throw Error("条件加值「" + item.label + "」 · " + (e as Error).message);
-    }
   });
+  modifierPlan(d, numbers);
   const inputs = new Set<string>();
   pages.forEach((p, i) =>
     p.components.forEach((c, j) => {

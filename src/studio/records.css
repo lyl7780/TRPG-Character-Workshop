@@ -45,8 +45,17 @@
   gap: 8px;
   overflow-wrap: anywhere;
 }
+.tableRail button span,
+.recordList button span {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
 .tableRail button small,
 .recordList button small {
+  flex: none;
   margin-left: auto;
   font-size: 12px;
 }
@@ -87,6 +96,21 @@
 .editor .tableTitle input {
   font-weight: 600;
   font-size: 16px;
+}
+.tableAllocation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 15px;
+}
+.editor .tableAllocation label {
+  margin: 0;
+}
+.tableAllocation small {
+  flex: 1 1 220px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .dataUsage {
   margin: 10px 0;
@@ -179,16 +203,23 @@
   margin: 18px 0 24px;
   row-gap: 10px;
 }
-.tableKinds button {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 15px;
+.editor .tableKinds button {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) 17px;
+  min-width: 0;
+  gap: 8px;
+  padding: 13px 14px;
+  white-space: normal;
   align-content: flex-start;
   text-align: left;
 }
 .tableKinds button small {
-  margin-top: 4px;
+  display: block;
+  grid-column: 1 / -1;
+  min-width: 0;
+  text-wrap: balance;
+  font-size: 13px;
+  line-height: 1.65;
 }
 .columnRow,
 .columnAdd {

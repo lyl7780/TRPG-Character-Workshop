@@ -4,6 +4,7 @@ import type { Definition } from "./contracts";
 export type Modifier = NonNullable<Definition["rules"]["modifiers"]>[number];
 // Maximum absolute values under the MOD schema, including all option effects.
 const bounds = {
+  source: 0, // Determined by the selected record and its dependencies.
   roll: 99 * 999,
   base: 10000,
   spent: 10000,
@@ -35,7 +36,7 @@ const precedence = new Map([
 
 // Parse both operands, including short-circuited branches. A divisor must be
 // a positive literal so every approved rule is defined for every legal input.
-function parse(text: string, field: string): Expr {
+function parse(text: string, field: string, sourceLimit: number): Expr {
   let pos = 0;
   function fail(reason: string, at = pos): never {
     throw Error(field + "第 " + (at + 1) + " 位 · " + reason);
@@ -94,7 +95,12 @@ function parse(text: string, field: string): Expr {
     }
     if (Object.hasOwn(bounds, token)) {
       const key = token as keyof Inputs;
-      return number(bounds[key], true, (v) => v[key], at);
+      return number(
+        key === "source" ? sourceLimit : bounds[key],
+        true,
+        (v) => v[key],
+        at,
+      );
     }
     if (["floor", "ceil", "min", "max"].includes(token)) {
       expect("(");
@@ -191,14 +197,34 @@ function parse(text: string, field: string): Expr {
   return expression;
 }
 
-export function compileModifier(rule: Modifier) {
-  const test = parse(rule.when, "条件");
+export const usesSource = (rule: Modifier) =>
+  /\bsource\b/.test(rule.when + " " + rule.amount);
+
+// Studio can parse an unfinished expression without a linked table. A full
+// MOD supplies a proven bound, and an isolated simulation uses its input.
+export function compileModifier(rule: Modifier, sourceLimit?: number) {
+  const test = parse(rule.when, "条件", sourceLimit ?? 0);
   if (test.kind !== "condition")
     throw Error("触发条件需要比较，例如 spent >= 2");
-  const amount = parse(rule.amount, "公式");
+  const amount = parse(rule.amount, "公式", sourceLimit ?? 0);
   if (amount.kind !== "number" || !amount.integer)
     throw Error("加值应为整数，除法请用 floor 或 ceil 取整");
   const key = conditionKey(rule);
-  return (v: Inputs, selected?: ReadonlySet<string>) =>
-    (!key || selected?.has(key)) && test.read(v) ? amount.read(v) : undefined;
+  const linked = usesSource(rule);
+  const run = (
+    v: Inputs,
+    selected?: ReadonlySet<string>,
+  ): number | undefined => {
+    if (linked) {
+      if (!Number.isSafeInteger(v.source))
+        throw Error("引用数值必须是安全整数");
+      if (sourceLimit === undefined)
+        return compileModifier(rule, Math.abs(v.source))(v, selected);
+      if (Math.abs(v.source) > sourceLimit) throw Error("引用数值超出计算范围");
+    }
+    return (!key || selected?.has(key)) && test.read(v)
+      ? amount.read(v)
+      : undefined;
+  };
+  return Object.assign(run, { limit: amount.limit });
 }

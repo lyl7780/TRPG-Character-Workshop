@@ -35,6 +35,16 @@ export function Allocation({
   const left = balance(m.rules, d, pool);
   const ledger = account(m.rules, d, pool.id);
   const items = d.snapshot.skills.filter((x) => eligible(m, pool, x.id));
+  const linked = new Map<string, typeof items>();
+  for (const row of d.snapshot.skills) {
+    for (const source of row.sources) {
+      if (!source.read) continue;
+      const id = source.read.record;
+      const targets = linked.get(id) ?? [];
+      if (!targets.includes(row)) targets.push(row);
+      linked.set(id, targets);
+    }
+  }
   return (
     <div role="group" className="allocation" aria-label={pool.label}>
       <div className="roll row">
@@ -62,6 +72,16 @@ export function Allocation({
       {items.map((x) => {
         const value = ledger[x.id] ?? 0;
         const cap = limitFor(pool, x.id);
+        const related = linked.get(x.id);
+        const results = related && (
+          <small className="relatedTotals">
+            {related.map((row) => (
+              <span key={row.id}>
+                {numericLabel(m, row.id)} <b>{row.total}</b>
+              </span>
+            ))}
+          </small>
+        );
         return (
           <div className="skill" key={x.id}>
             <div className="row">
@@ -105,10 +125,23 @@ export function Allocation({
                 <span key={j}>
                   {" "}
                   ＋ {sourceName(m, e.source, e.field)} {e.add}
+                  {e.read && (
+                    <>
+                      （{numericLabel(m, e.read.record)} {e.read.value}）
+                    </>
+                  )}
                 </span>
               ))}{" "}
               ＝ {x.total}
             </small>
+            {related && related.length > 3 ? (
+              <details className="manyTotals">
+                <summary>关联数值 · {related.length} 项</summary>
+                {results}
+              </details>
+            ) : (
+              results
+            )}
           </div>
         );
       })}

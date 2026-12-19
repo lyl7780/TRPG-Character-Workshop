@@ -85,6 +85,12 @@ graded = Path('output/studio/graded.pdf')
 if graded.exists():
     verify(graded,'青槐','望山镇',inspiration='9',observe='7',note='3')
 
+derived = Path('output/studio/derived.pdf')
+if derived.exists():
+    stat = PdfReader(derived).get_fields()['Hero.Inspiration']['/V']
+    assert 2 <= int(stat) <= 12
+    verify(derived, '青槐', '望山镇', inspiration=stat, observe='2', note='-1')
+
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
 mapped = Path('output/studio/mapped.pdf')

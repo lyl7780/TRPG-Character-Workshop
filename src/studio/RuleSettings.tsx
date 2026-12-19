@@ -418,14 +418,16 @@ function PoolPreview({ pool, p }: { pool: Pool; p: Project }) {
 export function PoolSettings({ p, change, id }: Props) {
   const { rules } = p.def;
   const tables =
-    p.def.tables.collections?.filter((t) => t.kind === "numbers") ?? [];
+    p.def.tables.collections?.filter(
+      (t) => t.kind === "numbers" && !t.noAllocation,
+    ) ?? [];
   const [tableId, selectTable] = useState("");
   const [preview, show] = useState(false);
   const pool = poolRules(rules).find((p) => p.id === id);
   if (!pool) return <small role="alert">找不到绑定的点数池。</small>;
   const table =
     tables.find((t) => t.id === (pool.table ?? tableId)) ?? tables[0];
-  const skills = numericRows(p.def, pool.table);
+  const skills = numericRows(p.def, pool.table, "allocation");
   const enabled = skills.filter((s) => eligible(p.def, pool, s.id));
   const caps = enabled.map((s) => limitFor(pool, s.id));
   const capacity = pool.spendAll
@@ -493,7 +495,7 @@ export function PoolSettings({ p, change, id }: Props) {
               });
             }}
           >
-            <option value="">所有数值表</option>
+            <option value="">所有允许分配的数值表</option>
             {tables.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -665,7 +667,7 @@ export function PoolSettings({ p, change, id }: Props) {
       )}
       <QuickAdd
         label="数值项"
-        disabled={skills.length >= 500 || !canAdd(p.def, table)}
+        disabled={numericRows(p.def).length >= 500 || !canAdd(p.def, table)}
         add={(name) =>
           change(({ def }) => {
             const dest =

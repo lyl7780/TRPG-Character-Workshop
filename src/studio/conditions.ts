@@ -39,7 +39,7 @@ function readAmount(text: string): Adjustment | undefined {
   if (/^-?\d+$/.test(text)) return { type: "fixed", value: text };
   const bound = /^min\((\d+),(.+)\)$/.exec(text);
   const match =
-    /^floor\((?:(roll|base|remaining|spent|paid)|\((roll|base|remaining|spent|paid)-(\d+)\))\/([1-9]\d*)\)(?:\*([1-9]\d*))?$/.exec(
+    /^floor\((?:(roll|base|remaining|spent|paid|source)|\((roll|base|remaining|spent|paid|source)-(\d+)\))\/([1-9]\d*)\)(?:\*([1-9]\d*))?$/.exec(
       bound?.[2] ?? text,
     );
   if (!match) return;
@@ -73,7 +73,7 @@ export function simpleRule(rule: Modifier): Simple | undefined {
         continue;
       }
       const match =
-        /^(roll|base|bonus|remaining|spent|paid)(>=|<=|==|!=|>|<)(-?\d+)$/.exec(
+        /^(roll|base|bonus|remaining|spent|paid|source)(>=|<=|==|!=|>|<)(-?\d+)$/.exec(
           text.replace(/\s/g, ""),
         );
       if (!match) return;
@@ -97,7 +97,7 @@ function integer(raw: string, name: string, minimum = -1e12) {
   }
   return String(Number(raw));
 }
-function serialize({ clauses, join, amount: a }: Simple) {
+export function simpleFormula({ clauses, join, amount: a }: Simple) {
   if (clauses.length > maxClauses)
     throw Error("最多同时配置 " + maxClauses + " 项条件");
   const when =
@@ -129,8 +129,8 @@ function serialize({ clauses, join, amount: a }: Simple) {
 export function writeSimple(rule: Modifier, draft: Simple) {
   const original = simpleRule(rule);
   if (!original) throw Error("无法无损转换，请在手写公式中继续编辑。");
-  const old = serialize(original);
-  const next = serialize(draft);
+  const old = simpleFormula(original);
+  const next = simpleFormula(draft);
   if (next.when === old.when) next.when = rule.when;
   if (next.amount === old.amount) next.amount = rule.amount;
   if (next.when.length > 160)

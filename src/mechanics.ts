@@ -74,7 +74,7 @@ export function account(
 export function balance(rules: Rules, draft: Accounts, pool: PoolRule) {
   return pool.budget - totalCost(pool, account(rules, draft, pool.id));
 }
-// An omitted list includes all future numeric records in the chosen table.
+// An omitted list includes all future allocatable records in the chosen table.
 export function limitFor(pool: PoolRule, skill: string) {
   if (!pool.targets) return pool.budget;
   const item = pool.targets.find((t) => t.skill === skill);
@@ -82,10 +82,16 @@ export function limitFor(pool: PoolRule, skill: string) {
 }
 export function eligible(def: Definition, pool: PoolRule, record: string) {
   if (
-    pool.table &&
-    !def.tables.collections
-      ?.find((t) => t.id === pool.table && t.kind === "numbers")
-      ?.rows.some((r) => !r.archived && r.id === record)
+    pool.table
+      ? !def.tables.collections
+          ?.find(
+            (t) =>
+              t.id === pool.table && t.kind === "numbers" && !t.noAllocation,
+          )
+          ?.rows.some((r) => !r.archived && r.id === record)
+      : def.tables.collections?.some(
+          (t) => t.noAllocation && t.rows.some((r) => r.id === record),
+        )
   )
     return false;
   return !pool.targets || pool.targets.some((t) => t.skill === record);

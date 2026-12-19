@@ -93,13 +93,20 @@ try {
   await click("从模板新建");
   await click("选择通用 · 分段购点");
   await click("用此模板创建");
+  await click("计算与条件");
+  await click("批量换算");
+  const convert = p.getByRole("dialog", { name: "批量换算" });
+  await convert.getByLabel("基准值").fill("3");
+  await convert.getByLabel("每档点数").fill("2");
+  await click("生成 2 项");
   await click("试跑");
   await p.getByLabel("姓名").fill("试用");
   await p.getByRole("button", { name: /观星员/ }).click();
   await click("掷骰");
   await click("下一步");
-  await p.getByLabel("给调查购买等级").fill("4");
-  await click("给记录分配至上限");
+  await p.getByLabel("给研习项目 · 调查购买等级").fill("4");
+  await click("给研习项目 · 记录分配至上限");
+  await expect(p.locator(".relatedTotals b")).toHaveText(["2", "0"]);
   await expect(p.locator(".allocation")).toContainText("0 / 8");
   await expect(p.locator(".skill").first()).toContainText("＝ 7");
   await click("完成试跑");
@@ -111,7 +118,7 @@ try {
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "Empty catalog passed · build, static ZIP, selection, tiered pricing, playtest, export and blank project",
+    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, playtest, export and blank project",
   );
 } finally {
   await browser?.close();

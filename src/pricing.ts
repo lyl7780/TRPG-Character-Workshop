@@ -1,4 +1,4 @@
-import { maxTiers, type Definition } from "./contracts";
+import { maxTiers, supports, type Definition } from "./contracts";
 
 type Price = Pick<Definition["rules"]["pool"], "pricing">;
 export type Tier = NonNullable<Price["pricing"]>[number];
@@ -6,7 +6,7 @@ export const usesPaid = (item: { when: string; amount: string }) =>
   /\bpaid\b/.test(item.when + " " + item.amount);
 export function pricingAllowed(d: Definition) {
   return (
-    d.manifest.specVersion === "0.2.5" ||
+    supports(d.manifest.specVersion, "0.2.5") ||
     (![d.rules.pool, ...(d.rules.extraPools ?? [])].some((p) => p.pricing) &&
       !d.rules.modifiers?.some(usesPaid))
   );
@@ -78,7 +78,8 @@ export function spendable(
   money: number,
   ranks?: number[],
 ) {
-  if (money <= 0) return 0;
+  // Studio may open incomplete drafts before the MOD validator runs.
+  if (money <= 0 || pricingProblem(pool)) return 0;
   if (!pool.pricing)
     return Math.min(
       money,

@@ -49,8 +49,20 @@ const rollProps = {
   keep: T.Optional(T.Literal("highest")),
 };
 const rollRule = obj({ ...rollProps, skill: T.Optional(id) });
-export const usesTables = (version: unknown) =>
-  version === "0.2.4" || version === "0.2.5";
+const specVersions = [
+  "0.1.0",
+  "0.2.0",
+  "0.2.1",
+  "0.2.2",
+  "0.2.3",
+  "0.2.4",
+  "0.2.5",
+  "0.2.6",
+] as const;
+type Spec = (typeof specVersions)[number];
+export const supports = (version: unknown, minimum: Spec) =>
+  specVersions.indexOf(version as Spec) >= specVersions.indexOf(minimum);
+export const usesTables = (version: unknown) => supports(version, "0.2.4");
 export const maxTiers = 32;
 const positive = T.Integer({ minimum: 1, maximum: 10000 });
 const pricing = T.Optional(
@@ -90,6 +102,7 @@ const collection = obj({
   id,
   name: text,
   kind: T.Union([T.Literal("records"), T.Literal("numbers")]),
+  noAllocation: T.Optional(T.Literal(true)),
   columns: optionalRows(column, 24),
   rows: optionalRows(
     obj({
@@ -112,6 +125,7 @@ const modifierProps = {
   id,
   label: text,
   target: id,
+  sourceRecord: T.Optional(id),
   selected: T.Optional(obj({ field: id, row: id })),
   rollTarget: T.Optional(id),
   pool: T.Optional(id),
@@ -157,15 +171,7 @@ export const schemas = {
     kind: T.Literal("base"),
     id,
     version,
-    specVersion: T.Union([
-      T.Literal("0.1.0"),
-      T.Literal("0.2.0"),
-      T.Literal("0.2.1"),
-      T.Literal("0.2.2"),
-      T.Literal("0.2.3"),
-      T.Literal("0.2.4"),
-      T.Literal("0.2.5"),
-    ]),
+    specVersion: T.Union(specVersions.map((v) => T.Literal(v))),
     name: text,
     defaultLocale: text,
     license: text,
@@ -370,6 +376,7 @@ export const checkSave = ajv.compile(
               target: id,
               add: T.Integer(),
               field: T.Optional(id),
+              read: T.Optional(obj({ record: id, value: T.Integer() })),
             }),
           ),
         }),

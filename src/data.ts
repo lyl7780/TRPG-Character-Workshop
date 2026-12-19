@@ -42,10 +42,16 @@ export function optionsFor(d: Definition, id: string): Row[] {
     return d.tables.choices.filter((c) => (c.group ?? d.rules.choice) === id);
   return sourceTable(d, id)?.rows.filter((r) => !r.archived) ?? [];
 }
-export function numericRows(d: Definition, table?: string) {
+export function numericRows(
+  d: Definition,
+  table?: string,
+  scope: "all" | "allocation" = "all",
+) {
   if (!d.tables.collections) return d.tables.skills;
   return d.tables.collections.flatMap((t) =>
-    t.kind === "numbers" && (!table || t.id === table)
+    t.kind === "numbers" &&
+    (scope === "all" || !t.noAllocation) &&
+    (!table || t.id === table)
       ? t.rows
           .filter((r) => !r.archived)
           .map(({ id, name, base, description }) => ({
@@ -193,6 +199,8 @@ export function dataProblem(d: Definition): DataProblem | undefined {
     seen.add(table.id);
     names.add(table.name.trim());
     if (!table.name.trim()) return problem("请填写数据表名称");
+    if (table.noAllocation && table.kind !== "numbers")
+      return problem(prefix + "是资料表，不能设置点数分配");
     count += table.rows.length;
     if (count > 5000) return problem("每个规则包最多可保存 5000 条记录");
     if (index.get(table.id)!.size !== table.rows.length)

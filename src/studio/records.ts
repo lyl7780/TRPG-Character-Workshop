@@ -107,7 +107,7 @@ export function rowUses(d: Definition, table: Table, row: Row) {
       uses.push("选项加值");
   for (const m of d.rules.modifiers ?? [])
     if (
-      (numeric && m.target === id) ||
+      (numeric && (m.target === id || m.sourceRecord === id)) ||
       (match(m.selected?.field) && m.selected?.row === id)
     )
       uses.push("条件 · " + m.label);

@@ -1,7 +1,7 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 import { useState } from "react";
 import { affordable, costTo, spendable, usesPaid } from "../pricing";
-import { Plus, Trash2 } from "lucide-react";
+import { Calculator, Plus, Trash2 } from "lucide-react";
 import {
   type Change,
   type Project,
@@ -17,7 +17,13 @@ import {
   rollRules,
   diceRange,
 } from "../mechanics";
-import { type Inputs, type Modifier, compileModifier } from "../formula";
+import {
+  type Inputs,
+  type Modifier,
+  compileModifier,
+  usesSource,
+} from "../formula";
+import { DerivedBatch } from "./DerivedBatch";
 import { ConditionEditor } from "./ConditionEditor";
 import type { Metric, MetricLabels } from "./conditions";
 
@@ -48,6 +54,14 @@ function RuleEditor({
   const [spent, setSpent] = useState(2);
   const [other, setOther] = useState(0);
   const [testId, setTestId] = useState<string>();
+  const [probe, setProbe] = useState<{ id: string; value: string }>();
+  const referenced = numbers.find((s) => s.id === rule.sourceRecord);
+  const readsSource = usesSource(rule);
+  const referenceText =
+    probe && probe.id === rule.sourceRecord
+      ? probe.value
+      : String(referenced?.base ?? 0);
+  const linkedValue = referenceText === "" ? NaN : Number(referenceText);
   const selected = rule.selected
     ? optionKey(rule.selected.field, rule.selected.row)
     : "";
@@ -87,6 +101,7 @@ function RuleEditor({
     )
     .reduce((n, e) => n + e.add, 0);
   const inputs: Inputs = {
+    source: linkedValue,
     roll: Math.min(roll, rollMax),
     base: skill?.base ?? 0,
     spent: points,
@@ -98,6 +113,9 @@ function RuleEditor({
     (f) => f.id === source.target,
   )?.label;
   const labels: MetricLabels = {
+    source: referenced
+      ? "引用值 · " + numericLabel(p.def, referenced.id)
+      : "引用值",
     spentUnit: pool?.pricing ? "级" : "点",
     roll: rolls.length && rollLabel ? "骰点 · " + rollLabel : "骰点",
     spent: pool
@@ -109,6 +127,7 @@ function RuleEditor({
     bonus: "选项加值",
   };
   const available: Metric[] = [];
+  if (referenced && referenced.id !== rule.target) available.push("source");
   if (rolls.length) available.push("roll");
   if (maximum) available.push("spent");
   if (maximum && (pool?.pricing || usesPaid(rule))) available.push("paid");
@@ -125,12 +144,16 @@ function RuleEditor({
       if (!item.selected) delete item.selected;
       if (!item.pool) delete item.pool;
       if (!item.rollTarget) delete item.rollTarget;
+      if (!item.sourceRecord) delete item.sourceRecord;
       if (item.pool || item.rollTarget) requireSpec(next.def, "0.2.3");
       if (usesPaid(item)) requireSpec(next.def, "0.2.5");
+      if (item.sourceRecord || usesSource(item)) requireSpec(next.def, "0.2.6");
     });
   }
   function result() {
     if (!skill) return <span role="alert">请选择数值项</span>;
+    if (readsSource && (!referenced || referenced.id === rule.target))
+      return <span role="alert">请选择其他数值项作为引用来源</span>;
     try {
       const add = compileModifier(rule)(inputs, testKeys);
       return (
@@ -206,8 +229,40 @@ function RuleEditor({
           </select>
         </label>
       </div>
-      {(rolls.length > 1 || pools.length > 1) && (
-        <div className="formPair">
+      {(rolls.length > 1 ||
+        pools.length > 1 ||
+        numbers.length > 1 ||
+        rule.sourceRecord ||
+        readsSource) && (
+        <div className="testVars modifierInputs">
+          {(numbers.length > 1 || rule.sourceRecord || readsSource) && (
+            <label>
+              引用数值项
+              <select
+                value={rule.sourceRecord ?? ""}
+                onChange={(e) => {
+                  setProbe(undefined);
+                  patch({ sourceRecord: e.target.value || undefined });
+                }}
+              >
+                <option value="">不引用</option>
+                {rule.sourceRecord && !referenced && (
+                  <option value={rule.sourceRecord} disabled>
+                    来源已失效
+                  </option>
+                )}
+                {numbers.map((row) => (
+                  <option
+                    value={row.id}
+                    key={row.id}
+                    disabled={row.id === rule.target}
+                  >
+                    {numericLabel(p.def, row.id)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {rolls.length > 1 && (
             <label>
               骰点来源
@@ -265,12 +320,35 @@ function RuleEditor({
         target={numericLabel(p.def, rule.target)}
         change={patch}
       />
+      {referenced && !readsSource && (
+        <small className="unusedReference">
+          已选择「{numericLabel(p.def, referenced.id)}
+          」。在比较项目或计算依据中选择「引用值」即可使用它的最终值。
+        </small>
+      )}
       <div className="formulaTest">
         <div className="row">
           <b>单条试算</b>
           <span className="space" />
           {result()}
         </div>
+        {referenced && (
+          <label className="sourceProbe">
+            <span>
+              模拟引用值 <small>{numericLabel(p.def, referenced.id)}</small>
+            </span>
+            <input
+              type="number"
+              step={1}
+              aria-label="模拟引用值"
+              value={referenceText}
+              onChange={(e) =>
+                setProbe({ id: referenced.id, value: e.currentTarget.value })
+              }
+            />
+            <small>默认填入基础值。试跑时使用来源项的最终值。</small>
+          </label>
+        )}
         <div className="testVars">
           <label>
             试算选项
@@ -362,12 +440,30 @@ export function Modifiers(props: Props) {
   const { p, change, numbers } = props;
   const items = p.def.rules.modifiers ?? [];
   const [added, reveal] = useState<Destination>();
+  const [batch, open] = useState(false);
   useReveal(added);
   return (
     <>
-      <div className="row">
+      {batch && (
+        <DerivedBatch
+          p={p}
+          change={change}
+          close={() => open(false)}
+          created={(id) =>
+            reveal({ panel: "计算与条件", anchor: "formula:" + id })
+          }
+        />
+      )}
+      <div className="row modifierTitle">
         <h3>条件加值</h3>
         <span className="space" />
+        <button
+          disabled={!numbers.length || items.length >= 120}
+          onClick={() => open(true)}
+        >
+          <Calculator />
+          批量换算
+        </button>
         <button
           disabled={items.length >= 120 || !numbers.length}
           onClick={() => {
@@ -400,7 +496,7 @@ export function Modifiers(props: Props) {
           ? "先在「规则数据」新建数值表并添加可用记录，再设置条件加值。"
           : items.length >= 120
             ? "已达到每个规则包 120 条条件加值的上限。"
-            : "选择适用选项和目标数值项，点「配置条件」设置触发方式与加减点数。各条加值独立计算。"}
+            : "点「配置条件」设置触发方式与加减点数。可引用其他数值项的最终值，也可批量生成一张换算表。"}
       </p>
       {items.map((item, index) => (
         <RuleEditor key={item.id} {...props} index={index} />

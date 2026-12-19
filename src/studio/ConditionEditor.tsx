@@ -7,7 +7,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { compileModifier, type Inputs, type Modifier } from "../formula";
+import {
+  compileModifier,
+  usesSource,
+  type Inputs,
+  type Modifier,
+} from "../formula";
 import {
   simpleRule,
   writeSimple,
@@ -103,7 +108,8 @@ function Builder({
       <>
         {!list.includes(current) && (
           <option value={current} disabled>
-            {labels[current]}（当前为 0）
+            {labels[current]}
+            {current === "source" ? "（请选择来源）" : "（当前为 0）"}
           </option>
         )}
         {list.map((key) => (
@@ -119,6 +125,8 @@ function Builder({
     patch: Pick<Modifier, "when" | "amount"> | undefined;
   try {
     patch = writeSimple(rule, draft);
+    if (usesSource({ ...rule, ...patch }) && !available.includes("source"))
+      throw Error("请先选择其他数值项作为引用来源");
     const add = compileModifier({ ...rule, ...patch })(inputs, options);
     result =
       add === undefined ? "未触发" : "触发 " + (add >= 0 ? "+" : "") + add;
@@ -452,8 +460,7 @@ export function ConditionEditor(props: Props) {
       </div>
       {unbound && (
         <small className="missingMetric">
-          部分数据来源暂不可用，相关数值按 0
-          计算。请核对掷骰、点数池与选项加值。
+          部分数据来源暂不可用，请核对引用值、掷骰、点数池与选项加值。
         </small>
       )}
       {manual && (
@@ -495,6 +502,8 @@ export function ConditionEditor(props: Props) {
               roll 为骰点，未掷为 0。base 为目标基础值，bonus 为选项加值。spent
               为本项在所选池购买的等级，paid 为本项实际花费，remaining
               为该池余额。每级 1 点时，等级与花费相同。
+              选择「引用数值项」后，可用 <code>source</code>{" "}
+              读取该项最终值。不能引用自身或形成循环。
             </p>
             <p>
               例如 <code>roll &gt;= 10 and spent &gt;= 2</code>{" "}

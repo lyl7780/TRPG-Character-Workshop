@@ -20,7 +20,15 @@ const rule = {
   when: "roll >= 10 and spent >= 2 or bonus < 0",
   amount: "min(3, floor(spent / 2))",
 };
-const values = { roll: 12, spent: 5, paid: 5, bonus: 2, base: 1, remaining: 1 };
+const values = {
+  roll: 12,
+  spent: 5,
+  paid: 5,
+  bonus: 2,
+  base: 1,
+  remaining: 1,
+  source: 0,
+};
 it("evaluates typed expressions with precedence, identity and rounding", () => {
   expect(compileModifier(rule)(values)).toBe(2);
   expect(compileModifier(rule)({ ...values, roll: 8 })).toBeUndefined();

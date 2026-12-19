@@ -21,7 +21,14 @@ import {
   type Table,
   type Column,
 } from "../data";
-import { type Change, type Project, type Destination, uid } from "./project";
+import {
+  type Change,
+  type Project,
+  type Destination,
+  uid,
+  requireSpec,
+} from "./project";
+import { poolRules } from "../mechanics";
 import {
   addRecord,
   canAdd,
@@ -125,8 +132,8 @@ function NewTable({
               {kind === k && <Check />}
               <small>
                 {k === "records"
-                  ? "存放名称、说明和自定义列，作为单选或多选的来源。"
-                  : "每条记录多一个基础值，可分配点数、计算加值，也可作为选项。"}
+                  ? "保存名称、说明和自定义列，可用作单选或多选的来源。"
+                  : "每条记录带有基础值，支持分配点数、掷骰和计算。"}
               </small>
             </button>
           ))}
@@ -586,6 +593,11 @@ function TableEditor({
     open(false);
   }
   const allowed = canAdd(p.def, table);
+  const ids = new Set(table.rows.map((r) => r.id));
+  const boundPools = poolRules(p.def.rules).filter(
+    (pool) =>
+      pool.table === table.id || pool.targets?.some((t) => ids.has(t.skill)),
+  );
   const blockers =
     uses.length || table.rows.some((r) => rowUses(p.def, table, r).length);
   return (
@@ -629,11 +641,42 @@ function TableEditor({
           <Trash2 />
         </button>
       </div>
+      {table.kind === "numbers" && (
+        <div className="tableAllocation">
+          <label className="studioCheck">
+            <input
+              type="checkbox"
+              checked={!table.noAllocation}
+              disabled={!!boundPools.length && !table.noAllocation}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                change((next) => {
+                  const t = get(next, table);
+                  if (checked) delete t.noAllocation;
+                  else {
+                    requireSpec(next.def, "0.2.6");
+                    t.noAllocation = true;
+                  }
+                });
+              }}
+            />
+            允许点数分配
+          </label>
+          <small>
+            {table.noAllocation
+              ? "玩家不能给本表加点，仍可用作计算、掷骰和 PDF 来源。"
+              : boundPools.length
+                ? "关闭前先解除点数池绑定 · " +
+                  boundPools.map((x) => x.label).join("、")
+                : "包含全部数值项的点数池会自动纳入本表。"}
+          </small>
+        </div>
+      )}
       <small className="dataUsage">
         {uses.length
           ? "用于 " + uses.join("、")
           : table.kind === "numbers"
-            ? "数值项可用于分配、掷骰、加值和选择。"
+            ? "数值项可用于掷骰、加值和选择。"
             : "在页面布局中添加“选项列表”，选择本表作为来源。"}
       </small>
       <div className="row tableTools">
@@ -715,12 +758,13 @@ function TableEditor({
                 <button
                   key={r.id}
                   aria-pressed={row?.id === r.id}
+                  title={r.name}
                   onClick={() => {
                     pin("");
                     choose(r.id);
                   }}
                 >
-                  {r.name || "未命名记录"}
+                  <span>{r.name || "未命名记录"}</span>
                   {table.kind === "numbers" && <small>{r.base}</small>}
                 </button>
               ))}
@@ -798,6 +842,7 @@ export function Data({
               <button
                 key={t.id}
                 aria-pressed={t.id === table.id}
+                title={t.name}
                 onClick={() => choose(t.id)}
               >
                 {t.kind === "numbers" ? <Hash /> : <List />}
