@@ -43,6 +43,7 @@ const fields: Record<string, string> = {
   groupBy: "联动与名额",
   exclusive: "互斥组",
   prerequisites: "前置条件",
+  thresholds: "数值门槛",
   lookup: "掷骰查表",
   table: "来源表",
   columns: "列设置",

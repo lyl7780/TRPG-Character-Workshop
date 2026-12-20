@@ -6,18 +6,16 @@ import {
   selection,
   selectedIds,
   selectedValue,
-  optionKey,
-  selectionKeys,
   type Picks,
 } from "./data";
-import type { Mod, Lock, Purchase, ActiveRoute } from "./contracts";
+import type { Mod, Lock, Purchase } from "./contracts";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
-import { hasSharedLedger, paidFrom } from "./settlement";
+import { hasSharedLedger } from "./settlement";
 import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
 import { failedChecks } from "./characterTests";
 import { exclusiveStatus, invalidExclusive } from "./exclusions";
-import { choiceSources } from "./prerequisites";
+import { controlSources } from "./prerequisites";
 import {
   activeChoices,
   choiceStatus,
@@ -26,7 +24,7 @@ import {
   invalidGroupLimit,
 } from "./choiceGroups";
 import { lookupMatch, lookupFields, applyLookups } from "./lookup";
-import { modifierPlan } from "./derivation";
+import { calculate } from "./projection";
 import { checkRequest, checkSave } from "./contracts";
 import type { Roller } from "./dice";
 import {
@@ -100,130 +98,7 @@ export function project(m: Mod, input: InputState) {
   });
   return calculate(m, route ? filterInputs(m, raw, route) : raw, route);
 }
-function calculate(m: Mod, d: InputState, route?: ActiveRoute) {
-  const rules = m.rules,
-    rolls = rollRules(rules),
-    pools = poolRules(rules);
-  const values: Record<string, string | number> = { ...d.inputs };
-  const labels = new Map<string, string | undefined>();
-  for (const field of m.model.fields) {
-    if (field.type !== "choice") continue;
-    const label = selectedValue(m, d, field.id);
-    labels.set(field.id, label);
-    if (m.tables.collections && label !== undefined) values[field.id] = label;
-  }
-  const results = new Map<string, number>();
-  for (const rule of rolls) {
-    const chosen = effectiveRoll(rule, d.rolls);
-    if (chosen) {
-      values[rule.target] = chosen.total;
-      results.set(rule.target, chosen.total);
-    }
-  }
-  const selected = selectionKeys(m, d);
-  const balances = pools.map((p) => ({
-    id: p.id,
-    label: p.label,
-    remaining: !route || route.pools.includes(p.id) ? balance(rules, d, p) : 0,
-  }));
-  const remaining = balances[0]?.remaining ?? 0;
-  const rows = numericRows(m);
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  type Contribution = Mod["rules"]["effects"][number] & {
-    read?: { record: string; value: number };
-  };
-  const computed = new Map<
-    string,
-    (typeof rows)[number] & {
-      spent: number;
-      sources: Contribution[];
-      total: number;
-    }
-  >();
-  for (const [id, { steps }] of modifierPlan(m, rows)) {
-    const s = byId.get(id)!;
-    const spent = pools.reduce(
-      (sum, p) => sum + (account(rules, d, p.id)[s.id] ?? 0),
-      0,
-    );
-    const sources: Contribution[] = rules.effects.filter(
-      (e) =>
-        e.target === s.id &&
-        selected.has(e.field ? optionKey(e.field, e.source) : e.source),
-    );
-    const bonus = sources.reduce((n, e) => n + e.add, 0);
-    for (const rule of rolls) {
-      const rolled = results.get(rule.target);
-      if (rule.skill === s.id && typeof rolled === "number")
-        sources.push({ source: rule.id, target: s.id, add: rolled });
-    }
-    for (const { rule, read, evaluate } of steps) {
-      const poolId = rule.pool ?? rules.pool.id;
-      if (route) {
-        const expression = rule.when + " " + rule.amount;
-        if (rule.selected && !route.fields.includes(rule.selected.field))
-          continue;
-        if (
-          !rules.inactiveRoll &&
-          /\broll\b/.test(expression) &&
-          !route.fields.includes(rule.rollTarget ?? rules.roll.target)
-        )
-          continue;
-        if (
-          !rules.inactivePool &&
-          /\b(?:paid|spent|remaining)\b/.test(expression) &&
-          !route.pools.includes(poolId)
-        )
-          continue;
-      }
-      const pool = pools.find((p) => p.id === poolId);
-      const ranks = account(rules, d, poolId)[s.id] ?? 0;
-      const context = {
-        source: read ? computed.get(read)!.total : 0,
-        base: s.base,
-        bonus,
-        spent: ranks,
-        paid: pool ? paidFrom(rules, d, pool, s.id) : 0,
-        remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
-        roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
-      };
-      const add = evaluate(context, selected);
-      if (add !== undefined)
-        sources.push({
-          source: rule.id,
-          target: s.id,
-          add,
-          ...(read ? { read: { record: read, value: context.source } } : {}),
-        });
-    }
-    const total = s.base + spent + sources.reduce((n, e) => n + e.add, 0);
-    computed.set(id, { ...s, spent, sources, total });
-  }
-  const skills = rows.map((row) => {
-    const item = computed.get(row.id)!;
-    values[row.id] = item.total;
-    return item;
-  });
-  return {
-    ...(route ? { route } : {}),
-    values,
-    skills,
-    remaining,
-    ...(balances.length > 1 ? { pools: balances } : {}),
-    ...(m.tables.collections
-      ? {
-          displayName: m.model.nameField
-            ? (d.inputs[m.model.nameField] ?? "")
-            : "",
-        }
-      : {}),
-    fields: m.model.fields.map((f) => ({
-      label: f.label,
-      ...(route && !route.fields.includes(f.id) ? { hidden: true } : {}),
-      value: f.type === "choice" ? labels.get(f.id) : values[f.id],
-    })),
-  };
-}
+
 export function create(m: Mod, draftId: string): Draft {
   const base = { inputs: {}, ledger: {}, rolls: [] };
   return {
@@ -246,7 +121,10 @@ export function current(m: Mod, d: Draft) {
 }
 function fieldProblem(m: Mod, f: Field, d: Draft, active?: Picks) {
   if (d.snapshot.route && !d.snapshot.route.fields.includes(f.id)) return "";
-  if (f.type === "choice" && (f.groupBy || f.exclusive || f.prerequisites)) {
+  if (
+    f.type === "choice" &&
+    (f.groupBy || f.exclusive || f.prerequisites || f.thresholds)
+  ) {
     const groups = choiceStatus(m, d, f, active);
     const issue = groups?.pending || exclusiveStatus(m, d, f, groups)?.pending;
     if (issue) return issue;
@@ -294,7 +172,8 @@ export function checkReview(m: Mod, d: Draft) {
     !m.model.sheet &&
     !groupedFields(m).length &&
     !m.model.fields.some(
-      (f) => f.type === "choice" && (f.exclusive || f.prerequisites),
+      (f) =>
+        f.type === "choice" && (f.exclusive || f.prerequisites || f.thresholds),
     )
   )
     return;
@@ -338,33 +217,40 @@ export function confirmTarget(m: Mod, d: Draft) {
 // With nested sources, a valid set of items may leave too few child options.
 // Warn while the player can still change the parent. Never infer a future
 // branch from fields that have not yet been visited.
-export function downstreamChoiceIssue(m: Mod, d: Draft, source: string) {
-  const origin = selection(m, source);
-  if (!origin) return "";
-  const children = dependentChoices(m).filter(
-    (f) =>
-      choiceSources(f).has(source) &&
-      (origin.groupBy ||
-        origin.exclusive ||
-        origin.prerequisites ||
-        f.exclusive ||
-        f.prerequisites),
-  );
-  if (!children.length || fieldProblem(m, origin, d)) return "";
+export function downstreamChoiceIssue(
+  m: Mod,
+  d: Draft,
+  source: string,
+  pool = false,
+) {
+  const origin = pool ? undefined : m.model.fields.find((f) => f.id === source);
+  if (!pool && !origin) return "";
+  const children = dependentChoices(m).flatMap((f) => {
+    const inputs = controlSources(m, f);
+    return (pool ? inputs.pools : inputs.fields).has(source)
+      ? [{ child: f, inputs }]
+      : [];
+  });
+  if (!children.length || (origin && fieldProblem(m, origin, d))) return "";
   const next = d.snapshot.route && confirmTarget(m, d);
   const dest =
     next?.type === "page" ? m.pages.find((p) => p.id === next.page) : undefined;
   const active = activeChoices(m, d);
-  // A later page may supply another prerequisite. Only give a verdict once
-  // each source has been presented on this path, including optional inputs.
-  const seen = new Set<string>();
+  // Later controls can still change availability. Wait until every source
+  // of this list has actually been presented along the current path.
+  const seen = new Set<string>(),
+    paid = new Set<string>();
   for (const node of m.flows.nodes) {
     if (node.type !== "page" || !d.path.includes(node.id)) continue;
     for (const c of m.pages.find((p) => p.id === node.page)?.components ?? [])
-      if (c.type === "choice") seen.add(c.bind);
+      if (c.type !== "summary") (c.type === "pool" ? paid : seen).add(c.bind);
   }
-  for (const child of children) {
-    if ([...choiceSources(child)].some((key) => !seen.has(key))) continue;
+  for (const { child, inputs } of children) {
+    if (
+      [...inputs.fields].some((id) => !seen.has(id)) ||
+      [...inputs.pools].some((id) => !paid.has(id))
+    )
+      continue;
     if (
       d.snapshot.route &&
       !dest?.components.some((c) => c.type === "choice" && c.bind === child.id)
@@ -373,7 +259,17 @@ export function downstreamChoiceIssue(m: Mod, d: Draft, source: string) {
     const status = choiceStatus(m, d, child, active);
     const error =
       status?.conflict || exclusiveStatus(m, d, child, status)?.conflict;
-    if (error) return error;
+    if (error) {
+      const row =
+        child.thresholds &&
+        status?.groups
+          .flatMap((g) => g.rows)
+          .find((r) => status.blocked.has(r.id));
+      return (
+        error +
+        (row ? "。「" + row.name + "」需要 " + status!.blocked.get(row.id) : "")
+      );
+    }
   }
   return "";
 }
@@ -385,11 +281,16 @@ function move(m: Mod, d: Draft, port: string) {
   if (page && port === "confirm") {
     const active = activeChoices(m, d);
     for (const c of page.components) {
-      if (c.type === "summary" || c.type === "pool") continue;
+      if (c.type === "summary") continue;
+      if (c.type === "pool") {
+        const downstream = downstreamChoiceIssue(m, d, c.bind, true);
+        if (downstream) throw Error(downstream);
+        continue;
+      }
       const f = m.model.fields.find((v) => v.id === c.bind)!;
       const issue = fieldProblem(m, f, d, active);
       if (issue) throw Error(issue);
-      if (f.type === "choice") {
+      if (f.type === "choice" || f.type === "roll") {
         const downstream = downstreamChoiceIssue(m, d, f.id);
         if (downstream) throw Error(downstream);
       }
@@ -628,7 +529,7 @@ export function verifyDraft(m: Mod, d: Draft) {
     m.model.fields.some(
       (f) =>
         f.type === "choice" &&
-        (f.exclusive || f.prerequisites) &&
+        (f.exclusive || f.prerequisites || f.thresholds) &&
         !f.groupBy &&
         fieldProblem(m, f, d, choices),
     )
@@ -787,9 +688,9 @@ export function dispatch(
       )
         throw Error("CHOICE_INVALID");
       if (
-        (f.groupBy || f.exclusive || f.prerequisites) &&
+        (f.groupBy || f.exclusive || f.prerequisites || f.thresholds) &&
         (!selectedIds(d, target).includes(value) ||
-          ((f.maxSelections ?? 1) === 1 && f.prerequisites))
+          ((f.maxSelections ?? 1) === 1 && (f.prerequisites || f.thresholds)))
       ) {
         const group = choiceStatus(m, d, f);
         const reason =

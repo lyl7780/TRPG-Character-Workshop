@@ -14,6 +14,51 @@
   color: #a7d4fc;
   background: #1d3044;
 }
+.choicePanel .option .thresholdMet {
+  color: #a4e0ce;
+  background: #18332f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.thresholdList {
+  margin: 8px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--dim);
+}
+.thresholdList summary {
+  width: fit-content;
+  cursor: pointer;
+  color: #a7d4fc;
+  padding: 5px 0;
+}
+.thresholdList ul {
+  overflow: auto;
+  background: #121a24;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  max-height: min(42dvh, 336px);
+  list-style: none;
+  padding: 0 14px;
+  margin: 6px 0 10px;
+}
+.thresholdList li {
+  padding: 10px 0;
+}
+.thresholdList li + li {
+  border-top: 1px solid var(--edge);
+}
+.thresholdList b {
+  color: #f1ca8d;
+  font-weight: 500;
+}
+.thresholdList li[data-met="true"] b {
+  color: #a4e0ce;
+}
+.thresholdList small {
+  display: block;
+  margin-top: 3px;
+}
 .choicePanel .option:disabled:has(.exclusiveReason) {
   opacity: 1;
   background: #171c25;

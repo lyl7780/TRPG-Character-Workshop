@@ -4,6 +4,7 @@ import { optionsFor, selection, minimumPicks, type Selection } from "../data";
 import { exclusiveProblem, type Exclusive } from "../exclusions";
 import { ChoiceRows } from "./ChoiceRows";
 import { prerequisiteProblem } from "../prerequisiteChecks";
+import { thresholdProblem } from "../thresholdChecks";
 import { requireSpec, type Change, type Project } from "./project";
 import "./rollSet.css";
 import "./exclusiveEditor.css";
@@ -61,7 +62,8 @@ function ExclusiveEditor({
 
   const problem = groups.length
     ? exclusiveProblem(p.def, { ...field, exclusive: groups }) ||
-      prerequisiteProblem(p.def, { ...field, exclusive: groups })
+      prerequisiteProblem(p.def, { ...field, exclusive: groups }) ||
+      thresholdProblem(p.def, { ...field, exclusive: groups })
     : field.exclusive
       ? ""
       : "请先添加一个互斥组";

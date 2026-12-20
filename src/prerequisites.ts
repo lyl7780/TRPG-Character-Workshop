@@ -1,4 +1,5 @@
 import { supports, type Definition } from "./contracts";
+import { numberInputs } from "./thresholds";
 import {
   optionsFor,
   selectedIds,
@@ -23,6 +24,11 @@ export function choiceSources(f: Selection) {
   if (f.groupBy?.source) sources.add(f.groupBy.source);
   return sources;
 }
+export function controlSources(d: Definition, f: Selection) {
+  const links = numberInputs(d, f);
+  for (const key of choiceSources(f)) links.fields.add(key);
+  return links;
+}
 export function wouldCycle(d: Definition, id: string, source: string) {
   const seen = new Set<string>();
   const pending = [source];
@@ -32,7 +38,7 @@ export function wouldCycle(d: Definition, id: string, source: string) {
     if (seen.has(key)) continue;
     seen.add(key);
     const f = selection(d, key);
-    if (f) pending.push(...choiceSources(f));
+    if (f) pending.push(...controlSources(d, f).fields);
   }
   return false;
 }

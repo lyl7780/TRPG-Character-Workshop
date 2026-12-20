@@ -1829,6 +1829,182 @@
       ]
     }
   },
+  "thresholds": {
+    "name": "数值门槛",
+    "description": "投入 3 点训练点使力量达到 13，解锁负重。也可保留 2 点学习留力，或用旅途骰点解锁远望。退点后可查看哪些技艺暂停生效。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      },
+      { "id": "check", "type": "roll", "label": "旅途骰点", "required": true },
+      {
+        "id": "talents",
+        "type": "choice",
+        "label": "野外技艺",
+        "table": "arts",
+        "required": true,
+        "minSelections": 2,
+        "maxSelections": 2,
+        "thresholds": [
+          {
+            "rows": ["lift"],
+            "test": {
+              "type": "record",
+              "source": "force",
+              "op": "gte",
+              "value": 13
+            },
+            "hint": "先把 3 点训练点投入力量"
+          },
+          {
+            "rows": ["look"],
+            "test": {
+              "type": "roll",
+              "source": "check",
+              "op": "gte",
+              "value": 4
+            }
+          },
+          {
+            "rows": ["calm"],
+            "test": {
+              "type": "remaining",
+              "source": "training",
+              "op": "gte",
+              "value": 2
+            }
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "id": "arts",
+        "kind": "records",
+        "name": "技艺目录",
+        "columns": [],
+        "rows": [
+          {
+            "id": "lift",
+            "name": "负重",
+            "description": "分担同伴的行装，力量 +1。"
+          },
+          {
+            "id": "look",
+            "name": "远望",
+            "description": "辨认远处的路标，察觉 +2。"
+          },
+          {
+            "id": "calm",
+            "name": "留力",
+            "description": "放缓脚步观察周围，察觉 +1。"
+          },
+          {
+            "id": "walk",
+            "name": "稳步",
+            "description": "在碎石坡上稳住脚步。"
+          },
+          { "id": "camp", "name": "扎营", "description": "搭建避风的营地。" }
+        ]
+      },
+      {
+        "id": "stats",
+        "kind": "numbers",
+        "name": "能力",
+        "columns": [],
+        "rows": [
+          {
+            "id": "force",
+            "name": "力量",
+            "base": 10,
+            "description": "训练可提高力量。"
+          },
+          { "id": "sense", "name": "察觉", "base": 1, "description": "" }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "journey",
+          "target": "check",
+          "expression": "1d6",
+          "rerolls": 1,
+          "keep": "highest"
+        }
+      ],
+      "pools": [
+        {
+          "id": "training",
+          "table": "stats",
+          "label": "训练点",
+          "budget": 4,
+          "spendAll": false,
+          "targets": [{ "record": "force", "max": 4 }]
+        }
+      ],
+      "effects": [
+        { "field": "talents", "source": "lift", "target": "force", "add": 1 },
+        { "field": "talents", "source": "look", "target": "sense", "add": 2 },
+        { "field": "talents", "source": "calm", "target": "sense", "add": 1 }
+      ],
+      "validation": { "id": "required" }
+    },
+    "pages": [
+      {
+        "id": "begin",
+        "title": "训练准备",
+        "components": [
+          { "type": "input", "bind": "name" },
+          { "type": "roll", "bind": "check" },
+          { "type": "pool", "bind": "training" }
+        ]
+      },
+      {
+        "id": "learn",
+        "title": "选择技艺",
+        "components": [{ "type": "choice", "bind": "talents" }]
+      },
+      {
+        "id": "review",
+        "title": "核对成果",
+        "components": [{ "type": "summary" }]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [{ "kind": "field", "source": "name" }]
+        },
+        {
+          "id": "study",
+          "title": "技艺",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            { "kind": "field", "source": "check" },
+            { "kind": "field", "source": "talents" }
+          ]
+        },
+        {
+          "id": "abilities",
+          "title": "训练成果",
+          "layout": "tiles",
+          "wide": true,
+          "items": [{ "kind": "table", "source": "stats" }]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

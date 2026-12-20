@@ -3,6 +3,7 @@ import type { Picks } from "./data";
 import { lookupFields } from "./lookup";
 import { groupedFields } from "./choiceGroups";
 import { gatedFields } from "./prerequisites";
+import { thresholdFields, numberInputs } from "./thresholds";
 import { budgetLinks, incoming, hasSharedLedger } from "./settlement";
 import { matchesTest, testProblem } from "./characterTests";
 import {
@@ -29,6 +30,7 @@ function analyzeBranches(d: Definition) {
   const issues: { node: string; message: string }[] = [];
   const lookups = new Map(lookupFields(d).map((f) => [f.id, f]));
   const gated = new Map(gatedFields(d).map((f) => [f.id, f]));
+  const thresholds = new Map(thresholdFields(d).map((f) => [f.id, f]));
   const groups = new Map(
     groupedFields(d)
       .filter((f) => f.groupBy.source)
@@ -37,6 +39,7 @@ function analyzeBranches(d: Definition) {
   if (
     !lookups.size &&
     !gated.size &&
+    !thresholds.size &&
     !groups.size &&
     !hasSharedLedger(d.rules) &&
     !d.flows.nodes.some((n) => n.type === "branch")
@@ -122,6 +125,32 @@ function analyzeBranches(d: Definition) {
           seen.add((c.type === "pool" ? "pool:" : "field:") + c.bind);
       for (const c of items) {
         if (c.type === "choice") {
+          const threshold = thresholds.get(c.bind);
+          if (threshold) {
+            const inputs = numberInputs(d, threshold);
+            const missing = [
+              ...[...inputs.fields]
+                .filter((id) => !seen.has("field:" + id))
+                .map(
+                  (id) => d.model.fields.find((f) => f.id === id)?.label ?? id,
+                ),
+              ...[...inputs.pools]
+                .filter((id) => !seen.has("pool:" + id))
+                .map(
+                  (id) =>
+                    poolRules(d.rules).find((p) => p.id === id)?.label ?? id,
+                ),
+            ];
+            if (missing.length)
+              note(
+                node,
+                "的「" +
+                  threshold.label +
+                  "」缺少数值门槛来源，请在每条路径的同页或更早放置「" +
+                  missing.join("」、「") +
+                  "」",
+              );
+          }
           const target = gated.get(c.bind);
           if (target)
             for (const id of new Set(

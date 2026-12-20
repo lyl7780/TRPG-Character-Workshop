@@ -1,6 +1,8 @@
 import { supports, type Definition } from "./contracts";
+import { thresholdStatus } from "./thresholds";
 import {
   choiceSources,
+  controlSources,
   requirementReasons,
   unmetPrerequisites,
   wouldCycle,
@@ -30,7 +32,8 @@ export const groupsAllowed = (d: Definition) =>
 export const dependentChoices = (d: Definition) =>
   d.model.fields.filter(
     (f): f is Selection =>
-      f.type === "choice" && !!(f.groupBy?.source || f.prerequisites),
+      f.type === "choice" &&
+      !!(f.groupBy?.source || f.prerequisites || f.thresholds),
   );
 
 // A category is identified by its referenced row, never by its display name.
@@ -165,7 +168,8 @@ export function groupProblem(d: Definition, f: Selection) {
   const nested = !!(
     source?.groupBy ||
     source?.exclusive ||
-    source?.prerequisites
+    source?.prerequisites ||
+    source?.thresholds
   );
   const low = source && !nested ? minimumPicks(source) : groups.length;
   const high = source
@@ -229,7 +233,7 @@ export function activeChoices<T extends Picks>(d: Definition, state: T): T {
     const rule = f.groupBy;
     const chosen = selectedIds(next, id);
     if (!chosen.length) return;
-    for (const source of choiceSources(f)) resolve(source);
+    for (const source of controlSources(d, f).fields) resolve(source);
     const enabled = rule?.source
       ? new Set(selectedIds(next, rule.source))
       : undefined;
@@ -242,8 +246,12 @@ export function activeChoices<T extends Picks>(d: Definition, state: T): T {
           )
         : undefined;
     const blocked = unmetPrerequisites(f, next);
+    const limits = thresholdStatus(d, f, next);
     const active = chosen.filter(
-      (key) => (!valid || valid.has(key)) && !blocked.has(key),
+      (key) =>
+        (!valid || valid.has(key)) &&
+        !blocked.has(key) &&
+        !limits?.blocked.has(key),
     );
     if (active.length === chosen.length) return;
     if (next === state)
@@ -262,6 +270,18 @@ export function activeChoices<T extends Picks>(d: Definition, state: T): T {
   return next;
 }
 
+// Completed cards have already passed final validation. Read the accepted
+// choices directly for display and export. Draft previews still omit any
+// suspended rows. Route filtering remains the caller's responsibility.
+export function visibleChoices<T extends Picks>(d: Definition, state: T): T {
+  if (
+    "node" in state &&
+    d.flows.nodes.some((n) => n.id === state.node && n.type === "end")
+  )
+    return state;
+  return activeChoices(d, state);
+}
+
 // UI and engine share the same remaining quotas, including the slots that
 // must be reserved for the other categories' minimums.
 export function choiceStatus(
@@ -271,12 +291,17 @@ export function choiceStatus(
   effective = activeChoices(d, state),
 ) {
   const rule = f.groupBy;
-  if (!rule && !f.prerequisites) return;
+  if (!rule && !f.prerequisites && !f.thresholds) return;
   const total = f.maxSelections ?? 1;
   const minimum = rule?.min ?? 0,
     maximum = rule?.max ?? total;
   const catalog = rule ? groupCatalog(d, f, rule) : undefined;
   const blocked = requirementReasons(d, f, effective);
+  const thresholds = thresholdStatus(d, f, effective);
+  if (thresholds)
+    for (const [id, message] of thresholds.blocked) {
+      if (!blocked.has(id)) blocked.set(id, message);
+    }
   const active = new Set(selectedIds(effective, f.id));
   const raw = selectedIds(state, f.id);
   const paused = raw.filter((id) => !active.has(id));
@@ -308,16 +333,19 @@ export function choiceStatus(
   const label = "「" + f.label + "」";
   const source = catalog?.source?.label;
   const required = groups.reduce((n, g) => n + g.min, 0);
-  const sourceLabels = [...choiceSources(f)]
-    .map((id) => "「" + (selection(d, id)?.label ?? id) + "」")
-    .join("、");
+  const sourceLabels = [
+    ...[...choiceSources(f)].map(
+      (id) => "「" + (selection(d, id)?.label ?? id) + "」",
+    ),
+    ...(f.thresholds ? ["门槛所需数值"] : []),
+  ].join("、");
   const adjust = sourceLabels ? "请调整" + sourceLabels : "请调整分类";
   const shortage = groups.find((g) => g.limit < g.min);
   const conflict = shortage
     ? label +
       "的「" +
       shortage.name +
-      "」符合前置条件的选项只有 " +
+      (f.thresholds ? "」符合条件的选项只有 " : "」符合前置条件的选项只有 ") +
       shortage.limit +
       " 项，至少需要 " +
       shortage.min +
@@ -347,9 +375,9 @@ export function choiceStatus(
         label +
         "有 " +
         paused.length +
-        " 项已暂停，请恢复" +
-        sourceLabels +
-        "的选择或移除暂停项"
+        " 项已暂停，" +
+        (f.thresholds ? "请重新满足条件" : "请恢复" + sourceLabels + "的选择") +
+        "或移除暂停项"
       );
     if (source && !enabled?.size && f.required)
       return "请先选择「" + source + "」";
@@ -372,7 +400,7 @@ export function choiceStatus(
     const group = members.get(catalog?.membership.get(id) ?? "");
     if (!group)
       return source ? "请先在「" + source + "」中选择对应分类" : "分类不可用";
-    if (total === 1 && paused.length && f.prerequisites)
+    if (total === 1 && paused.length && (f.prerequisites || f.thresholds))
       return "请先移除暂停项";
     if (total === 1)
       return groups.some((g) => g.id !== group.id && g.min)
@@ -397,6 +425,7 @@ export function choiceStatus(
     source,
     sourceLabels,
     blocked,
+    thresholds,
     active,
     paused,
     pending,

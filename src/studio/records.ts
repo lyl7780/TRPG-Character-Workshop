@@ -56,6 +56,7 @@ export function optionUses(d: Definition, id: string) {
     ...(selection(d, id)?.groupBy ? ["联动与名额"] : []),
     ...(selection(d, id)?.exclusive ? ["互斥组"] : []),
     ...(selection(d, id)?.prerequisites ? ["前置条件"] : []),
+    ...(selection(d, id)?.thresholds ? ["数值门槛"] : []),
     ...d.rules.effects.filter((e) => e.field === id).map(() => "选项加值"),
     ...(d.rules.modifiers ?? [])
       .filter((m) => m.selected?.field === id)
@@ -73,6 +74,7 @@ export function bindTable(d: Definition, field: string, table: string) {
   delete f.groupBy;
   delete f.exclusive;
   delete f.prerequisites;
+  delete f.thresholds;
   if (table) f.table = table;
   else delete f.table;
   // Text bindings to the field name remain valid across table switches.
@@ -121,6 +123,8 @@ export function rowUses(d: Definition, table: Table, row: Row) {
       }
     }
     if (field.type === "choice" && field.table === table.id) {
+      if (field.thresholds?.some((rule) => rule.rows.includes(id)))
+        uses.push("数值门槛 · " + field.label);
       const set = field.exclusive?.find((group) => group.rows.includes(id));
       if (set) uses.push("互斥组 · " + field.label + " / " + set.label);
     }

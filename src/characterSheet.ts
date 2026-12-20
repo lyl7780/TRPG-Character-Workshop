@@ -7,7 +7,7 @@ import type {
 import type { Draft } from "./engine";
 import { matchesTest, testProblem } from "./characterTests";
 import { optionsFor, selectedIds } from "./data";
-import { activeChoices } from "./choiceGroups";
+import { visibleChoices } from "./choiceGroups";
 import {
   balance,
   budgetFor,
@@ -163,7 +163,7 @@ export function visibleSections(
   const read = (key: string) =>
     values && Object.hasOwn(values, key) ? values[key] : undefined;
   const choiceDetails = new Map<string, string>();
-  const active = draft && activeChoices(d, draft);
+  const active = draft && visibleChoices(d, draft);
   function detailFor(id: string) {
     if (!active) return;
     if (!choiceDetails.has(id)) {

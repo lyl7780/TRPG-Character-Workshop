@@ -73,6 +73,8 @@ export function installLookup(
     throw Error("请先解除互斥组");
   if (config.field && selection(d, config.field)?.prerequisites)
     throw Error("请先解除前置条件");
+  if (config.field && selection(d, config.field)?.thresholds)
+    throw Error("请先解除数值门槛");
   const dest =
     d.pages.find((pg) => pg.id === config.page) ??
     newRollPage(p, config.name, config.after);

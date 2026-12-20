@@ -53,21 +53,35 @@ function firstTest(d: Definition) {
     if (first) return initial(d, type, first.id);
   }
 }
+export function firstNumericTest(d: Definition) {
+  for (const type of ["record", "roll", "remaining"] as const) {
+    const first = choices(d, type)[0];
+    if (first) {
+      const test = initial(d, type, first.id);
+      if ("op" in test) return test;
+    }
+  }
+}
 export function CharacterCondition({
   d,
   value,
   set,
   optional,
   caption,
+  numericOnly,
 }: {
   d: Definition;
   value?: CharacterTest;
   set: (t?: CharacterTest) => void;
   optional?: string;
   caption: string;
+  numericOnly?: boolean;
 }) {
   const type = value?.type;
-  const available = new Map(kinds.map((k) => [k, choices(d, k)]));
+  const visible = numericOnly
+    ? kinds.filter((k) => k !== "option" && k !== "filled")
+    : kinds;
+  const available = new Map(visible.map((k) => [k, choices(d, k)]));
   const rows = type ? available.get(type)! : [];
   const valid = value && rows.some((row) => row.id === value.source);
   const options = value?.type === "option" ? optionsFor(d, value.source) : [];
@@ -89,9 +103,9 @@ export function CharacterCondition({
           }}
         >
           {optional && <option value="">{optional}</option>}
-          {kinds.map((k) => (
+          {visible.map((k) => (
             <option key={k} value={k} disabled={!available.get(k)?.length}>
-              {titles[k]}
+              {numericOnly && k === "record" ? "数值项（选前）" : titles[k]}
             </option>
           ))}
         </select>
@@ -195,14 +209,19 @@ export function CharacterCondition({
                   step={1}
                   min={-1e9}
                   max={1e9}
-                  value={value.value}
+                  value={Number.isFinite(value.value) ? value.value : ""}
                   onChange={(e) =>
                     set({
                       ...value,
-                      value: Math.max(
-                        -1e9,
-                        Math.min(1e9, Math.round(Number(e.target.value) || 0)),
-                      ),
+                      value: numericOnly
+                        ? e.target.valueAsNumber
+                        : Math.max(
+                            -1e9,
+                            Math.min(
+                              1e9,
+                              Math.round(Number(e.target.value) || 0),
+                            ),
+                          ),
                     })
                   }
                 />

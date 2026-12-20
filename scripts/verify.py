@@ -116,6 +116,9 @@ if exclusions.exists():
 prerequisites = Path('output/studio/prerequisites.pdf')
 if prerequisites.exists():
     verify(prerequisites, '小满', '夜行、听雷', inspiration='1', observe='4', note='1', checked=False)
+thresholds = Path('output/studio/thresholds.pdf')
+if thresholds.exists():
+    verify(thresholds, '清野', '远望、留力', inspiration='12', observe='4', note='5', checked=False)
 
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.

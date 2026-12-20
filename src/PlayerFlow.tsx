@@ -120,6 +120,7 @@ function ChoicePanel({
 }) {
   const [query, search] = useState("");
   const [review, setReview] = useState(false);
+  const [showChecks, setShowChecks] = useState(false);
   const { mod, draft } = ws;
   const target = field.id;
   const table = sourceTable(mod, target);
@@ -139,6 +140,24 @@ function ChoicePanel({
   const names = new Map(status?.groups.map((g) => [g.id, g.name]));
   const searchable = offered.length > 8;
   const term = review || !searchable ? "" : query.trim().toLocaleLowerCase();
+  const conditions = status?.thresholds?.checks;
+  const passing = conditions?.filter((c) => c.ok).length;
+  const labels =
+    showChecks && conditions
+      ? new Map(options.map((o) => [o.id, o.name]))
+      : undefined;
+  const byCondition =
+    term && conditions
+      ? new Set(
+          conditions
+            .filter((c) =>
+              (c.label + " " + (c.hint ?? ""))
+                .toLocaleLowerCase()
+                .includes(term),
+            )
+            .flatMap((c) => c.rows),
+        )
+      : undefined;
   const visible =
     review && searchable
       ? offered
@@ -161,11 +180,13 @@ function ChoicePanel({
     .filter(
       ({ row, cells }) =>
         !term ||
+        byCondition?.has(row.id) ||
         [
           row.name,
           row.description,
           exclusive?.slots.get(row.id)?.label,
           status?.blocked.get(row.id),
+          status?.thresholds?.met.get(row.id),
           field.groupBy &&
             names.get(String(row.values?.[field.groupBy.column])),
           ...cells.map((c) => c.value),
@@ -179,6 +200,7 @@ function ChoicePanel({
     const active = picked.includes(row.id);
     const group = exclusive?.slots.get(row.id);
     const prerequisite = status?.blocked.get(row.id);
+    const passed = status?.thresholds?.met.get(row.id);
     const inlineReason =
       prerequisite ||
       exclusive?.reason(row.id) ||
@@ -207,6 +229,9 @@ function ChoicePanel({
           >
             {inlineReason || "互斥组 · " + group!.label}
           </small>
+        )}
+        {!prerequisite && passed && (
+          <small className="thresholdMet">数值达标 · {passed}</small>
         )}
         {cells.map((c) => (
           <small key={c.id}>
@@ -251,12 +276,40 @@ function ChoicePanel({
         </div>
       )}
       {exclusive && <div className="quotaInfo">每个互斥组最多选 1 项</div>}
-      {field.prerequisites && status && (
+      {(field.prerequisites || field.thresholds) && status && (
         <div className="quotaInfo" aria-live="polite">
-          符合前置条件{" "}
+          {field.thresholds ? "符合条件" : "符合前置条件"}{" "}
           {offered.filter((row) => !status.blocked.has(row.id)).length} /{" "}
           {offered.length} 项
+          {field.thresholds?.some((t) => t.test.type === "record") &&
+            " · 选前数值不计本列表的加值"}
         </div>
+      )}
+      {conditions && conditions.length > 1 && (
+        <details
+          className="thresholdList"
+          open={showChecks}
+          onToggle={(e) => setShowChecks(e.currentTarget.open)}
+        >
+          <summary>
+            数值门槛明细 · 已达标 {passing} / {conditions.length} 条
+          </summary>
+          {labels && (
+            <ul>
+              {conditions.map(({ ok, label, rows, hint }, index) => (
+                <li key={index} data-met={ok}>
+                  <b>
+                    {ok ? "已达标" : "未达标"} · {label}
+                  </b>
+                  <small>
+                    {rows.map((id) => labels.get(id) ?? id).join("、")}
+                  </small>
+                  {!ok && hint && <small>{hint}</small>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
       )}
       {!status && !!pending && (
         <small className="quotaPending" aria-live="polite">
@@ -299,8 +352,12 @@ function ChoicePanel({
                 )}
               </div>
               <small>
-                这些选项暂不计入角色。恢复{status.sourceLabels}
-                的选择可重新生效，或移除后重选。
+                这些选项暂不计入角色。
+                {field.thresholds
+                  ? "再次满足全部条件后会自动恢复，也可移除后重选。"
+                  : "恢复" +
+                    status.sourceLabels +
+                    "的选择可重新生效，或移除后重选。"}
               </small>
               {status.paused.map((id) => {
                 const name = options.find((r) => r.id === id)?.name;
@@ -449,6 +506,17 @@ export function PlayerFlow({
   );
   const { rolls, pending: unrolled, tables } = pageRolls(m, page, d.rolls);
   const onlyTable = tables.find((t) => t.size === rolls.length);
+  const thresholdWarning = m.model.fields.some(
+    (f) => f.type === "choice" && f.thresholds,
+  )
+    ? page?.components
+        .flatMap((c) =>
+          c.type === "roll" || c.type === "pool"
+            ? [downstreamChoiceIssue(m, d, c.bind, c.type === "pool")]
+            : [],
+        )
+        .find(Boolean)
+    : undefined;
   const actions = (
     <div
       className="actions row"
@@ -685,6 +753,11 @@ export function PlayerFlow({
               }
             })}
           </div>
+          {thresholdWarning && (
+            <small className="quotaPending" aria-live="polite">
+              {thresholdWarning}
+            </small>
+          )}
           {node.type === "repair" &&
             !review &&
             problems(m, d).map((t, i) => <p key={i}>{t}</p>)}

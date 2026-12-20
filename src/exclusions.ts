@@ -209,7 +209,7 @@ export function exclusiveStatus(
     possible && !possible([]) && !current?.conflict
       ? "「" +
         f.label +
-        (f.prerequisites
+        (f.prerequisites || f.thresholds
           ? "」满足前置条件的选项无法同时符合互斥组与名额，请调整"
           : "」的互斥组与当前分类名额无法同时满足，请调整") +
         (current?.sourceLabels || "分类")

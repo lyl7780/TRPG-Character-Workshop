@@ -65,6 +65,7 @@ const specVersions = [
   "0.2.11",
   "0.2.12",
   "0.2.13",
+  "0.2.14",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -82,6 +83,17 @@ const comparison = T.Union([
   T.Literal("lte"),
   T.Literal("lt"),
 ]);
+const numericTest = obj({
+  type: T.Union([
+    T.Literal("record"),
+    T.Literal("roll"),
+    T.Literal("remaining"),
+  ]),
+  source: id,
+  op: comparison,
+  value: T.Integer({ minimum: -1000000000, maximum: 1000000000 }),
+});
+export type NumericTest = Static<typeof numericTest>;
 const test = T.Union([
   obj({ type: T.Literal("filled"), source: id, expected: T.Boolean() }),
   obj({
@@ -91,16 +103,7 @@ const test = T.Union([
     row: id,
     expected: T.Boolean(),
   }),
-  obj({
-    type: T.Union([
-      T.Literal("record"),
-      T.Literal("roll"),
-      T.Literal("remaining"),
-    ]),
-    source: id,
-    op: comparison,
-    value: T.Integer({ minimum: -1000000000, maximum: 1000000000 }),
-  }),
+  numericTest,
 ]);
 export type CharacterTest = Static<typeof test>;
 const checks = T.Optional(
@@ -319,6 +322,16 @@ export const schemas = {
           type: T.Literal("choice"),
           table: T.Optional(id),
           lookup: T.Optional(lookup),
+          thresholds: T.Optional(
+            T.Array(
+              obj({
+                rows: T.Array(id, { minItems: 1, maxItems: 500 }),
+                test: numericTest,
+                hint: T.Optional(caption),
+              }),
+              { minItems: 1, maxItems: 120 },
+            ),
+          ),
           prerequisites: T.Optional(
             T.Array(
               obj({

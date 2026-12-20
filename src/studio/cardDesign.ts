@@ -152,6 +152,12 @@ function reads(t: CharacterTest | undefined, to: LinkTarget) {
 // Treat checks as references as well as the values that appear on the card.
 export function cardUses(d: Definition, to: LinkTarget) {
   const users: string[] = [];
+  for (const field of d.model.fields)
+    if (
+      field.type === "choice" &&
+      field.thresholds?.some((rule) => reads(rule.test, to))
+    )
+      users.push("数值门槛 · " + field.label);
   if (to.kind === "field" || to.kind === "choice")
     for (const f of d.model.fields) {
       if (f.type === "choice" && f.groupBy?.source === to.id)
