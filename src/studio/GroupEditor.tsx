@@ -9,6 +9,7 @@ import {
 import { minimumPicks, selection, type Table, type Selection } from "../data";
 import { requireSpec, uid, type Project, type Change } from "./project";
 import { GroupRows } from "./GroupRows";
+import { exclusiveProblem } from "../exclusions";
 import "./groupEditor.css";
 
 type Props = { p: Project; change: Change; field: Selection; table: Table };
@@ -165,7 +166,8 @@ function GroupEditor({
             Number(max) < 1 ||
             Number(max) > total
           ? "每类最少为 0 或正整数，每类最多为 1 至 " + total + " 的整数。"
-          : groupProblem(preview, { ...field, groupBy: rule });
+          : groupProblem(preview, { ...field, groupBy: rule }) ||
+            exclusiveProblem(preview, { ...field, groupBy: rule });
   const onApply = () => {
     if (error) return;
     change(({ def: d }) => {

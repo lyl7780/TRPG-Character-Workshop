@@ -23,6 +23,7 @@ import { sheetIssues } from "./characterSheet";
 import { branchIssues } from "./routes";
 import { lookupProblem } from "./lookup";
 import { groupProblem, groupsAllowed } from "./choiceGroups";
+import { exclusiveProblem, exclusionsAllowed } from "./exclusions";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -48,6 +49,7 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", budgetsAllowed(d));
   ref("manifest", "specVersion", cardFeaturesAllowed(d));
   ref("manifest", "specVersion", groupsAllowed(d));
+  ref("manifest", "specVersion", exclusionsAllowed(d));
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -232,6 +234,18 @@ export function validate(d: Definition) {
             "#/fields/" +
             i +
             "/groupBy · " +
+            problem,
+        );
+    }
+    if (v.type === "choice" && v.exclusive) {
+      const problem = exclusiveProblem(d, v);
+      if (problem)
+        throw Error(
+          "MOD_REF " +
+            m.files.model +
+            "#/fields/" +
+            i +
+            "/exclusive · " +
             problem,
         );
     }

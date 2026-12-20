@@ -160,7 +160,7 @@ export function groupProblem(d: Definition, f: Selection) {
   // For an ordinary source field any subset of its allowed size can occur.
   // A nested source may restrict the combinations further. In that case
   // only reject provable contradictions, then check the active set in play.
-  const nested = !!source?.groupBy;
+  const nested = !!(source?.groupBy || source?.exclusive);
   const low = source && !nested ? minimumPicks(source) : groups.length;
   const high = source
     ? Math.min(

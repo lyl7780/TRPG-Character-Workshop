@@ -51,6 +51,7 @@ import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
 import { LookupButton } from "./LookupEditor";
 import { GroupButton } from "./GroupEditor";
+import { ExclusiveButton } from "./ExclusiveEditor";
 
 type Props = { p: Project; change: Change; id: string };
 const numeric = (value: string, max = 10000) =>
@@ -191,7 +192,15 @@ export function ChoiceSettings({ p, change, id }: Props) {
               field={f}
             />
           )}
-          {!f.groupBy && (
+          {!f.lookup && (max > 1 || f.exclusive) && (
+            <ExclusiveButton
+              key={id + "-exclusive"}
+              p={p}
+              change={change}
+              field={f}
+            />
+          )}
+          {!f.groupBy && !f.exclusive && (
             <LookupButton p={p} change={change} table={table} field={f} />
           )}
           {f.lookup && (
@@ -227,21 +236,31 @@ export function ChoiceSettings({ p, change, id }: Props) {
             选择方式
             <select
               value={max > 1 ? "many" : "one"}
-              onChange={(e) =>
+              onChange={(e) => {
+                const many = e.target.value === "many";
+                if (
+                  !many &&
+                  f.exclusive &&
+                  !window.confirm(
+                    "改为单选将解除本字段的全部互斥组，保留数据表和其他字段。继续吗？",
+                  )
+                )
+                  return;
                 change(({ def }) => {
                   const field = selection(def, id)!;
-                  if (e.target.value === "many") field.maxSelections = 2;
+                  if (many) field.maxSelections = 2;
                   else {
                     delete field.maxSelections;
                     delete field.minSelections;
+                    delete field.exclusive;
                     if (field.groupBy) {
                       delete field.groupBy.min;
                       delete field.groupBy.max;
                       delete field.groupBy.limits;
                     }
                   }
-                })
-              }
+                });
+              }}
             >
               <option value="one">单选</option>
               <option value="many">多选</option>

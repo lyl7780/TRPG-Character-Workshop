@@ -23,6 +23,7 @@ import { testLabel, testValue } from "./characterTests";
 import { filterInputs } from "./routes";
 import { lookupMatch } from "./lookup";
 import { choiceStatus } from "./choiceGroups";
+import { exclusiveStatus } from "./exclusions";
 import "./choiceGroups.css";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
@@ -125,8 +126,11 @@ function ChoicePanel({
   const options = optionsFor(mod, target);
   const max = field.maxSelections ?? 1;
   const status = field.groupBy ? choiceStatus(mod, draft, field) : undefined;
+  const exclusive = exclusiveStatus(mod, draft, field, status);
   const pending =
-    status && (status.pending || downstreamChoiceIssue(mod, draft, target));
+    status?.pending ||
+    exclusive?.pending ||
+    downstreamChoiceIssue(mod, draft, target);
   const picked = status ? [...status.active] : selectedIds(draft, target);
   const offered = status ? status.groups.flatMap((g) => g.rows) : options;
   const names = new Map(status?.groups.map((g) => [g.id, g.name]));
@@ -157,6 +161,7 @@ function ChoicePanel({
         [
           row.name,
           row.description,
+          exclusive?.slots.get(row.id)?.label,
           field.groupBy &&
             names.get(String(row.values?.[field.groupBy.column])),
           ...cells.map((c) => c.value),
@@ -168,7 +173,9 @@ function ChoicePanel({
   const byRow = new Map(rows.map((r) => [r.row.id, r]));
   const drawOption = ({ row, cells }: (typeof rows)[number]) => {
     const active = picked.includes(row.id);
-    const blocked = status?.reason(row.id);
+    const group = exclusive?.slots.get(row.id);
+    const exclusiveReason = exclusive?.reason(row.id);
+    const blocked = exclusiveReason || status?.reason(row.id);
     return (
       <button
         key={row.id}
@@ -186,6 +193,13 @@ function ChoicePanel({
         {active && <Check aria-hidden />}
         {row.name}
         {row.description && <span>{row.description}</span>}
+        {(group || exclusiveReason) && (
+          <small
+            className={exclusiveReason ? "exclusiveReason" : "exclusiveLabel"}
+          >
+            {exclusiveReason || "互斥组 · " + group!.label}
+          </small>
+        )}
         {cells.map((c) => (
           <small key={c.id}>
             {c.label} · {c.value}
@@ -227,6 +241,12 @@ function ChoicePanel({
             {status?.paused.length ? "全部清空" : "清空选择"}
           </button>
         </div>
+      )}
+      {exclusive && <div className="quotaInfo">每个互斥组最多选 1 项</div>}
+      {!status && !!pending && (
+        <small className="quotaPending" aria-live="polite">
+          {pending}
+        </small>
       )}
       {status && (
         <>

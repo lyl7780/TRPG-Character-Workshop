@@ -110,6 +110,9 @@ if settlement.exists():
 groups = Path('output/studio/choice-groups.pdf')
 if groups.exists():
     verify(groups, '晴川', '风灯、绷带、夹板', inspiration='1', observe='2', note='2', checked=False)
+exclusions = Path('output/studio/exclusions.pdf')
+if exclusions.exists():
+    verify(exclusions, '南星', '长杖、绳梯、头灯', inspiration='4', observe='2', note='4')
 
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.

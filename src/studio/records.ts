@@ -54,6 +54,7 @@ export function optionUses(d: Definition, id: string) {
   return [
     ...(selection(d, id)?.lookup ? ["掷骰查表"] : []),
     ...(selection(d, id)?.groupBy ? ["联动与名额"] : []),
+    ...(selection(d, id)?.exclusive ? ["互斥组"] : []),
     ...d.rules.effects.filter((e) => e.field === id).map(() => "选项加值"),
     ...(d.rules.modifiers ?? [])
       .filter((m) => m.selected?.field === id)
@@ -69,6 +70,7 @@ export function bindTable(d: Definition, field: string, table: string) {
   if (cardUses(d, { kind: "choice", id: field }).length) return;
   delete f.lookup;
   delete f.groupBy;
+  delete f.exclusive;
   if (table) f.table = table;
   else delete f.table;
   // Text bindings to the field name remain valid across table switches.
@@ -107,6 +109,10 @@ export function rowUses(d: Definition, table: Table, row: Row) {
   const numeric = table.kind === "numbers";
   const id = row.id;
   for (const field of d.model.fields) {
+    if (field.type === "choice" && field.table === table.id) {
+      const set = field.exclusive?.find((group) => group.rows.includes(id));
+      if (set) uses.push("互斥组 · " + field.label + " / " + set.label);
+    }
     if (
       field.type === "choice" &&
       field.groupBy?.limits?.some((item) => item.category === id) &&

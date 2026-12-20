@@ -41,6 +41,7 @@ const fields: Record<string, string> = {
   minSelections: "最少选择",
   maxSelections: "最多可选",
   groupBy: "联动与名额",
+  exclusive: "互斥组",
   lookup: "掷骰查表",
   table: "来源表",
   columns: "列设置",

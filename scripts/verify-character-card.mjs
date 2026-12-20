@@ -138,4 +138,21 @@ export async function checkCharacterCard(p) {
   ).toBeEnabled();
   await press("取消");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 互斥选择");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("角色名", { exact: true }).fill("南星");
+  await pick("长杖");
+  const torch = p.locator("button.option").filter({ hasText: /^火把/ });
+  await expect(torch).toBeDisabled();
+  await expect(torch).toContainText("已选「长杖」");
+  await pick("绳梯");
+  await pick("头灯");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText("长杖、绳梯、头灯");
+  await expect(p.locator(".characterCard")).toContainText(/行进\s*4/);
+  await press("编辑成卡展示");
+  await press("返回工程列表");
 }

@@ -10,6 +10,22 @@
   font-size: 14px;
   padding: 7px 10px;
 }
+.choicePanel .option .exclusiveLabel {
+  color: #a7d4fc;
+  background: #1d3044;
+}
+.choicePanel .option:disabled:has(.exclusiveReason) {
+  opacity: 1;
+  background: #171c25;
+  color: var(--dim);
+  border-color: var(--edge);
+}
+.choicePanel .option .exclusiveReason {
+  color: #f1ca8d;
+  background: #352c21;
+  font-size: 13px;
+  line-height: 1.6;
+}
 .quotaInfo,
 .quotaPending,
 .pausedPicks,
@@ -70,7 +86,7 @@
   margin-top: 8px;
   padding: 12px 14px;
 }
-.quotaGroup .option:disabled[aria-pressed="false"] {
+.quotaGroup .option:disabled[aria-pressed="false"]:not(:has(.exclusiveReason)) {
   opacity: 0.72;
 }
 .quotaGroup .quotaReason {

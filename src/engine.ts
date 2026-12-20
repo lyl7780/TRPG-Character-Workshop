@@ -16,6 +16,7 @@ import { costTo } from "./pricing";
 import { hasSharedLedger, paidFrom } from "./settlement";
 import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
 import { failedChecks } from "./characterTests";
+import { exclusiveStatus, invalidExclusive } from "./exclusions";
 import {
   activeChoices,
   choiceStatus,
@@ -243,8 +244,9 @@ export function current(m: Mod, d: Draft) {
 }
 function fieldProblem(m: Mod, f: Field, d: Draft, active?: Picks) {
   if (d.snapshot.route && !d.snapshot.route.fields.includes(f.id)) return "";
-  if (f.type === "choice" && f.groupBy) {
-    const issue = choiceStatus(m, d, f, active)?.pending;
+  if (f.type === "choice" && (f.groupBy || f.exclusive)) {
+    const groups = choiceStatus(m, d, f, active);
+    const issue = groups?.pending || exclusiveStatus(m, d, f, groups)?.pending;
     if (issue) return issue;
   }
   if (!f.required) return "";
@@ -288,7 +290,8 @@ export function checkReview(m: Mod, d: Draft) {
     !m.rules.validation.checks?.length &&
     !d.snapshot.route &&
     !m.model.sheet &&
-    !groupedFields(m).length
+    !groupedFields(m).length &&
+    !m.model.fields.some((f) => f.type === "choice" && f.exclusive)
   )
     return;
   const next = confirmTarget(m, d)?.id;
@@ -333,9 +336,13 @@ export function confirmTarget(m: Mod, d: Draft) {
 // branch from fields that have not yet been visited.
 export function downstreamChoiceIssue(m: Mod, d: Draft, source: string) {
   const origin = selection(m, source);
-  if (!origin?.groupBy || fieldProblem(m, origin, d)) return "";
-  const children = groupedFields(m).filter((f) => f.groupBy.source === source);
-  if (!children.length) return "";
+  if (!origin) return "";
+  const children = groupedFields(m).filter(
+    (f) =>
+      f.groupBy.source === source &&
+      (origin.groupBy || origin.exclusive || f.exclusive),
+  );
+  if (!children.length || fieldProblem(m, origin, d)) return "";
   const next = d.snapshot.route && confirmTarget(m, d);
   const dest =
     next?.type === "page" ? m.pages.find((p) => p.id === next.page) : undefined;
@@ -346,7 +353,9 @@ export function downstreamChoiceIssue(m: Mod, d: Draft, source: string) {
       !dest?.components.some((c) => c.type === "choice" && c.bind === child.id)
     )
       continue;
-    const error = choiceStatus(m, d, child, active)?.conflict;
+    const status = choiceStatus(m, d, child, active);
+    const error =
+      status?.conflict || exclusiveStatus(m, d, child, status)?.conflict;
     if (error) return error;
   }
   return "";
@@ -363,7 +372,7 @@ function move(m: Mod, d: Draft, port: string) {
       const f = m.model.fields.find((v) => v.id === c.bind)!;
       const issue = fieldProblem(m, f, d, active);
       if (issue) throw Error(issue);
-      if (f.type === "choice" && f.groupBy) {
+      if (f.type === "choice") {
         const downstream = downstreamChoiceIssue(m, d, f.id);
         if (downstream) throw Error(downstream);
       }
@@ -533,11 +542,13 @@ export function verifyDraft(m: Mod, d: Draft) {
   }
   if (d.picks && !m.tables.collections) throw Error("SAVE_INPUT_INVALID");
   for (const [key, values] of Object.entries(d.picks ?? {})) {
-    const max = selection(m, key)?.maxSelections ?? 1;
+    const field = selection(m, key);
+    const max = field?.maxSelections ?? 1;
     if (
       max <= 1 ||
       !values.length ||
       values.length > max ||
+      (field?.exclusive && invalidExclusive(field, d)) ||
       new Set(values).size !== values.length ||
       values.some((id) => !valid(key, id))
     )
@@ -595,6 +606,17 @@ export function verifyDraft(m: Mod, d: Draft) {
   if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
     throw Error("SAVE_SNAPSHOT_INVALID");
   const choices = activeChoices(m, d);
+  if (
+    current(m, d).node.type === "end" &&
+    m.model.fields.some(
+      (f) =>
+        f.type === "choice" &&
+        f.exclusive &&
+        !f.groupBy &&
+        fieldProblem(m, f, d, choices),
+    )
+  )
+    throw Error("SAVE_INPUT_INVALID");
   for (const f of groupedFields(m)) {
     if (
       invalidGroupLimit(m, d, f) ||
@@ -747,8 +769,14 @@ export function dispatch(
         !optionsFor(m, target).some((row) => row.id === value)
       )
         throw Error("CHOICE_INVALID");
-      if (f.groupBy && !selectedIds(d, target).includes(value)) {
-        const reason = choiceStatus(m, d, f)?.reason(value);
+      if (
+        (f.groupBy || f.exclusive) &&
+        !selectedIds(d, target).includes(value)
+      ) {
+        const group = choiceStatus(m, d, f);
+        const reason =
+          exclusiveStatus(m, d, f, group)?.reason(value) ||
+          group?.reason(value);
         if (reason) throw Error(reason);
       }
       const max = f.maxSelections ?? 1;

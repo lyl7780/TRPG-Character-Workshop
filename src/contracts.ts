@@ -63,6 +63,7 @@ const specVersions = [
   "0.2.9",
   "0.2.10",
   "0.2.11",
+  "0.2.12",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -317,6 +318,15 @@ export const schemas = {
           type: T.Literal("choice"),
           table: T.Optional(id),
           lookup: T.Optional(lookup),
+          exclusive: T.Optional(
+            T.Array(
+              obj({
+                label: caption,
+                rows: T.Array(id, { minItems: 2, maxItems: 500 }),
+              }),
+              { minItems: 1, maxItems: 250 },
+            ),
+          ),
           groupBy: T.Optional(
             obj({
               column: id,

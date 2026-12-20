@@ -1362,6 +1362,250 @@
       ]
     }
   },
+  "exclusive": {
+    "name": "互斥选择",
+    "description": "在越障和照明两类中共选三件装备。长杖与火把共用手持位，绳梯与钩索共用背挂位。试试切换选择，查看可用名额和能力加值。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      },
+      {
+        "id": "gear",
+        "type": "choice",
+        "label": "出行装备",
+        "table": "tools",
+        "required": true,
+        "minSelections": 3,
+        "maxSelections": 3,
+        "groupBy": {
+          "column": "category",
+          "min": 1,
+          "max": 2
+        },
+        "exclusive": [
+          {
+            "label": "手持位",
+            "rows": ["staff", "torch"]
+          },
+          {
+            "label": "背挂位",
+            "rows": ["ladder", "hook"]
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "id": "purpose",
+        "kind": "records",
+        "name": "装备用途",
+        "columns": [],
+        "rows": [
+          {
+            "id": "climb",
+            "name": "越障",
+            "description": "通过山路和断崖。"
+          },
+          {
+            "id": "light",
+            "name": "照明",
+            "description": "穿过洞穴与暗道。"
+          }
+        ]
+      },
+      {
+        "id": "tools",
+        "kind": "records",
+        "name": "装备清单",
+        "columns": [
+          {
+            "id": "category",
+            "label": "用途",
+            "type": "reference",
+            "table": "purpose"
+          }
+        ],
+        "rows": [
+          {
+            "id": "staff",
+            "name": "长杖",
+            "description": "探查落脚点，行进 +1。",
+            "values": {
+              "category": "climb"
+            }
+          },
+          {
+            "id": "ladder",
+            "name": "绳梯",
+            "description": "翻越陡壁，行进 +2。",
+            "values": {
+              "category": "climb"
+            }
+          },
+          {
+            "id": "hook",
+            "name": "钩索",
+            "description": "越过裂隙，行进和探查各 +1。",
+            "values": {
+              "category": "climb"
+            }
+          },
+          {
+            "id": "torch",
+            "name": "火把",
+            "description": "照亮远处，探查 +2。",
+            "values": {
+              "category": "light"
+            }
+          },
+          {
+            "id": "lamp",
+            "name": "头灯",
+            "description": "照亮脚下，探查 +1。",
+            "values": {
+              "category": "light"
+            }
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "山路能力",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "travel",
+            "name": "行进",
+            "base": 1,
+            "description": ""
+          },
+          {
+            "id": "scout",
+            "name": "探查",
+            "base": 1,
+            "description": ""
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        {
+          "field": "gear",
+          "source": "staff",
+          "target": "travel",
+          "add": 1
+        },
+        {
+          "field": "gear",
+          "source": "ladder",
+          "target": "travel",
+          "add": 2
+        },
+        {
+          "field": "gear",
+          "source": "hook",
+          "target": "travel",
+          "add": 1
+        },
+        {
+          "field": "gear",
+          "source": "hook",
+          "target": "scout",
+          "add": 1
+        },
+        {
+          "field": "gear",
+          "source": "torch",
+          "target": "scout",
+          "add": 2
+        },
+        {
+          "field": "gear",
+          "source": "lamp",
+          "target": "scout",
+          "add": 1
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "kit",
+        "title": "准备出发",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "gear"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对装备",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "pack",
+          "title": "装备",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "gear"
+            }
+          ]
+        },
+        {
+          "id": "result",
+          "title": "山路能力",
+          "layout": "tiles",
+          "wide": true,
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",
