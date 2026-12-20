@@ -155,4 +155,31 @@ export async function checkCharacterCard(p) {
   await expect(p.locator(".characterCard")).toContainText(/行进\s*4/);
   await press("编辑成卡展示");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 前置条件");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("角色名", { exact: true }).fill("小满");
+  await pick("寻迹");
+  await pick("结绳");
+  await press("下一步");
+  await expect(
+    p.locator("button.option").filter({ hasText: /^听雷/ }),
+  ).toBeDisabled();
+  await pick("合围");
+  await pick("藏息");
+  await press("上一步");
+  await pick("结绳");
+  await pick("听风");
+  await press("下一步");
+  await expect(p.locator(".pausedPicks")).toContainText("已暂停 2 项");
+  await press("移除全部暂停项");
+  await pick("夜行");
+  await pick("听雷");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText("夜行、听雷");
+  await expect(p.locator(".characterCard")).toContainText(/察觉\s*4/);
+  await press("编辑成卡展示");
+  await press("返回工程列表");
 }

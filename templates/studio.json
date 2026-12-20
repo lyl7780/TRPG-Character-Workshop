@@ -1606,6 +1606,229 @@
       ]
     }
   },
+  "prerequisites": {
+    "name": "前置条件",
+    "description": "先选两项基础技艺，再学两项进阶技艺。合围需要同时掌握寻迹和结绳，夜行只需寻迹或听风。返回更换基础时，可观察暂停与恢复。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      },
+      {
+        "id": "basics",
+        "type": "choice",
+        "label": "基础技艺",
+        "table": "training",
+        "required": true,
+        "minSelections": 2,
+        "maxSelections": 2
+      },
+      {
+        "id": "advanced",
+        "type": "choice",
+        "label": "进阶技艺",
+        "table": "techniques",
+        "required": true,
+        "minSelections": 2,
+        "maxSelections": 2,
+        "prerequisites": [
+          {
+            "rows": ["circle"],
+            "source": "basics",
+            "table": "training",
+            "match": "all",
+            "options": ["trace", "rope"],
+            "hint": "需要两项基础配合"
+          },
+          {
+            "rows": ["night"],
+            "source": "basics",
+            "table": "training",
+            "match": "any",
+            "options": ["trace", "wind"]
+          },
+          {
+            "rows": ["silence"],
+            "source": "basics",
+            "table": "training",
+            "match": "none",
+            "options": ["wind"],
+            "hint": "需在静默中研习"
+          },
+          {
+            "rows": ["track"],
+            "source": "basics",
+            "table": "training",
+            "match": "any",
+            "options": ["trace"]
+          },
+          {
+            "rows": ["climb"],
+            "source": "basics",
+            "table": "training",
+            "match": "any",
+            "options": ["rope"]
+          },
+          {
+            "rows": ["thunder"],
+            "source": "basics",
+            "table": "training",
+            "match": "any",
+            "options": ["wind"]
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "id": "training",
+        "kind": "records",
+        "name": "基础目录",
+        "columns": [],
+        "rows": [
+          {
+            "id": "trace",
+            "name": "寻迹",
+            "description": "从泥土与植被辨认行踪。"
+          },
+          {
+            "id": "rope",
+            "name": "结绳",
+            "description": "编织绳结，架设绳网。"
+          },
+          {
+            "id": "wind",
+            "name": "听风",
+            "description": "从风声判断远处的动静。"
+          }
+        ]
+      },
+      {
+        "id": "techniques",
+        "kind": "records",
+        "name": "进阶目录",
+        "columns": [],
+        "rows": [
+          {
+            "id": "circle",
+            "name": "合围",
+            "description": "顺着足迹布下绳网，行动 +2。"
+          },
+          {
+            "id": "night",
+            "name": "夜行",
+            "description": "在暗处找到安全的路线，察觉 +1。"
+          },
+          {
+            "id": "silence",
+            "name": "藏息",
+            "description": "静下心来捕捉微光，察觉 +2。"
+          },
+          {
+            "id": "track",
+            "name": "追踪",
+            "description": "沿着足迹前进，行动 +1。"
+          },
+          {
+            "id": "climb",
+            "name": "攀岩",
+            "description": "用绳索翻过岩壁，行动 +2。"
+          },
+          {
+            "id": "thunder",
+            "name": "听雷",
+            "description": "辨别雷雨的方向，察觉 +2。"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "技艺成果",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          { "id": "move", "name": "行动", "base": 1, "description": "" },
+          { "id": "sense", "name": "察觉", "base": 1, "description": "" }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        { "field": "advanced", "source": "circle", "target": "move", "add": 2 },
+        { "field": "advanced", "source": "night", "target": "sense", "add": 1 },
+        {
+          "field": "advanced",
+          "source": "silence",
+          "target": "sense",
+          "add": 2
+        },
+        { "field": "advanced", "source": "track", "target": "move", "add": 1 },
+        { "field": "advanced", "source": "climb", "target": "move", "add": 2 },
+        {
+          "field": "advanced",
+          "source": "thunder",
+          "target": "sense",
+          "add": 2
+        }
+      ],
+      "validation": { "id": "required" }
+    },
+    "pages": [
+      {
+        "id": "begin",
+        "title": "打好基础",
+        "components": [
+          { "type": "input", "bind": "name" },
+          { "type": "choice", "bind": "basics" }
+        ]
+      },
+      {
+        "id": "learn",
+        "title": "学习进阶",
+        "components": [{ "type": "choice", "bind": "advanced" }]
+      },
+      {
+        "id": "review",
+        "title": "核对成果",
+        "components": [{ "type": "summary" }]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [{ "kind": "field", "source": "name" }]
+        },
+        {
+          "id": "study",
+          "title": "技艺",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            { "kind": "field", "source": "basics" },
+            { "kind": "field", "source": "advanced" }
+          ]
+        },
+        {
+          "id": "abilities",
+          "title": "研习成果",
+          "layout": "tiles",
+          "wide": true,
+          "items": [{ "kind": "table", "source": "skills" }]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

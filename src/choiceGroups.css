@@ -63,6 +63,11 @@
   min-width: 0;
   flex: 1;
 }
+.pausedPicks .row span small {
+  display: block;
+  color: var(--gold);
+  margin-top: 4px;
+}
 .pausedPicks button {
   font-size: 13px;
   padding: 5px 9px;

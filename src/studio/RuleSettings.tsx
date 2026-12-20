@@ -51,6 +51,7 @@ import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
 import { LookupButton } from "./LookupEditor";
 import { GroupButton } from "./GroupEditor";
+import { PrerequisiteButton } from "./PrerequisiteEditor";
 import { ExclusiveButton } from "./ExclusiveEditor";
 
 type Props = { p: Project; change: Change; id: string };
@@ -200,7 +201,15 @@ export function ChoiceSettings({ p, change, id }: Props) {
               field={f}
             />
           )}
-          {!f.groupBy && !f.exclusive && (
+          {!f.lookup && (
+            <PrerequisiteButton
+              key={id + "-prerequisites"}
+              p={p}
+              change={change}
+              field={f}
+            />
+          )}
+          {!f.groupBy && !f.exclusive && !f.prerequisites && (
             <LookupButton p={p} change={change} table={table} field={f} />
           )}
           {f.lookup && (

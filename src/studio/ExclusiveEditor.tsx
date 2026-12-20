@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ListX, Plus, Trash2, X } from "lucide-react";
 import { optionsFor, selection, minimumPicks, type Selection } from "../data";
 import { exclusiveProblem, type Exclusive } from "../exclusions";
-import { groupCatalog } from "../choiceGroups";
+import { ChoiceRows } from "./ChoiceRows";
+import { prerequisiteProblem } from "../prerequisiteChecks";
 import { requireSpec, type Change, type Project } from "./project";
 import "./rollSet.css";
 import "./exclusiveEditor.css";
@@ -50,54 +51,17 @@ function ExclusiveEditor({
     () => field.exclusive ?? [fresh([])],
   );
   const [index, choose] = useState(0);
-  const [query, search] = useState("");
-  const [only, limit] = useState(false);
   const rows = optionsFor(p.def, field.id);
-  const names = new Set<string>();
-  const repeated = new Set<string>();
-  const titles = new Map<string, string>();
-  const categories = new Map<string, string>();
-  for (const r of rows) {
-    if (names.has(r.name)) repeated.add(r.name);
-    names.add(r.name);
-  }
-  for (const r of rows) {
-    const title = r.name || "未命名记录";
-    titles.set(
-      r.id,
-      !r.name || repeated.has(r.name) ? title + " · " + r.id : title,
-    );
-  }
-  if (field.groupBy)
-    for (const g of groupCatalog(p.def, field, field.groupBy).groups)
-      for (const r of g.rows) categories.set(r.id, g.name);
   const current = groups[index];
-  const picked = new Set(current?.rows);
+
   const other = new Map<string, string>();
   groups.forEach((g, i) => {
     if (i !== index) for (const id of g.rows) other.set(id, g.label);
   });
-  const term = query.trim().toLowerCase();
-  const visible = rows.filter(
-    (r) =>
-      (!only || picked.has(r.id)) &&
-      [
-        titles.get(r.id),
-        r.description,
-        r.id,
-        categories.get(r.id),
-        picked.has(r.id) ? current?.label : other.get(r.id),
-      ].some((key) => key?.toLowerCase().includes(term)),
-  );
-  const selectable = visible.filter(
-    (r) => !other.has(r.id) || picked.has(r.id),
-  );
-  const all =
-    selectable.length > 0 && selectable.every((r) => picked.has(r.id));
-  const known = new Set(rows.map((r) => r.id));
-  const missing = current?.rows.filter((id) => !known.has(id)) ?? [];
+
   const problem = groups.length
-    ? exclusiveProblem(p.def, { ...field, exclusive: groups })
+    ? exclusiveProblem(p.def, { ...field, exclusive: groups }) ||
+      prerequisiteProblem(p.def, { ...field, exclusive: groups })
     : field.exclusive
       ? ""
       : "请先添加一个互斥组";
@@ -106,19 +70,11 @@ function ExclusiveEditor({
     groups.reduce((n, g) => n + Math.max(0, g.rows.length - 1), 0);
   function switchTo(i: number) {
     choose(i);
-    search("");
-    limit(false);
   }
   function edit(next: Exclusive) {
     set(groups.map((g, i) => (i === index ? next : g)));
   }
-  function toggle(ids: string[], add: boolean) {
-    const next = new Set(current.rows);
-    for (const id of ids)
-      if (add) next.add(id);
-      else next.delete(id);
-    edit({ ...current, rows: [...next] });
-  }
+
   function apply() {
     if (problem) return;
     change(({ def }) => {
@@ -205,77 +161,16 @@ function ExclusiveEditor({
                 移除此组
               </button>
             </div>
-            <div className="exclusiveSelect">
-              <input
-                type="search"
-                aria-label="筛选互斥项"
-                placeholder="搜索记录或组名"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              <button aria-pressed={only} onClick={() => limit(!only)}>
-                {only ? "显示全部" : "只看本组"}
-              </button>
-            </div>
-            <div className="exclusiveTools">
-              <label className="studioCheck">
-                <input
-                  type="checkbox"
-                  disabled={!selectable.length}
-                  checked={all}
-                  onChange={(e) =>
-                    toggle(
-                      selectable.map((r) => r.id),
-                      e.target.checked,
-                    )
-                  }
-                />
-                全选当前 {selectable.length} 项
-              </label>
-              <small>本组已选 {picked.size} 项</small>
-            </div>
-            {!!missing.length && (
-              <button onClick={() => toggle(missing, false)}>
-                移除 {missing.length} 个失效引用
-              </button>
-            )}
-            <div className="exclusiveChoices" key={index}>
-              {visible.map((r) => {
-                const owner = other.get(r.id),
-                  disabled = other.has(r.id) && !picked.has(r.id);
-                return (
-                  <label
-                    key={r.id}
-                    className="exclusiveChoice"
-                    data-locked={disabled}
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={"互斥项" + titles.get(r.id)}
-                      disabled={disabled}
-                      checked={picked.has(r.id)}
-                      onChange={(e) => toggle([r.id], e.target.checked)}
-                    />
-                    <span>
-                      {titles.get(r.id)}
-                      {categories.has(r.id) && (
-                        <span className="exclusiveCategory">
-                          {categories.get(r.id)}
-                        </span>
-                      )}
-                      {disabled ? (
-                        <small>已加入「{owner || "未命名组"}」</small>
-                      ) : (
-                        r.description && (
-                          <small title={r.description}>{r.description}</small>
-                        )
-                      )}
-                    </span>
-                  </label>
-                );
-              })}
-              {!visible.length && <small>没有匹配的记录。</small>}
-            </div>
+            <ChoiceRows
+              key={groups.length + "-" + index}
+              d={p.def}
+              field={field}
+              caption="互斥项"
+              values={current.rows}
+              onChange={(rows) => edit({ ...current, rows })}
+              group={current.label}
+              other={other}
+            />
           </>
         ) : (
           <small>

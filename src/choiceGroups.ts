@@ -1,5 +1,12 @@
 import { supports, type Definition } from "./contracts";
 import {
+  choiceSources,
+  requirementReasons,
+  unmetPrerequisites,
+  wouldCycle,
+} from "./prerequisites";
+export { wouldCycle } from "./prerequisites";
+import {
   minimumPicks,
   optionsFor,
   selectedIds,
@@ -20,16 +27,11 @@ export const groupedFields = (d: Definition) =>
 export const groupsAllowed = (d: Definition) =>
   supports(d.manifest.specVersion, "0.2.11") || !groupedFields(d).length;
 
-export function wouldCycle(d: Definition, id: string, source: string) {
-  const seen = new Set([id]);
-  let key: string | undefined = source;
-  while (key) {
-    if (seen.has(key)) return true;
-    seen.add(key);
-    key = selection(d, key)?.groupBy?.source;
-  }
-  return false;
-}
+export const dependentChoices = (d: Definition) =>
+  d.model.fields.filter(
+    (f): f is Selection =>
+      f.type === "choice" && !!(f.groupBy?.source || f.prerequisites),
+  );
 
 // A category is identified by its referenced row, never by its display name.
 // Unlinked lists only use categories actually represented in the list.
@@ -160,7 +162,11 @@ export function groupProblem(d: Definition, f: Selection) {
   // For an ordinary source field any subset of its allowed size can occur.
   // A nested source may restrict the combinations further. In that case
   // only reject provable contradictions, then check the active set in play.
-  const nested = !!(source?.groupBy || source?.exclusive);
+  const nested = !!(
+    source?.groupBy ||
+    source?.exclusive ||
+    source?.prerequisites
+  );
   const low = source && !nested ? minimumPicks(source) : groups.length;
   const high = source
     ? Math.min(
@@ -212,7 +218,7 @@ export function groupProblem(d: Definition, f: Selection) {
 // Keep the original choices in the draft. Resolve sources before dependants
 // so a suspended row never satisfies another choice or grants a bonus.
 export function activeChoices<T extends Picks>(d: Definition, state: T): T {
-  const fields = groupedFields(d);
+  const fields = dependentChoices(d);
   if (!fields.length) return state;
   const pending = new Map(fields.map((f) => [f.id, f]));
   let next = state;
@@ -221,17 +227,24 @@ export function activeChoices<T extends Picks>(d: Definition, state: T): T {
     if (!f) return;
     pending.delete(id);
     const rule = f.groupBy;
-    if (!rule.source) return;
     const chosen = selectedIds(next, id);
     if (!chosen.length) return;
-    resolve(rule.source);
-    const enabled = new Set(selectedIds(next, rule.source));
-    const valid = new Set(
-      optionsFor(d, id)
-        .filter((r) => enabled.has(r.values?.[rule.column] as string))
-        .map((r) => r.id),
+    for (const source of choiceSources(f)) resolve(source);
+    const enabled = rule?.source
+      ? new Set(selectedIds(next, rule.source))
+      : undefined;
+    const valid =
+      enabled && rule
+        ? new Set(
+            optionsFor(d, id)
+              .filter((r) => enabled.has(r.values?.[rule.column] as string))
+              .map((r) => r.id),
+          )
+        : undefined;
+    const blocked = unmetPrerequisites(f, next);
+    const active = chosen.filter(
+      (key) => (!valid || valid.has(key)) && !blocked.has(key),
     );
-    const active = chosen.filter((key) => valid.has(key));
     if (active.length === chosen.length) return;
     if (next === state)
       next = {
@@ -258,32 +271,59 @@ export function choiceStatus(
   effective = activeChoices(d, state),
 ) {
   const rule = f.groupBy;
-  if (!rule) return;
-  const catalog = groupCatalog(d, f, rule);
+  if (!rule && !f.prerequisites) return;
   const total = f.maxSelections ?? 1;
-  const minimum = rule.min ?? 0,
-    maximum = rule.max ?? total;
+  const minimum = rule?.min ?? 0,
+    maximum = rule?.max ?? total;
+  const catalog = rule ? groupCatalog(d, f, rule) : undefined;
+  const blocked = requirementReasons(d, f, effective);
   const active = new Set(selectedIds(effective, f.id));
   const raw = selectedIds(state, f.id);
   const paused = raw.filter((id) => !active.has(id));
-  const enabled = rule.source
+  const enabled = rule?.source
     ? new Set(selectedIds(effective, rule.source))
     : undefined;
-  const groups = catalog.groups
+  const candidates = catalog?.groups ?? [
+    { id: "", name: f.label, min: 0, max: total, rows: optionsFor(d, f.id) },
+  ];
+  const groups = candidates
     .filter((g) => !enabled || enabled.has(g.id))
-    .map((g) => ({
-      ...g,
-      count: g.rows.reduce((n, r) => n + Number(active.has(r.id)), 0),
-    }));
+    .map((g) => {
+      const eligible = blocked.size
+        ? g.rows.filter((r) => !blocked.has(r.id))
+        : g.rows;
+      return {
+        ...g,
+        eligible,
+        limit: Math.min(g.max, eligible.length),
+        count: g.rows.reduce((n, r) => n + Number(active.has(r.id)), 0),
+        occupied: paused.length
+          ? g.rows.reduce((n, r) => n + Number(raw.includes(r.id)), 0)
+          : 0,
+      };
+    });
   const members = new Map(groups.map((g) => [g.id, g]));
   const needed = groups.reduce((n, g) => n + Math.max(0, g.min - g.count), 0);
   const capacity = groups.reduce((n, g) => n + g.limit, 0);
   const label = "「" + f.label + "」";
-  const source = catalog.source?.label;
+  const source = catalog?.source?.label;
   const required = groups.reduce((n, g) => n + g.min, 0);
-  const adjust = source ? "请调整「" + source + "」" : "请调整分类";
-  const conflict =
-    required > total
+  const sourceLabels = [...choiceSources(f)]
+    .map((id) => "「" + (selection(d, id)?.label ?? id) + "」")
+    .join("、");
+  const adjust = sourceLabels ? "请调整" + sourceLabels : "请调整分类";
+  const shortage = groups.find((g) => g.limit < g.min);
+  const conflict = shortage
+    ? label +
+      "的「" +
+      shortage.name +
+      "」符合前置条件的选项只有 " +
+      shortage.limit +
+      " 项，至少需要 " +
+      shortage.min +
+      " 项。" +
+      adjust
+    : required > total
       ? label +
         "的分类合计至少需选 " +
         required +
@@ -301,15 +341,15 @@ export function choiceStatus(
           adjust
         : "";
   const pending = (() => {
-    if (conflict && enabled?.size) return conflict;
+    if (conflict && (enabled?.size || !enabled)) return conflict;
     if (paused.length)
       return (
         label +
         "有 " +
         paused.length +
-        " 项已暂停，请恢复「" +
-        source +
-        "」的选择或移除暂停项"
+        " 项已暂停，请恢复" +
+        sourceLabels +
+        "的选择或移除暂停项"
       );
     if (source && !enabled?.size && f.required)
       return "请先选择「" + source + "」";
@@ -328,13 +368,18 @@ export function choiceStatus(
   })();
   function reason(id: string) {
     if (active.has(id)) return "";
-    const group = members.get(catalog.membership.get(id) ?? "");
+    if (blocked.has(id)) return blocked.get(id)!;
+    const group = members.get(catalog?.membership.get(id) ?? "");
     if (!group)
       return source ? "请先在「" + source + "」中选择对应分类" : "分类不可用";
+    if (total === 1 && paused.length && f.prerequisites)
+      return "请先移除暂停项";
     if (total === 1)
       return groups.some((g) => g.id !== group.id && g.min)
         ? "请为指定分类保留名额"
         : "";
+    if (paused.length && group.occupied >= group.max && group.count < group.max)
+      return "请先移除暂停项";
     if (group.count >= group.max)
       return "「" + group.name + "」最多可选 " + group.max + " 项";
     if (raw.length >= total)
@@ -350,6 +395,8 @@ export function choiceStatus(
     minimum,
     maximum,
     source,
+    sourceLabels,
+    blocked,
     active,
     paused,
     pending,

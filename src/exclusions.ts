@@ -16,7 +16,7 @@ export const exclusionsAllowed = (d: Definition) =>
 
 type Category = { name: string; min: number; max: number; rows: Row[] };
 type SlotMap = Map<string, Exclusive>;
-function membership(f: Selection) {
+export function exclusiveSlots(f: Selection) {
   const slots: SlotMap = new Map();
   for (const group of f.exclusive ?? [])
     for (const row of group.rows) slots.set(row, group);
@@ -122,7 +122,7 @@ export function exclusiveProblem(d: Definition, f: Selection) {
   }
   const min = minimumPicks(f),
     max = f.maxSelections!,
-    slots = membership(f);
+    slots = exclusiveSlots(f);
   const capacity = options.length - used.size + labels.size;
   if (capacity < min)
     return (
@@ -185,7 +185,7 @@ export function exclusiveStatus(
   group?: ReturnType<typeof choiceStatus>,
 ) {
   if (!f.exclusive) return;
-  const slots = membership(f);
+  const slots = exclusiveSlots(f);
   const raw = selectedIds(state, f.id);
   const current = group ?? choiceStatus(d, state, f);
   const active = current ? [...current.active] : raw;
@@ -199,14 +199,20 @@ export function exclusiveStatus(
   }
   const possible =
     current &&
-    quotaPlan(current.groups, slots, minimumPicks(f), f.maxSelections!);
+    quotaPlan(
+      current.groups.map((g) => ({ ...g, rows: g.eligible })),
+      slots,
+      minimumPicks(f),
+      f.maxSelections!,
+    );
   const conflict =
     possible && !possible([]) && !current?.conflict
       ? "「" +
         f.label +
-        "」的互斥组与当前分类名额无法同时满足，请调整「" +
-        (current?.source ?? "分类") +
-        "」"
+        (f.prerequisites
+          ? "」满足前置条件的选项无法同时符合互斥组与名额，请调整"
+          : "」的互斥组与当前分类名额无法同时满足，请调整") +
+        (current?.sourceLabels || "分类")
       : "";
   const pending =
     conflict ||

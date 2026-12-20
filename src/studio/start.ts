@@ -7,6 +7,7 @@ import { budgetsAllowed } from "../mechanics";
 import { hasSharedLedger } from "../settlement";
 import { groupsAllowed } from "../choiceGroups";
 import { exclusionsAllowed } from "../exclusions";
+import { prerequisitesAllowed } from "../prerequisites";
 import { cardFeaturesAllowed, minimumCardSpec } from "../characterTests";
 import { parse } from "../contracts";
 import definitions from "../../templates/studio.json" with { type: "json" };
@@ -97,6 +98,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (!cardFeaturesAllowed(d)) d.manifest.specVersion = minimumCardSpec(d);
   if (!groupsAllowed(d)) d.manifest.specVersion = "0.2.11";
   if (!exclusionsAllowed(d)) d.manifest.specVersion = "0.2.12";
+  if (!prerequisitesAllowed(d)) d.manifest.specVersion = "0.2.13";
   p.layout = arrange(d);
   return p;
 }

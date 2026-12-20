@@ -17,9 +17,11 @@ import { hasSharedLedger, paidFrom } from "./settlement";
 import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
 import { failedChecks } from "./characterTests";
 import { exclusiveStatus, invalidExclusive } from "./exclusions";
+import { choiceSources } from "./prerequisites";
 import {
   activeChoices,
   choiceStatus,
+  dependentChoices,
   groupedFields,
   invalidGroupLimit,
 } from "./choiceGroups";
@@ -244,7 +246,7 @@ export function current(m: Mod, d: Draft) {
 }
 function fieldProblem(m: Mod, f: Field, d: Draft, active?: Picks) {
   if (d.snapshot.route && !d.snapshot.route.fields.includes(f.id)) return "";
-  if (f.type === "choice" && (f.groupBy || f.exclusive)) {
+  if (f.type === "choice" && (f.groupBy || f.exclusive || f.prerequisites)) {
     const groups = choiceStatus(m, d, f, active);
     const issue = groups?.pending || exclusiveStatus(m, d, f, groups)?.pending;
     if (issue) return issue;
@@ -291,7 +293,9 @@ export function checkReview(m: Mod, d: Draft) {
     !d.snapshot.route &&
     !m.model.sheet &&
     !groupedFields(m).length &&
-    !m.model.fields.some((f) => f.type === "choice" && f.exclusive)
+    !m.model.fields.some(
+      (f) => f.type === "choice" && (f.exclusive || f.prerequisites),
+    )
   )
     return;
   const next = confirmTarget(m, d)?.id;
@@ -337,17 +341,30 @@ export function confirmTarget(m: Mod, d: Draft) {
 export function downstreamChoiceIssue(m: Mod, d: Draft, source: string) {
   const origin = selection(m, source);
   if (!origin) return "";
-  const children = groupedFields(m).filter(
+  const children = dependentChoices(m).filter(
     (f) =>
-      f.groupBy.source === source &&
-      (origin.groupBy || origin.exclusive || f.exclusive),
+      choiceSources(f).has(source) &&
+      (origin.groupBy ||
+        origin.exclusive ||
+        origin.prerequisites ||
+        f.exclusive ||
+        f.prerequisites),
   );
   if (!children.length || fieldProblem(m, origin, d)) return "";
   const next = d.snapshot.route && confirmTarget(m, d);
   const dest =
     next?.type === "page" ? m.pages.find((p) => p.id === next.page) : undefined;
   const active = activeChoices(m, d);
+  // A later page may supply another prerequisite. Only give a verdict once
+  // each source has been presented on this path, including optional inputs.
+  const seen = new Set<string>();
+  for (const node of m.flows.nodes) {
+    if (node.type !== "page" || !d.path.includes(node.id)) continue;
+    for (const c of m.pages.find((p) => p.id === node.page)?.components ?? [])
+      if (c.type === "choice") seen.add(c.bind);
+  }
   for (const child of children) {
+    if ([...choiceSources(child)].some((key) => !seen.has(key))) continue;
     if (
       d.snapshot.route &&
       !dest?.components.some((c) => c.type === "choice" && c.bind === child.id)
@@ -611,7 +628,7 @@ export function verifyDraft(m: Mod, d: Draft) {
     m.model.fields.some(
       (f) =>
         f.type === "choice" &&
-        f.exclusive &&
+        (f.exclusive || f.prerequisites) &&
         !f.groupBy &&
         fieldProblem(m, f, d, choices),
     )
@@ -770,11 +787,13 @@ export function dispatch(
       )
         throw Error("CHOICE_INVALID");
       if (
-        (f.groupBy || f.exclusive) &&
-        !selectedIds(d, target).includes(value)
+        (f.groupBy || f.exclusive || f.prerequisites) &&
+        (!selectedIds(d, target).includes(value) ||
+          ((f.maxSelections ?? 1) === 1 && f.prerequisites))
       ) {
         const group = choiceStatus(m, d, f);
         const reason =
+          group?.blocked.get(value) ||
           exclusiveStatus(m, d, f, group)?.reason(value) ||
           group?.reason(value);
         if (reason) throw Error(reason);

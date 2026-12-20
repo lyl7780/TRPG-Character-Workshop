@@ -24,6 +24,8 @@ import { branchIssues } from "./routes";
 import { lookupProblem } from "./lookup";
 import { groupProblem, groupsAllowed } from "./choiceGroups";
 import { exclusiveProblem, exclusionsAllowed } from "./exclusions";
+import { prerequisitesAllowed } from "./prerequisites";
+import { prerequisiteProblem } from "./prerequisiteChecks";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -50,6 +52,7 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", cardFeaturesAllowed(d));
   ref("manifest", "specVersion", groupsAllowed(d));
   ref("manifest", "specVersion", exclusionsAllowed(d));
+  ref("manifest", "specVersion", prerequisitesAllowed(d));
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -246,6 +249,18 @@ export function validate(d: Definition) {
             "#/fields/" +
             i +
             "/exclusive · " +
+            problem,
+        );
+    }
+    if (v.type === "choice" && v.prerequisites) {
+      const problem = prerequisiteProblem(d, v);
+      if (problem)
+        throw Error(
+          "MOD_REF " +
+            m.files.model +
+            "#/fields/" +
+            i +
+            "/prerequisites · " +
             problem,
         );
     }

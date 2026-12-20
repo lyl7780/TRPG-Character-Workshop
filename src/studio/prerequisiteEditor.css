@@ -1,0 +1,109 @@
+.prerequisiteControls,
+.prerequisiteTabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.editor .prerequisiteControls label,
+.editor .prerequisiteControls select {
+  min-width: 0;
+  margin: 0;
+  width: 100%;
+}
+.editor .prerequisiteControls select {
+  margin-top: 5px;
+}
+.editor .prerequisiteControls button {
+  min-height: 40px;
+}
+.prerequisiteTabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #101722;
+  border-radius: 9px;
+  padding: 4px;
+  margin: 12px 0 6px;
+  gap: 6px;
+}
+.editor .prerequisiteTabs button {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 7px;
+  color: var(--dim);
+}
+.editor .prerequisiteTabs button[aria-pressed="true"] {
+  color: #eff6fe;
+  background: #26394d;
+  border-color: #466380;
+}
+.prerequisiteEditor .exclusiveChoices {
+  max-height: min(25dvh, 212px);
+}
+.requirementExample {
+  display: grid;
+  gap: 4px;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  padding: 8px 12px;
+  color: var(--dim);
+  background: #141d29;
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.requirementExample b,
+.prerequisiteHelp {
+  color: var(--gold);
+}
+.editor .prerequisiteEditor .rollSetBody > label:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 560px) {
+  .prerequisiteControls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .prerequisiteControls label:first-child {
+    grid-column: 1/-1;
+  }
+  .editor .prerequisiteControls button svg {
+    display: none;
+  }
+  .prerequisiteEditor .exclusiveChoices {
+    max-height: 35dvh;
+  }
+  .editor .prerequisiteTabs button {
+    font-size: 13px;
+    padding: 7px 1px;
+  }
+}
+@media (max-height: 525px) {
+  .rollSet.prerequisiteEditor[open] {
+    overflow: auto;
+  }
+  .prerequisiteEditor .rollSetBody {
+    overflow: visible;
+  }
+  .prerequisiteEditor .exclusiveChoices {
+    max-height: 50dvh;
+  }
+}
+.prerequisiteEditor .exclusiveIntro {
+  margin-bottom: 10px;
+}
+.prerequisiteEditor .exclusiveSelect {
+  margin: 9px 0;
+}
+.prerequisiteEditor .exclusiveTools {
+  margin: 8px 0;
+}
+.prerequisiteEditor .rollSetBody {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.editor .prerequisiteEditor .exclusiveChoice {
+  padding: 8px 10px;
+}

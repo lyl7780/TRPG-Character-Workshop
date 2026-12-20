@@ -55,6 +55,7 @@ export function optionUses(d: Definition, id: string) {
     ...(selection(d, id)?.lookup ? ["掷骰查表"] : []),
     ...(selection(d, id)?.groupBy ? ["联动与名额"] : []),
     ...(selection(d, id)?.exclusive ? ["互斥组"] : []),
+    ...(selection(d, id)?.prerequisites ? ["前置条件"] : []),
     ...d.rules.effects.filter((e) => e.field === id).map(() => "选项加值"),
     ...(d.rules.modifiers ?? [])
       .filter((m) => m.selected?.field === id)
@@ -71,6 +72,7 @@ export function bindTable(d: Definition, field: string, table: string) {
   delete f.lookup;
   delete f.groupBy;
   delete f.exclusive;
+  delete f.prerequisites;
   if (table) f.table = table;
   else delete f.table;
   // Text bindings to the field name remain valid across table switches.
@@ -109,6 +111,15 @@ export function rowUses(d: Definition, table: Table, row: Row) {
   const numeric = table.kind === "numbers";
   const id = row.id;
   for (const field of d.model.fields) {
+    if (field.type === "choice" && field.prerequisites) {
+      for (const [i, r] of field.prerequisites.entries()) {
+        if (
+          (field.table === table.id && r.rows.includes(id)) ||
+          (r.table === table.id && r.options.includes(id))
+        )
+          uses.push("前置条件 · " + field.label + " / 第 " + (i + 1) + " 条");
+      }
+    }
     if (field.type === "choice" && field.table === table.id) {
       const set = field.exclusive?.find((group) => group.rows.includes(id));
       if (set) uses.push("互斥组 · " + field.label + " / " + set.label);

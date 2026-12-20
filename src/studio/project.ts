@@ -36,6 +36,8 @@ import { branchIssues, forward } from "../routes";
 import { lookupProblem } from "../lookup";
 import { groupProblem, groupsAllowed } from "../choiceGroups";
 import { exclusiveProblem, exclusionsAllowed } from "../exclusions";
+import { prerequisitesAllowed } from "../prerequisites";
+import { prerequisiteProblem } from "../prerequisiteChecks";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -448,7 +450,8 @@ export function inspectProject(d: Definition): ProjectIssue[] {
       selectionIssue(d, field) ||
       lookupProblem(d, field) ||
       groupProblem(d, field) ||
-      exclusiveProblem(d, field);
+      exclusiveProblem(d, field) ||
+      prerequisiteProblem(d, field);
     if (issue) note(issue, "页面布局", placement(field.id));
   }
   for (const pool of poolRules(d.rules)) {
@@ -711,6 +714,7 @@ export function packProject(p: Project) {
     !cardFeaturesAllowed(def) ||
     !groupsAllowed(def) ||
     !exclusionsAllowed(def) ||
+    !prerequisitesAllowed(def) ||
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
     (def.rules.inactivePool &&
@@ -768,6 +772,7 @@ export function unpackProject(data: Uint8Array): Project {
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
   if (!groupsAllowed(def)) throw Error("联动选择与分类名额需要规约 0.2.11");
   if (!exclusionsAllowed(def)) throw Error("多选互斥组需要规约 0.2.12");
+  if (!prerequisitesAllowed(def)) throw Error("选择前置条件需要规约 0.2.13");
   if (!referencesAllowed(def))
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
   if (!budgetsAllowed(def))

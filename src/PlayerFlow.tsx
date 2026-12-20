@@ -125,9 +125,12 @@ function ChoicePanel({
   const table = sourceTable(mod, target);
   const options = optionsFor(mod, target);
   const max = field.maxSelections ?? 1;
-  const status = field.groupBy ? choiceStatus(mod, draft, field) : undefined;
+  const status = choiceStatus(mod, draft, field);
   const exclusive = exclusiveStatus(mod, draft, field, status);
   const pending =
+    (status?.source && !status.groups.length && status.pending) ||
+    status?.conflict ||
+    exclusive?.conflict ||
     status?.pending ||
     exclusive?.pending ||
     downstreamChoiceIssue(mod, draft, target);
@@ -162,6 +165,7 @@ function ChoicePanel({
           row.name,
           row.description,
           exclusive?.slots.get(row.id)?.label,
+          status?.blocked.get(row.id),
           field.groupBy &&
             names.get(String(row.values?.[field.groupBy.column])),
           ...cells.map((c) => c.value),
@@ -174,8 +178,12 @@ function ChoicePanel({
   const drawOption = ({ row, cells }: (typeof rows)[number]) => {
     const active = picked.includes(row.id);
     const group = exclusive?.slots.get(row.id);
-    const exclusiveReason = exclusive?.reason(row.id);
-    const blocked = exclusiveReason || status?.reason(row.id);
+    const prerequisite = status?.blocked.get(row.id);
+    const inlineReason =
+      prerequisite ||
+      exclusive?.reason(row.id) ||
+      (!field.groupBy && status?.reason(row.id));
+    const blocked = inlineReason || status?.reason(row.id);
     return (
       <button
         key={row.id}
@@ -193,11 +201,11 @@ function ChoicePanel({
         {active && <Check aria-hidden />}
         {row.name}
         {row.description && <span>{row.description}</span>}
-        {(group || exclusiveReason) && (
+        {(group || inlineReason) && (
           <small
-            className={exclusiveReason ? "exclusiveReason" : "exclusiveLabel"}
+            className={inlineReason ? "exclusiveReason" : "exclusiveLabel"}
           >
-            {exclusiveReason || "互斥组 · " + group!.label}
+            {inlineReason || "互斥组 · " + group!.label}
           </small>
         )}
         {cells.map((c) => (
@@ -243,6 +251,13 @@ function ChoicePanel({
         </div>
       )}
       {exclusive && <div className="quotaInfo">每个互斥组最多选 1 项</div>}
+      {field.prerequisites && status && (
+        <div className="quotaInfo" aria-live="polite">
+          符合前置条件{" "}
+          {offered.filter((row) => !status.blocked.has(row.id)).length} /{" "}
+          {offered.length} 项
+        </div>
+      )}
       {!status && !!pending && (
         <small className="quotaPending" aria-live="polite">
           {pending}
@@ -250,18 +265,20 @@ function ChoicePanel({
       )}
       {status && (
         <>
-          <div className="quotaInfo">
-            {status.source && <span>跟随「{status.source}」 · </span>}
-            {field.groupBy?.limits
-              ? "各类名额见下方"
-              : status.minimum === status.maximum
-                ? "每类选 " + status.maximum + " 项"
-                : (status.minimum
-                    ? "每类 " + status.minimum + " 至 "
-                    : "每类最多 ") +
-                  status.maximum +
-                  " 项"}
-          </div>
+          {field.groupBy && (
+            <div className="quotaInfo">
+              {status.source && <span>跟随「{status.source}」 · </span>}
+              {field.groupBy?.limits
+                ? "各类名额见下方"
+                : status.minimum === status.maximum
+                  ? "每类选 " + status.maximum + " 项"
+                  : (status.minimum
+                      ? "每类 " + status.minimum + " 至 "
+                      : "每类最多 ") +
+                    status.maximum +
+                    " 项"}
+            </div>
+          )}
           {!!status.paused.length && (
             <div className="pausedPicks" role="status">
               <div className="row">
@@ -282,14 +299,19 @@ function ChoicePanel({
                 )}
               </div>
               <small>
-                这些选项暂不计入角色。恢复「{status.source}
-                」的选择可重新生效，或移除后重选。
+                这些选项暂不计入角色。恢复{status.sourceLabels}
+                的选择可重新生效，或移除后重选。
               </small>
               {status.paused.map((id) => {
                 const name = options.find((r) => r.id === id)?.name;
                 return (
                   <div className="row" key={id}>
-                    <span>{name}</span>
+                    <span>
+                      {name}
+                      {status.blocked.has(id) && (
+                        <small>{status.blocked.get(id)}</small>
+                      )}
+                    </span>
                     <button
                       disabled={locked}
                       aria-label={"移除暂停项" + name}
@@ -312,11 +334,12 @@ function ChoicePanel({
               })}
             </div>
           )}
-          {(!status.paused.length || status.conflict) && !!pending && (
-            <small className="quotaPending" aria-live="polite">
-              {pending}
-            </small>
-          )}
+          {(!status.paused.length || status.conflict || exclusive?.conflict) &&
+            !!pending && (
+              <small className="quotaPending" aria-live="polite">
+                {pending}
+              </small>
+            )}
         </>
       )}
       {searchable && !review && (
@@ -335,12 +358,15 @@ function ChoicePanel({
         <small>选择「{status.source}」后显示相关选项。</small>
       )}
       <div className={searchable ? "optionScroll" : undefined}>
-        {!status
+        {!status || !field.groupBy
           ? rows.map(drawOption)
           : status.groups.map((g) => {
               const list = g.rows.flatMap((row) => byRow.get(row.id) ?? []);
               if (!list.length && (term || (searchable && review))) return null;
-              const next = list.find((v) => !status.active.has(v.row.id));
+              const next = list.find(
+                (v) =>
+                  !status.active.has(v.row.id) && !status.blocked.has(v.row.id),
+              );
               const reason = next && status.reason(next.row.id);
               return (
                 <div
