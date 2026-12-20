@@ -19,6 +19,13 @@ import {
   type RangeInputs,
 } from "./lookup";
 import { rollRange } from "./rollSet";
+import {
+  results,
+  compareFaces,
+  comparisonLabel,
+  pairSides,
+  type PairLookup,
+} from "../dicePair";
 import "./rollSet.css";
 import "./lookup.css";
 
@@ -61,6 +68,17 @@ function LookupEditor({
   const columns = table.columns.filter((c) => c.type === "integer");
   const [mode, setMode] = useState<Lookup["mode"]>(prior?.mode ?? "order");
   const [source, setSource] = useState(prior?.roll ?? "");
+  const [mapping, map] = useState<Pick<PairLookup, "first" | "tie" | "second">>(
+    () =>
+      prior?.mode === "compare"
+        ? { first: prior.first, tie: prior.tie, second: prior.second }
+        : {
+            first: rows[0]?.id ?? "",
+            tie: rows[1]?.id ?? "",
+            second: rows[2]?.id ?? "",
+          },
+  );
+  const [testPair, setTestPair] = useState(["", ""]);
   const [start, setStart] = useState(
     prior?.mode === "exact"
       ? prior.column
@@ -99,6 +117,11 @@ function LookupEditor({
   const dest = d.pages.find((pg) => pg.id === page);
   const rolls = rollRules(d.rules);
   const rule = rolls.find((r) => r.target === source);
+  const pairs = rolls.filter((r) => r.pair);
+  const sides = rule?.pair && pairSides(rule.expression);
+  const faces = testPair.map((n) => (n === "" ? 1 : Number(n)));
+  const pairOk =
+    !!sides && faces.every((n) => Number.isInteger(n) && n >= 1 && n <= sides);
   const sourceField = d.model.fields.find((f) => f.id === source);
   const expr = source ? (rule?.expression ?? "") : formula.trim();
   const { min, max, error: formulaError } = rollRange(expr);
@@ -129,17 +152,19 @@ function LookupEditor({
     : [];
   const sample = withKeys(table, added, data);
   const link: Lookup =
-    mode === "order"
-      ? { roll: source, mode }
-      : mode === "range"
-        ? {
-            roll: source,
-            mode,
-            from: create ? keys[0] : start,
-            to: create ? keys[1] : end,
-          }
-        : { roll: source, mode, column: create ? keys[0] : start };
-  const plan = lookupPlan(sample, link, expr);
+    mode === "compare"
+      ? { mode, roll: source, ...mapping }
+      : mode === "order"
+        ? { roll: source, mode }
+        : mode === "range"
+          ? {
+              roll: source,
+              mode,
+              from: create ? keys[0] : start,
+              to: create ? keys[1] : end,
+            }
+          : { roll: source, mode, column: create ? keys[0] : start };
+  const plan = lookupPlan(sample, link, expr, rule?.pair);
   const value = test === "" ? min : Number(test);
   const possible = test === "" || !!totals?.includes(value);
   const found =
@@ -297,10 +322,19 @@ function LookupEditor({
               onChange={(e) => {
                 setSource(e.target.value);
                 tryTotal("");
+                setTestPair(["", ""]);
               }}
             >
-              <option value="">＋ 新建骰点</option>
-              {rolls.map((r) => (
+              {mode !== "compare" ? (
+                <option value="">＋ 新建骰点</option>
+              ) : (
+                !rule?.pair && (
+                  <option value={source} disabled>
+                    选择标签双骰
+                  </option>
+                )
+              )}
+              {(mode === "compare" ? pairs : rolls).map((r) => (
                 <option key={r.target} value={r.target}>
                   {d.model.fields.find((f) => f.id === r.target)?.label ??
                     r.target}{" "}
@@ -313,15 +347,25 @@ function LookupEditor({
             匹配方式
             <select
               value={mode}
-              onChange={(e) => setMode(e.target.value as Lookup["mode"])}
+              onChange={(e) => {
+                const next = e.target.value as Lookup["mode"];
+                setMode(next);
+                if (next === "compare" && !rule?.pair)
+                  setSource(pairs[0]?.target ?? "");
+                tryTotal("");
+                setTestPair(["", ""]);
+              }}
             >
               <option value="order">按记录顺序</option>
               <option value="exact">按整数精确匹配</option>
               <option value="range">按整数区间匹配</option>
+              {(!!pairs.length || mode === "compare") && (
+                <option value="compare">按双骰比较结果</option>
+              )}
             </select>
           </label>
         </div>
-        {!source ? (
+        {!source && mode !== "compare" ? (
           <div className="lookupDice">
             <label>
               骰点公式
@@ -366,7 +410,89 @@ function LookupEditor({
             读取同页或更早页面的骰点。重掷后跟随采用的结果，无需再掷一次。
           </small>
         )}
-        {mode === "order" ? (
+        {mode === "compare" ? (
+          rule?.pair && (
+            <>
+              <div className="compareMap">
+                {results.map((key) => (
+                  <label key={key}>
+                    {comparisonLabel(rule.pair!, key)}
+                    <select
+                      aria-label={comparisonLabel(rule.pair!, key) + "对应记录"}
+                      value={
+                        rows.some((r) => r.id === mapping[key])
+                          ? mapping[key]
+                          : ""
+                      }
+                      onChange={(e) =>
+                        map({ ...mapping, [key]: e.target.value })
+                      }
+                    >
+                      <option value="">选择记录</option>
+                      {rows.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name}
+                          {rows.some(
+                            (r) => r.id !== row.id && r.name === row.name,
+                          )
+                            ? " · " + row.id
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <small>
+                比较两枚骰子的原始点数。可以让多种结果使用同一条记录，调整表格顺序不会改变对应关系。
+              </small>
+              <div className="lookupPreview">
+                <b>双骰试查</b>
+                <div className="lookupColumns">
+                  {[rule.pair.first, rule.pair.second].map((face, i) => (
+                    <label key={i}>
+                      {face.label}
+                      <input
+                        type="number"
+                        min={1}
+                        max={sides}
+                        value={testPair[i]}
+                        placeholder="1"
+                        aria-label={"试查" + face.label}
+                        onChange={(e) =>
+                          setTestPair(
+                            testPair.map((n, j) =>
+                              i === j ? e.target.value : n,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                <small role="status">
+                  {!pairOk
+                    ? "请填写 1 至 " + (sides ?? "有效面数") + " 的整数"
+                    : error
+                      ? "请完成比较设置"
+                      : faces.join(" + ") +
+                        " = " +
+                        (faces[0] + faces[1]) +
+                        " · " +
+                        comparisonLabel(
+                          rule.pair,
+                          compareFaces(faces[0], faces[1]),
+                        ) +
+                        " → " +
+                        rows.find(
+                          (r) =>
+                            r.id === mapping[compareFaces(faces[0], faces[1])],
+                        )?.name}
+                </small>
+              </div>
+            </>
+          )
+        ) : mode === "order" ? (
           <small>
             1 点取第一条可用记录，依次类推。调整顺序或归档会改变对应关系。
           </small>
@@ -412,7 +538,7 @@ function LookupEditor({
             )}
           </>
         )}
-        {rows.length > 0 && (
+        {rows.length > 0 && mode !== "compare" && (
           <div className="lookupPreview">
             <div className="row">
               <b>查表预览</b>

@@ -13,6 +13,7 @@ import { groupCatalog } from "./choiceGroups";
 import { exclusiveSlots, quotaPlan } from "./exclusions";
 import {
   budgetRange,
+  contributionRange,
   diceRange,
   eligible,
   limitFor,
@@ -83,9 +84,10 @@ export function thresholdRange(d: Definition, f: Selection, t: NumericTest) {
     high += affordable(pool, range.max, limitFor(pool, row.id, range.max));
   }
   for (const roll of rolls) {
-    if (roll.skill !== row.id) continue;
     try {
-      const { min, max } = diceRange(roll.expression);
+      const range = contributionRange(roll, row.id);
+      if (!range) continue;
+      const { min, max } = range;
       if (d.model.fields.find((r) => r.id === roll.target)?.required)
         low += min;
       high += max;

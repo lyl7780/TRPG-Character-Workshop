@@ -9,6 +9,35 @@
   grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr) auto;
   align-items: end;
 }
+.compareMap {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  margin: 12px 0;
+}
+.editor .compareMap label,
+.lookupEditor .lookupPreview .lookupColumns label {
+  display: block;
+  margin: 0;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.editor .lookupEditor .lookupPreview .lookupColumns input[type="number"] {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.editor .compareMap select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+@media (max-width: 540px) {
+  .compareMap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .lookupTableName,
 .lookupActions,
 .lookupLinks {
@@ -134,6 +163,20 @@
   color: #ffb291;
 }
 @media (max-width: 550px) {
+  .editor .lookupEditor footer .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  }
+  .editor .lookupEditor footer .space {
+    display: none;
+  }
+  .editor .lookupEditor footer small {
+    grid-column: 1/-1;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 12px;
+  }
   .lookupEditor .lookupColumns {
     grid-template-columns: minmax(0, 1fr);
   }

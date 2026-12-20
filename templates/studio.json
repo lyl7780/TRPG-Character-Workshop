@@ -2005,6 +2005,154 @@
       ]
     }
   },
+  "taggedDice": {
+    "name": "标签双骰",
+    "description": "晨光与暮色各掷一枚十二面骰。总和记入角色卡，比较两枚点数决定天象。重掷保留整组最高总和，同分保留较早的一组。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      },
+      {
+        "id": "pairTotal",
+        "type": "roll",
+        "label": "双骰总和",
+        "required": true
+      },
+      {
+        "id": "sign",
+        "type": "choice",
+        "label": "天象",
+        "table": "signs",
+        "required": true,
+        "lookup": {
+          "mode": "compare",
+          "roll": "pairTotal",
+          "first": "rise",
+          "tie": "balance",
+          "second": "fall"
+        }
+      }
+    ],
+    "tables": [
+      {
+        "id": "signs",
+        "kind": "records",
+        "name": "天象表",
+        "columns": [],
+        "rows": [
+          {
+            "id": "rise",
+            "name": "破晓",
+            "description": "晨光较高，专注 +1。"
+          },
+          {
+            "id": "balance",
+            "name": "交辉",
+            "description": "两枚点数相同，专注 +2。"
+          },
+          { "id": "fall", "name": "入夜", "description": "暮色较高，专注 +1。" }
+        ]
+      },
+      {
+        "id": "values",
+        "kind": "numbers",
+        "name": "观星记录",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "dawn",
+            "name": "晨光",
+            "base": 0,
+            "description": "第一枚骰的点数。"
+          },
+          {
+            "id": "dusk",
+            "name": "暮色",
+            "base": 0,
+            "description": "第二枚骰的点数。"
+          },
+          {
+            "id": "focus",
+            "name": "专注",
+            "base": 1,
+            "description": "由天象提供额外加值。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "twin",
+          "target": "pairTotal",
+          "expression": "2d12",
+          "rerolls": 1,
+          "keep": "highest",
+          "pair": {
+            "first": { "label": "晨光", "record": "dawn" },
+            "second": { "label": "暮色", "record": "dusk" }
+          }
+        }
+      ],
+      "pools": [],
+      "effects": [
+        { "field": "sign", "source": "rise", "target": "focus", "add": 1 },
+        { "field": "sign", "source": "balance", "target": "focus", "add": 2 },
+        { "field": "sign", "source": "fall", "target": "focus", "add": 1 }
+      ],
+      "validation": { "id": "required" }
+    },
+    "pages": [
+      {
+        "id": "sky",
+        "title": "观星",
+        "components": [
+          { "type": "input", "bind": "name" },
+          { "type": "roll", "bind": "pairTotal" },
+          { "type": "choice", "bind": "sign" }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对成果",
+        "components": [{ "type": "summary" }]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [{ "kind": "field", "source": "name" }]
+        },
+        {
+          "id": "omen",
+          "title": "观星结果",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            { "kind": "field", "source": "sign" },
+            { "kind": "field", "source": "pairTotal" }
+          ]
+        },
+        {
+          "id": "numbers",
+          "title": "骰面与专注",
+          "layout": "tiles",
+          "wide": true,
+          "items": [{ "kind": "table", "source": "values" }]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

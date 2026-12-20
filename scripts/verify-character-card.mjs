@@ -209,4 +209,26 @@ export async function checkCharacterCard(p) {
   await expect(p.locator(".characterCard")).toContainText(/察觉\s*4/);
   await press("编辑成卡展示");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 标签双骰");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("角色名", { exact: true }).fill("星禾");
+  await p.getByLabel("试跑骰点").selectOption("fixed");
+  await p.getByLabel("待用骰面").fill("7 7 11 3");
+  await press("掷骰");
+  await press("重掷");
+  await press("确认重掷");
+  await expect(p.locator(".pairDisplay")).toContainText("点数相同 · 合计 14");
+  await p.locator(".rollHistory summary").click();
+  await expect(p.locator(".pairedHistory")).toHaveText([
+    "晨光 7 · 暮色 7 · 点数相同",
+    "晨光 11 · 暮色 3 · 晨光较高",
+  ]);
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText(/天象\s*交辉/);
+  await expect(p.locator(".characterCard")).toContainText(/专注\s*3/);
+  await press("编辑成卡展示");
+  await press("返回工程列表");
 }

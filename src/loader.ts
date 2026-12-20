@@ -28,6 +28,7 @@ import { prerequisitesAllowed } from "./prerequisites";
 import { prerequisiteProblem } from "./prerequisiteChecks";
 import { thresholdsAllowed } from "./thresholds";
 import { thresholdProblem } from "./thresholdChecks";
+import { pairProblem, pairsAllowed, rollTargets } from "./dicePair";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -56,6 +57,8 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", exclusionsAllowed(d));
   ref("manifest", "specVersion", prerequisitesAllowed(d));
   ref("manifest", "specVersion", thresholdsAllowed(d));
+  ref("manifest", "specVersion", pairsAllowed(d));
+  ref("rules", "roll/pair", !r.inactiveRoll || !r.roll.pair);
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
   if (native) {
@@ -186,8 +189,10 @@ export function validate(d: Definition) {
     const path = i ? "extraRolls/" + (i - 1) : "roll";
     if (native || i || v.skill)
       ref("rules", path + "/target", field(v.target)?.type === "roll");
-    if (v.skill) {
-      ref("rules", path + "/skill", skill(v.skill));
+    const issue = pairProblem(d, v);
+    if (issue) throw Error("标签双骰 · " + issue);
+    if (rollTargets(v).length) {
+      if (v.skill) ref("rules", path + "/skill", skill(v.skill));
       ref(
         "rules",
         path + "/id",

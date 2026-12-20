@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { RollHistory } from "./RollPanel";
+import { PairDisplay } from "./PairDisplay";
 import { CharacterCard } from "./CharacterCard";
 import { filterInputs } from "./routes";
 import { visibleSections } from "./characterSheet";
@@ -282,7 +283,10 @@ export function Character({
   const pools = poolRules(m.rules).filter(
     (p) => !route || route.pools.includes(p.id),
   );
-  const roll = stats.length ? effectiveRoll(stats[0], d.rolls) : undefined;
+  const activeRollIds = new Set(stats.map((r) => r.id));
+  const records = d.rolls.filter((v) => activeRollIds.has(v.id));
+  const roll =
+    stats.length === 1 ? effectiveRoll(stats[0], records) : undefined;
   const name = characterName(d.snapshot);
   const nameSection = spotlight(titleField(m)?.id);
   return (
@@ -388,18 +392,22 @@ export function Character({
                 <strong>{roll?.total ?? "—"}</strong>
                 <small>{roll ? "已确认" : "未投掷"}</small>
               </div>
-              <div className="dieList">
-                {roll &&
-                  replayRoll(stats[0], roll)
-                    .groups.flatMap((g) => g.dice)
-                    .map((die, i) => (
-                      <b key={i}>
-                        {die.kept ? die.face : <del>{die.face}</del>}
-                      </b>
-                    ))}
-              </div>
-              <small>掷骰记录 · {d.rolls.length} 次</small>
-              <RollHistory rule={stats[0]} records={d.rolls} />
+              {stats[0].pair ? (
+                <PairDisplay pair={stats[0].pair} record={roll} />
+              ) : (
+                <div className="dieList">
+                  {roll &&
+                    replayRoll(stats[0], roll)
+                      .groups.flatMap((g) => g.dice)
+                      .map((die, i) => (
+                        <b key={i}>
+                          {die.kept ? die.face : <del>{die.face}</del>}
+                        </b>
+                      ))}
+                </div>
+              )}
+              <small>掷骰记录 · {records.length} 次</small>
+              <RollHistory rule={stats[0]} records={records} />
             </section>
           )}
           {stats.length > 1 && (
@@ -420,14 +428,16 @@ export function Character({
                     <small>
                       {r.expression}
                       {chosen &&
+                        !r.pair &&
                         originalDice.test(r.expression) &&
                         " · " + chosen.faces.join(" + ")}
                     </small>
+                    {r.pair && <PairDisplay pair={r.pair} record={chosen} />}
                     <RollHistory rule={r} records={records} />
                   </div>
                 );
               })}
-              <small>掷骰记录 · {d.rolls.length} 次</small>
+              <small>掷骰记录 · {records.length} 次</small>
             </section>
           )}
           {skill && (
@@ -495,10 +505,19 @@ export function Character({
                   {skill.sources.map((source, i) => (
                     <div key={i}>
                       <dt>
-                        {sourceName(m, source.source, source.field)} ·{" "}
+                        {sourceName(
+                          m,
+                          source.source,
+                          source.field,
+                          source.target,
+                        )}{" "}
+                        ·{" "}
                         {source.field || legacyOption(m, source.source)
                           ? "选项修正"
-                          : stats.some((r) => r.skill && r.id === source.source)
+                          : stats.some(
+                                (r) =>
+                                  (r.skill || r.pair) && r.id === source.source,
+                              )
                             ? "骰点"
                             : "条件加值"}
                         {source.read && (

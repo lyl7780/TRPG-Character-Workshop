@@ -41,12 +41,17 @@ const component = T.Union([
 ]);
 const binding = { field: text, source: id, readOnly: T.Optional(T.Boolean()) };
 const common = { id, label: text, required: T.Boolean() };
+const taggedDie = obj({
+  label: T.String({ minLength: 1, maxLength: 32 }),
+  record: T.Optional(id),
+});
 const rollProps = {
   id,
   target: id,
   expression: T.String({ minLength: 1, maxLength: 64 }),
   rerolls: T.Optional(T.Integer({ minimum: 0, maximum: 20 })),
   keep: T.Optional(T.Literal("highest")),
+  pair: T.Optional(obj({ first: taggedDie, second: taggedDie })),
 };
 const rollRule = obj({ ...rollProps, skill: T.Optional(id) });
 const specVersions = [
@@ -66,6 +71,7 @@ const specVersions = [
   "0.2.12",
   "0.2.13",
   "0.2.14",
+  "0.2.15",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -206,6 +212,7 @@ const column = obj({
   table: T.Optional(id),
 });
 const lookup = T.Union([
+  obj({ roll: id, mode: T.Literal("compare"), first: id, tie: id, second: id }),
   obj({ roll: id, mode: T.Literal("order") }),
   obj({ roll: id, mode: T.Literal("exact"), column: id }),
   obj({ roll: id, mode: T.Literal("range"), from: id, to: id }),

@@ -448,7 +448,7 @@ function RollEditor(props: Props & { heading: string; close: () => void }) {
                   已绑定掷骰 · {bound.length} 项，添加时自动跳过
                 </summary>
                 {bound.map(({ row, rule, label, page: placed }) => (
-                  <div className="row" key={rule.target}>
+                  <div className="row" key={rule.target + ":" + row.id}>
                     <span>
                       {table ? row.name : numericLabel(d, row.id)} ·{" "}
                       {rule.expression}

@@ -71,17 +71,23 @@ function LookupResult({ ws, field }: { ws: Workspace; field: Selection }) {
       <div className="row">
         <Dices size={17} />
         <b>{field.label}</b>
-        <small>掷骰查表</small>
+        <small>
+          {field.lookup?.mode === "compare" ? "双骰比较" : "掷骰查表"}
+        </small>
       </div>
       <div aria-live="polite">
         {match ? (
           <>
             <strong>{match.row.name}</strong>
             <small>
-              {source.label} {match.total} · {table.name} ·{" "}
-              {match.min === match.max
-                ? match.min + " 点"
-                : match.min + " 至 " + match.max + " 点"}
+              {match.comparison ?? (
+                <>
+                  {source.label} {match.total} · {table.name} ·{" "}
+                  {match.min === match.max
+                    ? match.min + " 点"
+                    : match.min + " 至 " + match.max + " 点"}
+                </>
+              )}
             </small>
             {match.row.description && <p>{match.row.description}</p>}
             {cells.length > 0 && (

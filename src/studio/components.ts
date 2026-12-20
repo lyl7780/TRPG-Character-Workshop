@@ -1,5 +1,6 @@
 import { bindTable } from "./records";
 import { cardUses } from "./cardDesign";
+import { dieKeys } from "../dicePair";
 import type { Definition, Page } from "../contracts";
 import { poolRules, rollRules } from "../mechanics";
 import { budgetLinks } from "../settlement";
@@ -205,7 +206,12 @@ export function createRollSet(
   }
 }
 export function removeSkillReferences(d: Definition, id: string) {
-  for (const r of rollRules(d.rules)) if (r.skill === id) delete r.skill;
+  for (const r of rollRules(d.rules)) {
+    if (r.skill === id) delete r.skill;
+    if (r.pair)
+      for (const side of dieKeys)
+        if (r.pair[side].record === id) delete r.pair[side].record;
+  }
   for (const p of [d.rules.pool, ...(d.rules.extraPools ?? [])])
     if (p.targets) p.targets = p.targets.filter((t) => t.skill !== id);
 }

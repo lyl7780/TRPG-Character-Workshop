@@ -7,6 +7,7 @@ import { usesSource } from "./formula";
 import { calculate } from "./projection";
 import { matchesNumber, numericValue, testLabel } from "./conditionValues";
 import type { InputState } from "./routes";
+import { rollTargets } from "./dicePair";
 
 export type Threshold = NonNullable<Selection["thresholds"]>[number];
 export type ThresholdField = Selection & { thresholds: Threshold[] };
@@ -44,7 +45,8 @@ export function numberInputs(
     visited.add(id);
     for (const e of d.rules.effects)
       if (e.target === id && e.field) fields.add(e.field);
-    for (const r of rolls) if (r.skill === id) fields.add(r.target);
+    for (const r of rolls)
+      if (rollTargets(r).includes(id)) fields.add(r.target);
     for (const p of accounts) if (eligible(d, p, id)) addPool(p.id);
     for (const r of d.rules.modifiers ?? []) {
       if (r.target !== id || r.selected?.field === f.id) continue;

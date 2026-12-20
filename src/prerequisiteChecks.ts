@@ -17,6 +17,7 @@ import { groupCatalog } from "./choiceGroups";
 import { exclusiveSlots, quotaPlan } from "./exclusions";
 import { lookupPlan } from "./lookup";
 import { possibleTotals } from "./dice";
+import { results } from "./dicePair";
 import { rollRules } from "./mechanics";
 
 // Reject contradictions local to a row. When the source itself has a
@@ -195,8 +196,25 @@ function singleSourceProblem(d: Definition, f: Selection) {
   if (d.flows.nodes.some((n) => n.type === "branch")) return "";
   const roll = rollRules(d.rules).find((r) => r.target === source.lookup!.roll);
   if (!roll) return "";
-  const plan = lookupPlan(table, source.lookup, roll.expression);
+  const plan = lookupPlan(table, source.lookup, roll.expression, roll.pair);
   if (plan.error) return "";
+  if (source.lookup.mode === "compare") {
+    const link = source.lookup;
+    for (const key of results) {
+      const id = link[key];
+      if (!possible([id]))
+        return (
+          "「" +
+          f.label +
+          "」在「" +
+          source.label +
+          "」比较结果为「" +
+          (table.rows.find((r) => r.id === id)?.name ?? id) +
+          "」时无法选满，请检查前置条件和名额"
+        );
+    }
+    return "";
+  }
   let outcomes: number[];
   try {
     outcomes = possibleTotals(roll.expression);

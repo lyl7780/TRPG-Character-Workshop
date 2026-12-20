@@ -178,7 +178,7 @@ export function Allocation({
               {x.sources.map((e, j) => (
                 <span key={j}>
                   {" "}
-                  ＋ {sourceName(m, e.source, e.field)} {e.add}
+                  ＋ {sourceName(m, e.source, e.field, e.target)} {e.add}
                   {e.read && (
                     <>
                       （{numericLabel(m, e.read.record)} {e.read.value}）

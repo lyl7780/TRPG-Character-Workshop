@@ -471,7 +471,12 @@ export function Pages({
                       <ChoiceSettings p={p} change={change} id={c.bind} />
                     )}
                     {c.type === "roll" && (
-                      <RollSettings p={p} change={change} id={c.bind} />
+                      <RollSettings
+                        p={p}
+                        change={change}
+                        id={c.bind}
+                        pageId={page.id}
+                      />
                     )}
                     {page.columns === 2 && c.type === "input" && (
                       <label className="studioCheck">

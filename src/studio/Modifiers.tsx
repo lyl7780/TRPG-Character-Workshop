@@ -1,5 +1,6 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 import { useState } from "react";
+import { contribution, dieKeys, pairSides } from "../dicePair";
 import { affordable, costTo, spendable, usesPaid } from "../pricing";
 import { Calculator, Plus, Trash2 } from "lucide-react";
 import {
@@ -55,6 +56,7 @@ function RuleEditor({
   const rule = rules.modifiers![index];
   const skill = numbers.find((s) => s.id === rule.target);
   const [roll, setRoll] = useState(12);
+  const [testFaces, setFaces] = useState([6, 6]);
   const [funding, fund] = useState<Record<string, number>>({});
   const [jointSpent, setJointSpent] = useState(0);
   const [spent, setSpent] = useState(2);
@@ -81,6 +83,13 @@ function RuleEditor({
   const rolls = rollRules(rules);
   const source = rolls.find((v) => v.target === rule.rollTarget) ?? rules.roll;
   const rollMax = rolls.length ? rollMaximum(source.expression) : 0;
+  const sides = (source.pair && pairSides(source.expression)) || 0;
+  const faces = testFaces.map((n) => Math.min(n, sides));
+  const previewRoll = source.pair
+    ? faces.includes(0)
+      ? 0
+      : faces[0] + faces[1]
+    : Math.min(roll, rollMax);
   const link = configured?.budgetRoll;
   const payers = pools.filter((v) =>
     configured?.jointCosts?.some((c) => c.pool === v.id),
@@ -97,7 +106,7 @@ function RuleEditor({
       const label =
         p.def.model.fields.find((f) => f.id === r.target)?.label ?? r.target;
       const same = r.target === source.target;
-      const total = Math.min(max, same ? roll : (funding[r.id] ?? 12));
+      const total = Math.min(max, same ? previewRoll : (funding[r.id] ?? 12));
       return { id: r.id, faces: [], label, max, same, total };
     });
   const drawn = simulated.filter((v) => v.total || !v.max);
@@ -146,7 +155,7 @@ function RuleEditor({
     .reduce((n, e) => n + e.add, 0);
   const inputs: Inputs = {
     source: linkedValue,
-    roll: Math.min(roll, rollMax),
+    roll: previewRoll,
     base: skill?.base ?? 0,
     spent: points,
     paid,
@@ -186,7 +195,11 @@ function RuleEditor({
   if (rules.effects.some((e) => e.target === rule.target))
     available.push("bonus");
   const testKeys = new Set([test]);
-  const rolled = source.skill === rule.target ? inputs.roll : 0;
+  const rolled = contribution(
+    source,
+    { id: source.id, faces: previewRoll ? faces : [0, 0], total: previewRoll },
+    rule.target,
+  );
   function patch(fields: Partial<Modifier>) {
     change((next) => {
       const item = next.def.rules.modifiers![index];
@@ -209,7 +222,8 @@ function RuleEditor({
       return (
         <output>
           {add === undefined ? "未触发" : "触发 " + (add >= 0 ? "+" : "") + add}{" "}
-          · {skill.name} {skill.base + points + bonus + rolled + (add ?? 0)}
+          · {skill.name}{" "}
+          {skill.base + points + bonus + (rolled ?? 0) + (add ?? 0)}
         </output>
       );
     } catch (e) {
@@ -411,21 +425,48 @@ function RuleEditor({
               ))}
             </select>
           </label>
-          <label>
-            模拟骰点
-            <input
-              type="number"
-              disabled={!rollMax}
-              value={inputs.roll}
-              min={0}
-              max={rollMax}
-              onChange={(e) =>
-                setRoll(
-                  Math.max(0, Math.min(rollMax, Math.round(+e.target.value))),
-                )
-              }
-            />
-          </label>
+          {source.pair ? (
+            dieKeys.map((key, i) => (
+              <label key={key}>
+                模拟{source.pair![key].label}
+                <input
+                  type="number"
+                  min={0}
+                  max={sides}
+                  value={faces[i]}
+                  disabled={!sides}
+                  onChange={(e) =>
+                    setFaces(
+                      faces.map((n, j) =>
+                        i === j
+                          ? Math.max(
+                              0,
+                              Math.min(sides, Math.round(+e.target.value)),
+                            )
+                          : n,
+                      ),
+                    )
+                  }
+                />
+              </label>
+            ))
+          ) : (
+            <label>
+              模拟骰点
+              <input
+                type="number"
+                disabled={!rollMax}
+                value={inputs.roll}
+                min={0}
+                max={rollMax}
+                onChange={(e) =>
+                  setRoll(
+                    Math.max(0, Math.min(rollMax, Math.round(+e.target.value))),
+                  )
+                }
+              />
+            </label>
+          )}
           {simulated
             .filter((v) => !v.same)
             .map((v) => (
@@ -505,7 +546,8 @@ function RuleEditor({
         </div>
         <small>
           基础 {skill?.base} · 选项加值 {bonus}
-          {source.skill === rule.target && rolls.length > 0 && (
+          {source.pair && <> · 双骰总和 {previewRoll}（任一项为 0 表示未掷）</>}
+          {rolled !== undefined && rolls.length > 0 && (
             <> · 绑定骰点 {rolled}</>
           )}
           {pool?.pricing && (

@@ -1,0 +1,137 @@
+.pairAction,
+.pairSource {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.pairAction small {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.editor .pairAction button {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 10px;
+  color: var(--gold);
+}
+.pairSource > div {
+  flex: 1;
+  min-width: 0;
+}
+.pairSource b,
+.pairLinks b,
+.pairSample .row b {
+  color: var(--gold);
+}
+.editor .pairSource label {
+  margin: 0;
+  width: 100px;
+}
+.pairSlots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.pairSlots > div {
+  min-width: 0;
+  background: #18263a;
+  border: 1px solid #375370;
+  padding: 12px;
+  border-radius: 10px;
+}
+.pairSlots > div + div {
+  background: #152729;
+  border-color: #34544d;
+}
+.editor .pairSlots label {
+  margin: 0;
+  min-width: 0;
+}
+.editor .pairSlots label + label {
+  margin-top: 10px;
+}
+.editor .pairEditor input,
+.editor .pairEditor select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.editor .pairEditor .pairAdd,
+.pairLinks {
+  margin: 16px 0 6px;
+}
+.pairSample {
+  padding: 12px;
+  margin-top: 13px;
+  background: #111722;
+  border-radius: 10px;
+  border: 1px solid var(--studioLine);
+}
+.pairSample .row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.editor .pairSample label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 0;
+}
+.editor .pairSample input[type="number"] {
+  margin: 0;
+  width: 76px;
+  min-height: 30px;
+  padding: 5px 7px;
+}
+.editor .pairEditor .batchActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.editor .pairEditor .batchActions small {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 550px) {
+  .pairSlots {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .pairSample .row b {
+    flex-basis: 100%;
+  }
+  .pairSample .row .space {
+    display: none;
+  }
+  .editor .pairSample input[type="number"] {
+    width: 60px;
+  }
+  .editor .pairSample label {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .editor .pairEditor .batchActions {
+    grid-template-columns: 1fr 1.65fr;
+  }
+  .editor .pairEditor .batchActions small {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .editor .pairEditor .formPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 525px) {
+  .rollSet.pairEditor[open] {
+    overflow: auto;
+  }
+  .pairEditor .rollSetBody {
+    overflow: visible;
+  }
+}

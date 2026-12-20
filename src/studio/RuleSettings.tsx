@@ -54,6 +54,8 @@ import { GroupButton } from "./GroupEditor";
 import { PrerequisiteButton } from "./PrerequisiteEditor";
 import { ThresholdButton } from "./ThresholdEditor";
 import { ExclusiveButton } from "./ExclusiveEditor";
+import { PairButton } from "./PairEditor";
+import { faceFor } from "../dicePair";
 
 type Props = { p: Project; change: Change; id: string };
 const numeric = (value: string, max = 10000) =>
@@ -237,11 +239,13 @@ export function ChoiceSettings({ p, change, id }: Props) {
                 {d.model.fields.find((v) => v.id === f.lookup?.roll)?.label ??
                   "骰点已失效"}
                 」，
-                {f.lookup.mode === "order"
-                  ? "按记录顺序"
-                  : f.lookup.mode === "exact"
-                    ? "按整数精确匹配"
-                    : "按整数区间匹配"}
+                {f.lookup.mode === "compare"
+                  ? "按双骰比较结果"
+                  : f.lookup.mode === "order"
+                    ? "按记录顺序"
+                    : f.lookup.mode === "exact"
+                      ? "按整数精确匹配"
+                      : "按整数区间匹配"}
                 。切回手动选择后可更换来源表。
               </small>
             </>
@@ -387,7 +391,12 @@ function DiceHint({ expression }: { expression: string }) {
     return <small role="alert">骰点公式有误 · {(e as Error).message}</small>;
   }
 }
-export function RollSettings({ p, change, id }: Props) {
+export function RollSettings({
+  p,
+  change,
+  id,
+  pageId,
+}: Props & { pageId?: string }) {
   const { rules } = p.def;
   const rule = rollRules(rules).find((r) => r.target === id);
   if (!rule) return <small role="alert">找不到此字段的掷骰设置。</small>;
@@ -415,6 +424,8 @@ export function RollSettings({ p, change, id }: Props) {
           骰点公式
           <input
             value={rule.expression}
+            readOnly={!!rule.pair}
+            title={rule.pair ? "使用「编辑标签双骰」更改面数" : undefined}
             maxLength={64}
             spellCheck={false}
             onChange={(e) =>
@@ -441,10 +452,11 @@ export function RollSettings({ p, change, id }: Props) {
           />
         </label>
       </div>
-      <DiceHint expression={rule.expression} />
+      {!rule.pair && <DiceHint expression={rule.expression} />}
+      <PairButton p={p} rule={rule} change={change} pageId={pageId} />
       <div className="formPair">
         <label>
-          结果加到数值项
+          {rule.pair ? "双骰总和加到数值项" : "结果加到数值项"}
           <select
             value={rule.skill ?? ""}
             disabled={
@@ -459,8 +471,9 @@ export function RollSettings({ p, change, id }: Props) {
           >
             <option value="">只记录此字段</option>
             {numericRows(p.def).map((s) => (
-              <option key={s.id} value={s.id}>
+              <option key={s.id} value={s.id} disabled={!!faceFor(rule, s.id)}>
                 {numericLabel(p.def, s.id)}
+                {faceFor(rule, s.id) ? "（已绑定单骰）" : ""}
               </option>
             ))}
           </select>
@@ -478,7 +491,9 @@ export function RollSettings({ p, change, id }: Props) {
             }
           >
             <option value="latest">使用最新结果</option>
-            <option value="highest">保留最高结果</option>
+            <option value="highest">
+              {rule.pair ? "保留最高总和" : "保留最高结果"}
+            </option>
           </select>
         </label>
       </div>

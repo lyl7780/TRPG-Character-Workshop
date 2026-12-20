@@ -40,6 +40,7 @@ import { prerequisitesAllowed } from "../prerequisites";
 import { prerequisiteProblem } from "../prerequisiteChecks";
 import { thresholdsAllowed } from "../thresholds";
 import { thresholdProblem } from "../thresholdChecks";
+import { pairProblem, pairsAllowed } from "../dicePair";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -427,6 +428,11 @@ export function inspectProject(d: Definition): ProjectIssue[] {
   for (const r of rollRules(d.rules)) {
     try {
       diceRange(r.expression);
+      const issue = pairProblem(d, r);
+      if (issue)
+        note("标签双骰 · " + issue, "计算与条件", {
+          anchor: "roll:" + r.target,
+        });
     } catch (e) {
       const label = d.model.fields.find(
         (field) => field.id === r.target,
@@ -719,6 +725,8 @@ export function packProject(p: Project) {
     !exclusionsAllowed(def) ||
     !prerequisitesAllowed(def) ||
     !thresholdsAllowed(def) ||
+    !pairsAllowed(def) ||
+    (def.rules.inactiveRoll && !!def.rules.roll.pair) ||
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
     (def.rules.inactivePool &&
@@ -778,6 +786,9 @@ export function unpackProject(data: Uint8Array): Project {
   if (!exclusionsAllowed(def)) throw Error("多选互斥组需要规约 0.2.12");
   if (!prerequisitesAllowed(def)) throw Error("选择前置条件需要规约 0.2.13");
   if (!thresholdsAllowed(def)) throw Error("数值门槛需要规约 0.2.14");
+  if (!pairsAllowed(def)) throw Error("标签双骰需要规约 0.2.15");
+  if (def.rules.inactiveRoll && def.rules.roll.pair)
+    throw Error("已停用的掷骰不能保留标签双骰");
   if (!referencesAllowed(def))
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
   if (!budgetsAllowed(def))

@@ -19,7 +19,13 @@ type Step = {
   action: Action;
   path: string[];
   draws: { sides: number; face: number }[];
-  groups: { id: string; target: string; record?: string; count: number }[];
+  groups: {
+    id: string;
+    target: string;
+    record?: string;
+    pair?: (string | undefined)[];
+    count: number;
+  }[];
   mode: TestMode;
 };
 export type Trial = {
@@ -149,6 +155,9 @@ function apply(
       id: r.id,
       target: rule.target,
       record: rule.skill,
+      ...(rule.pair
+        ? { pair: [rule.pair.first.record, rule.pair.second.record] }
+        : {}),
       count: r.faces.length,
     };
   });

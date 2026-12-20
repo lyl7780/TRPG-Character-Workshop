@@ -1,4 +1,5 @@
 import { numericRows, optionsFor, legacyOption } from "./data";
+import { faceFor, pairSides, rollTargets } from "./dicePair";
 import { supports, type Definition, type Page } from "./contracts";
 import {
   firstUnspendable,
@@ -51,7 +52,7 @@ export function pageRolls(
   const tables = (d.tables.collections ?? []).flatMap((t) => {
     if (t.kind !== "numbers") return [];
     const ids = new Set(t.rows.filter((s) => !s.archived).map((s) => s.id));
-    const items = rolls.filter((r) => r.skill && ids.has(r.skill));
+    const items = rolls.filter((r) => rollTargets(r).some((id) => ids.has(id)));
     return items.length
       ? [
           {
@@ -85,6 +86,13 @@ export function diceRange(expression: string) {
   return { min, max };
 }
 
+export function contributionRange(rule: RollRule, target: string) {
+  if (rule.skill === target) return diceRange(rule.expression);
+  if (!faceFor(rule, target)) return;
+  const max = pairSides(rule.expression);
+  if (!max) throw Error("标签双骰公式无效");
+  return { min: 1, max };
+}
 export function drawRoll(rule: RollRule, random: Roller): RollRecord {
   const result = evaluateDice(rule.expression, random);
   return {
@@ -526,7 +534,12 @@ function sharedPoolProblem(def: Definition, pool: Pool) {
   return "";
 }
 
-export function sourceName(def: Definition, id: string, field?: string) {
+export function sourceName(
+  def: Definition,
+  id: string,
+  field?: string,
+  target?: string,
+) {
   if (field) {
     const label = def.model.fields.find((f) => f.id === field)?.label ?? field;
     return (
@@ -539,6 +552,11 @@ export function sourceName(def: Definition, id: string, field?: string) {
     legacyOption(def, id)?.name ??
     def.rules.modifiers?.find((r) => r.id === id)?.label;
   if (name) return name;
-  const roll = rollRules(def.rules).find((r) => r.skill && r.id === id);
-  return def.model.fields.find((f) => f.id === roll?.target)?.label ?? id;
+  const roll = rollRules(def.rules).find(
+    (r) => r.id === id && rollTargets(r).length,
+  );
+  const base = def.model.fields.find((f) => f.id === roll?.target)?.label ?? id;
+  if (!roll?.pair || !target) return base;
+  const side = faceFor(roll, target);
+  return base + " · " + (side ? roll.pair[side].label : "双骰总和");
 }

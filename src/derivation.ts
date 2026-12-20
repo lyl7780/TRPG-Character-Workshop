@@ -7,7 +7,7 @@ import {
   rollRules,
   eligible,
   limitFor,
-  diceRange,
+  contributionRange,
 } from "./mechanics";
 
 export function referencesAllowed(d: Definition) {
@@ -70,8 +70,7 @@ export function modifierPlan(d: Definition, rows = numericRows(d)) {
     let limit = records.get(id)!.base;
     for (const e of d.rules.effects)
       if (e.target === id) limit += Math.abs(e.add);
-    for (const r of rolls)
-      if (r.skill === id) limit += diceRange(r.expression).max;
+    for (const r of rolls) limit += contributionRange(r, id)?.max ?? 0;
     for (const p of pools)
       if (eligible(d, p, id))
         limit += limitFor(p, id, budgetRange(d.rules, p).max);

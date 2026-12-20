@@ -1,0 +1,59 @@
+.pairDisplay {
+  min-width: 0;
+  text-align: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.pairFaces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  color: var(--dim);
+}
+.pairFaces > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  padding: 10px 7px;
+  border: 1px solid #385371;
+  background: #15283e;
+  color: #b7dafe;
+  border-radius: 10px;
+  min-width: 0;
+  min-height: 100%;
+}
+.pairFaces > div:last-of-type {
+  border-color: #37645c;
+  background: #152f30;
+  color: #ace3d4;
+}
+.pairFaces > div[data-winner="true"] {
+  border-color: var(--gold);
+}
+.pairFaces span {
+  min-width: 0;
+}
+.pairFaces b {
+  font-size: 22px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.pairDisplay > small {
+  display: block;
+  color: var(--gold);
+  margin-top: 7px;
+  font-size: 14px;
+}
+.statRecord .pairDisplay,
+.rollBox .pairDisplay {
+  margin: 12px 0;
+}
+.rollHistory .pairedHistory {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1 1 170px;
+  line-height: 1.5;
+}

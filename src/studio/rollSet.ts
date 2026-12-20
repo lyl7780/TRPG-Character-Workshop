@@ -1,15 +1,16 @@
 import type { Definition, Page } from "../contracts";
 import { numericRows } from "../data";
+import { rollTargets } from "../dicePair";
 import { diceRange, rollRules } from "../mechanics";
 import { addNode, connect, type Project } from "./project";
 
 export function rollChoices(d: Definition, table?: string) {
   const rows = numericRows(d, table);
   const rules = rollRules(d.rules);
-  const taken = new Set(rules.map((r) => r.skill));
+  const taken = new Set(rules.flatMap(rollTargets));
   const bound = rows.flatMap((row) =>
     rules
-      .filter((r) => r.skill === row.id)
+      .filter((r) => rollTargets(r).includes(row.id))
       .map((rule) => ({
         row,
         rule,

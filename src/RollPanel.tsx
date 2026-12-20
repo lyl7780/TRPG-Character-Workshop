@@ -8,6 +8,8 @@ import {
   type RollRule,
 } from "./mechanics";
 import type { Action } from "./engine";
+import { describePair } from "./dicePair";
+import { PairDisplay } from "./PairDisplay";
 
 export function RollHistory({
   rule,
@@ -16,7 +18,10 @@ export function RollHistory({
   rule: RollRule;
   records: RollRecord[];
 }) {
-  if (!records.length || (!rule.rerolls && originalDice.test(rule.expression)))
+  if (
+    !records.length ||
+    (!rule.pair && !rule.rerolls && originalDice.test(rule.expression))
+  )
     return null;
   const chosen = effectiveRoll(rule, records);
   return (
@@ -30,21 +35,25 @@ export function RollHistory({
               {i ? "重掷 " + i : "首掷"}
               {v === chosen && <b> · 采用</b>}
             </span>
-            <div>
-              {groups.map((g, j) => (
-                <span key={j} className="faceGroup">
-                  {g.dice.map((die, k) =>
-                    die.kept ? (
-                      <b key={k}>{die.face}</b>
-                    ) : (
-                      <del key={k} title="未计入">
-                        {die.face}
-                      </del>
-                    ),
-                  )}
-                </span>
-              ))}
-            </div>
+            {rule.pair ? (
+              <div className="pairedHistory">{describePair(rule.pair, v)}</div>
+            ) : (
+              <div>
+                {groups.map((g, j) => (
+                  <span key={j} className="faceGroup">
+                    {g.dice.map((die, k) =>
+                      die.kept ? (
+                        <b key={k}>{die.face}</b>
+                      ) : (
+                        <del key={k} title="未计入">
+                          {die.face}
+                        </del>
+                      ),
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
             <strong>{v.total}</strong>
           </div>
         );
@@ -90,7 +99,8 @@ export function RollPanel({
         <span className="space" />
         {result ? (
           <strong aria-live="polite">
-            {originalDice.test(rule.expression) &&
+            {!rule.pair &&
+              originalDice.test(rule.expression) &&
               result.faces.join(" + ") + " = "}
             {result.total}
           </strong>
@@ -109,6 +119,7 @@ export function RollPanel({
           </button>
         )}
       </div>
+      {rule.pair && <PairDisplay pair={rule.pair} record={result} />}
       <small className="rollNote">
         {skill && (
           <span>
@@ -125,7 +136,13 @@ export function RollPanel({
         {rule.rerolls
           ? editing && result
             ? "正式角色已锁定"
-            : (rule.keep === "highest" ? "保留最高结果" : "使用最新结果") +
+            : (rule.pair
+                ? rule.keep === "highest"
+                  ? "保留最高总和，同分保留较早的一组"
+                  : "两枚一起重掷，使用最新一组"
+                : rule.keep === "highest"
+                  ? "保留最高结果"
+                  : "使用最新结果") +
               " · " +
               (left > 0
                 ? "可重掷 " + Math.min(left, rule.rerolls) + " 次"
@@ -153,9 +170,13 @@ export function RollPanel({
           aria-label={"确认重掷" + label}
         >
           <span>
-            {rule.keep === "highest"
-              ? "消耗 1 次，保留较高结果。"
-              : "消耗 1 次，新结果将替代当前值。"}
+            {rule.pair
+              ? rule.keep === "highest"
+                ? "消耗 1 次，同时重掷两枚。仅总和更高时整组替换。"
+                : "消耗 1 次，同时重掷两枚并替换整组结果。"
+              : rule.keep === "highest"
+                ? "消耗 1 次，保留较高结果。"
+                : "消耗 1 次，新结果将替代当前值。"}
           </span>
           <button disabled={locked} onClick={() => ask(false)}>
             取消

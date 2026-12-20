@@ -1,4 +1,5 @@
 export type Roller = (sides: number) => number;
+export const maxDieSides = 1000;
 export type Die = { face: number; kept: boolean; extra: boolean };
 export type Group = { text: string; dice: Die[]; subtotal: number };
 export type DiceRecord = { expression: string; total: number; groups: Group[] };
@@ -78,7 +79,8 @@ function parseDice(expression: string) {
     requested += count;
     if (count < 1 || requested > 100)
       fail("每次最多投 100 枚，数量至少为 1", at);
-    if (sides < 2 || sides > 1000) fail("骰面应为 2 到 1000", at);
+    if (sides < 2 || sides > maxDieSides)
+      fail("骰面应为 2 到 " + maxDieSides, at);
     if (keep < 1 || keep > count) fail("保留数量不在骰组范围内", at);
     return {
       type: "group",

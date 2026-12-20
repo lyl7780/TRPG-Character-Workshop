@@ -4,6 +4,8 @@ import { optionKey, numericRows, selectedValue, selectionKeys } from "./data";
 import { modifierPlan } from "./derivation";
 import { balance, effectiveRoll, poolRules, rollRules } from "./mechanics";
 import { account, paidFrom } from "./settlement";
+import { contribution } from "./dicePair";
+import type { RollRecord } from "./mechanics";
 
 // Pure projection of an already resolved input set. Calling it never rolls,
 // changes choices or filters the path. Eligibility and the character use the
@@ -20,12 +22,12 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     labels.set(field.id, label);
     if (m.tables.collections && label !== undefined) values[field.id] = label;
   }
-  const results = new Map<string, number>();
+  const results = new Map<string, RollRecord>();
   for (const rule of rolls) {
     const chosen = effectiveRoll(rule, d.rolls);
     if (chosen) {
       values[rule.target] = chosen.total;
-      results.set(rule.target, chosen.total);
+      results.set(rule.target, chosen);
     }
   }
   const selected = selectionKeys(m, d);
@@ -62,8 +64,9 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     const bonus = sources.reduce((n, e) => n + e.add, 0);
     for (const rule of rolls) {
       const rolled = results.get(rule.target);
-      if (rule.skill === s.id && typeof rolled === "number")
-        sources.push({ source: rule.id, target: s.id, add: rolled });
+      const add = rolled && contribution(rule, rolled, s.id);
+      if (add !== undefined)
+        sources.push({ source: rule.id, target: s.id, add });
     }
     for (const { rule, read, evaluate } of steps) {
       const poolId = rule.pool ?? rules.pool.id;
@@ -93,7 +96,7 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
         spent: ranks,
         paid: pool ? paidFrom(rules, d, pool, s.id) : 0,
         remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
-        roll: results.get(rule.rollTarget ?? rules.roll.target) ?? 0,
+        roll: results.get(rule.rollTarget ?? rules.roll.target)?.total ?? 0,
       };
       const add = evaluate(context, selected);
       if (add !== undefined)

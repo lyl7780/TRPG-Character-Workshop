@@ -67,6 +67,8 @@ export function installLookup(
   },
 ): Destination {
   const d = p.def;
+  if (config.link.mode === "compare" && !config.link.roll)
+    throw Error("请先设置标签双骰");
   if (config.field && selection(d, config.field)?.groupBy)
     throw Error("请先解除联动与名额");
   if (config.field && selection(d, config.field)?.exclusive)
@@ -120,6 +122,6 @@ export function installLookup(
   delete choice.minSelections;
   delete choice.maxSelections;
   choice.lookup = link;
-  requireSpec(d, "0.2.9");
+  requireSpec(d, link.mode === "compare" ? "0.2.15" : "0.2.9");
   return { panel: "页面布局", page: dest.id, anchor: "field:" + field };
 }

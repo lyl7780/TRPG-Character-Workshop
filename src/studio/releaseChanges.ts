@@ -49,6 +49,7 @@ const fields: Record<string, string> = {
   columns: "列设置",
   noAllocation: "分配范围",
   expression: "骰点公式",
+  pair: "标签双骰",
   rerolls: "重掷次数",
   keep: "重掷取值",
   target: "目标",

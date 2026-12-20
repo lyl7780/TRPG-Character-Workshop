@@ -8,6 +8,7 @@ import {
   type Column,
 } from "../data";
 import { poolRules, rollRules } from "../mechanics";
+import { results, rollTargets, faceFor } from "../dicePair";
 import { uid } from "./project";
 import { cardUses } from "./cardDesign";
 
@@ -123,6 +124,9 @@ export function rowUses(d: Definition, table: Table, row: Row) {
       }
     }
     if (field.type === "choice" && field.table === table.id) {
+      const map = field.lookup;
+      if (map?.mode === "compare" && results.some((key) => map[key] === id))
+        uses.push("双骰比较 · " + field.label);
       if (field.thresholds?.some((rule) => rule.rows.includes(id)))
         uses.push("数值门槛 · " + field.label);
       const set = field.exclusive?.find((group) => group.rows.includes(id));
@@ -163,10 +167,14 @@ export function rowUses(d: Definition, table: Table, row: Row) {
       uses.push("PDF · " + b.field);
   if (numeric) {
     for (const r of rollRules(d.rules))
-      if (r.skill === id)
+      if (rollTargets(r).includes(id)) {
+        const key = faceFor(r, id);
         uses.push(
-          "掷骰 · " + d.model.fields.find((f) => f.id === r.target)?.label,
+          "掷骰 · " +
+            d.model.fields.find((f) => f.id === r.target)?.label +
+            (key ? " / " + r.pair![key].label : ""),
         );
+      }
     for (const p of poolRules(d.rules))
       if (p.targets?.some((t) => t.skill === id))
         uses.push("点数池 · " + p.label);
