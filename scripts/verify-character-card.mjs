@@ -118,6 +118,24 @@ export async function checkCharacterCard(p) {
   await press("完成试跑");
   await expect(p.locator(".characterCard")).toContainText("风灯、绷带、夹板");
   await expect(p.locator(".characterCard")).toContainText(/攀越\s*1/);
+  await press("安装到本机");
+  await press("确认安装");
+  await expect(p.getByRole("dialog")).toHaveAccessibleName("已安装到本机");
+  await press("返回试跑");
+  await expect(p.locator(".characterCard")).toContainText("晴川");
   await press("编辑成卡展示");
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "工程信息" })
+    .click();
+  await p.getByLabel("规则包简介").fill("更新行囊说明");
+  await press("安装到本机");
+  await expect(p.locator(".releaseRows")).toContainText("更新行囊说明");
+  await press("改用 v1.0.1");
+  await press("安装到本机");
+  await expect(
+    p.getByRole("button", { name: "确认安装", exact: true }),
+  ).toBeEnabled();
+  await press("取消");
   await press("返回工程列表");
 }

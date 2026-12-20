@@ -128,7 +128,7 @@ export async function templateBytes(digest: string) {
     throw Error("本机规则已移除或校验失败");
   return bytes;
 }
-export async function library() {
+async function indexPackages() {
   const known = new Set(await db.catalog.toCollection().primaryKeys());
   const warnings: string[] = [];
   // Older databases have the actual locked packages but no searchable index.
@@ -143,6 +143,43 @@ export async function library() {
       warnings.push("无法读取原规则包 " + key.slice(0, 12) + "，已保留存档。");
     }
   }
+  return warnings;
+}
+
+function compareEntries(a: Entry, b: Entry) {
+  return (
+    a.id.localeCompare(b.id) ||
+    b.version.localeCompare(a.version, "en", { numeric: true })
+  );
+}
+export async function packageIndex(id: string) {
+  const warnings = await indexPackages();
+  const entries = await db.catalog
+    .where("[id+version]")
+    .between([id, Dexie.minKey], [id, Dexie.maxKey])
+    .toArray();
+  return { entries: entries.sort(compareEntries), warnings };
+}
+
+// Only the counts go to Studio. Never transfer the character contents or
+// load the full version history, and count work in progress on a card once.
+export function packageUsage(id: string) {
+  return db.transaction("r", db.drafts, db.versions, async () => {
+    const counted = new Set<string>();
+    const counts = new Map<string, number>();
+    const tally = ({ draftId, lock }: Draft) => {
+      if (lock.id !== id || counted.has(draftId)) return;
+      counted.add(draftId);
+      counts.set(lock.digest, (counts.get(lock.digest) ?? 0) + 1);
+    };
+    await db.drafts.each(tally);
+    await db.versions.each(tally);
+    return counts;
+  });
+}
+
+export async function library() {
+  const warnings = await indexPackages();
   return db.transaction(
     "r",
     [db.catalog, db.drafts, db.versions, db.recent, db.journals, db.organizer],
@@ -170,11 +207,7 @@ export async function library() {
       const times = await db.recent.bulkGet(cards.map((c) => c.draft.draftId));
       cards.forEach((card, i) => (card.touched = times[i] ?? 0));
       const entries = await db.catalog.toArray();
-      entries.sort(
-        (a, b) =>
-          a.id.localeCompare(b.id) ||
-          b.version.localeCompare(a.version, "en", { numeric: true }),
-      );
+      entries.sort(compareEntries);
       return {
         entries,
         cards: cards.sort((a, b) => b.touched - a.touched),

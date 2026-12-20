@@ -1,0 +1,143 @@
+.editor.installHost {
+  display: contents;
+}
+.installSummary {
+  padding: 16px 18px;
+  background: linear-gradient(115deg, #243546, #1d2633);
+  border: 1px solid #394e65;
+  border-radius: 10px;
+}
+.installName,
+.installStats,
+.compareHeader,
+.releaseTotals {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.installName {
+  font-size: 19px;
+}
+.installName span {
+  color: var(--gold);
+  font-size: 15px;
+}
+.installSummary > small {
+  margin: 3px 0 12px;
+}
+.installStats {
+  font-size: 14px;
+  color: #cfe5fc;
+}
+.installStats span {
+  background: #141f2d;
+  border: 1px solid #33465d;
+  border-radius: 5px;
+  padding: 3px 9px;
+}
+.installInfo p {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.installInfo p[role="status"],
+.installDialog [data-change="新增"] {
+  color: #89dac5;
+}
+.installInfo small {
+  display: block;
+  margin-top: 5px;
+}
+.installCompare {
+  margin-top: 17px;
+  padding-top: 15px;
+  border-top: 1px solid var(--studioLine);
+}
+.compareHeader {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.compareHeader b {
+  font-size: 16px;
+  margin-right: auto;
+}
+.editor .compareHeader select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 8px;
+}
+.releaseTotals {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.installDialog [data-change="调整"] {
+  color: var(--blue);
+}
+.installDialog [data-change="移除"] {
+  color: #ffaaa2;
+}
+.releaseRows {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+}
+.releaseRows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--studioLine);
+  font-size: 14px;
+}
+.releaseRows li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.releaseRows small {
+  font-size: 13px;
+  margin-top: 2px;
+  white-space: pre-wrap;
+  display: block;
+}
+.releaseRows summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 13px;
+}
+.installButtons {
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #eef2f8;
+}
+.editor .installButtons button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  .installSummary {
+    padding: 12px;
+  }
+  .installStats {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .installStats span {
+    padding: 2px 5px;
+  }
+  .installButtons {
+    gap: 5px;
+  }
+  .installButtons .space {
+    display: none;
+  }
+  .installButtons button {
+    flex: 1 0 auto;
+  }
+  .compareHeader b {
+    width: 100%;
+  }
+}

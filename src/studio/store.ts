@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
-import { nextVersion, type Project } from "./project";
+import type { Project } from "./project";
+import { localVersion } from "./publication";
 import type { Lock } from "../contracts";
 export type Entry = {
   id: string;
@@ -58,35 +59,23 @@ export function newProject(p: Project) {
     true,
   );
 }
-export class VersionConflict extends Error {
-  constructor(public readonly suggested: string) {
-    super(
-      "本机已有同标识、同版本的其他内容。请递增版本，或为独立规则更换包标识。",
-    );
-  }
+export function currentProject(state: Entry, all: Entry[]) {
+  const current = all.find((item) => item.id === state.id);
+  if (!current || current.revision !== state.revision)
+    throw Error("其他窗口已更新工程。请先导出工程副本，再刷新。");
+  return current;
 }
 
 // Compare and record exports in one Studio transaction. Importing an older
 // project backup creates another entry, but keeps the original package ID.
-export function recordExport(state: Entry, lock: Lock) {
+export function recordExport(state: Entry, lock: Lock, installed: Lock[]) {
   return db.transaction("rw", entries, async () => {
     const all = await entries.toArray();
-    const current = all.find((item) => item.id === state.id);
-    if (!current || current.revision !== state.revision)
-      throw Error("其他窗口已更新工程。请先导出工程副本，再刷新。");
+    const current = currentProject(state, all);
     const key = lock.id + "@" + lock.version;
+    const { conflict } = localVersion(lock, all, installed);
+    if (conflict) throw conflict;
     if (current.published[key] === lock.digest) return current;
-    if (
-      all.some(
-        (item) => item.published[key] && item.published[key] !== lock.digest,
-      )
-    ) {
-      const used = new Set(all.flatMap((item) => Object.keys(item.published)));
-      let candidate = nextVersion(lock.version);
-      while (used.has(lock.id + "@" + candidate))
-        candidate = nextVersion(candidate);
-      throw new VersionConflict(candidate);
-    }
     const entry = {
       ...current,
       revision: current.revision + 1,

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   RotateCcw,
   Download,
+  HardDriveDownload,
   CheckCircle2,
   Monitor,
   Smartphone,
@@ -38,9 +39,18 @@ type Props = {
   mod: Mod;
   previous?: Sample;
   save: (sample?: Sample) => void;
+  install?: (sample: Sample) => void;
+  installIssue?: string;
   close: (location?: { node: string; page?: string; sheet?: boolean }) => void;
 };
-export function Playtest({ mod, previous, save, close }: Props) {
+export function Playtest({
+  mod,
+  previous,
+  save,
+  close,
+  install,
+  installIssue,
+}: Props) {
   const [trial, set] = useState(() => newTrial(mod));
   const [error, setError] = useState("");
   const [review, report] = useState<Difference[]>();
@@ -236,7 +246,7 @@ export function Playtest({ mod, previous, save, close }: Props) {
         <div className="trialInner">
           {node.type === "end" ? (
             <section>
-              <div className="row">
+              <div className="row trialDone">
                 <CheckCircle2 />
                 <h2>试跑完成</h2>
                 <span className="space" />
@@ -244,7 +254,17 @@ export function Playtest({ mod, previous, save, close }: Props) {
                   <PanelsTopLeft />
                   编辑成卡展示
                 </button>
+                <button
+                  disabled={!install}
+                  onClick={() => install?.(remember(mod, trial))}
+                >
+                  <HardDriveDownload />
+                  安装到本机
+                </button>
               </div>
+              {installIssue && (
+                <small role="alert">安装前请检查工程。{installIssue}</small>
+              )}
               {sheet && sections.length > 0 ? (
                 <div className="trialCard">
                   <CharacterCard sheet={sheet} sections={sections} />

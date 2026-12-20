@@ -6,6 +6,7 @@ import {
   Box,
   ChevronRight,
   Download,
+  HardDriveDownload,
   FolderOpen,
   FolderPlus,
   Workflow,
@@ -29,7 +30,15 @@ import {
   Check,
 } from "lucide-react";
 import { saveFile } from "../Workshop";
-import type { Mod } from "../contracts";
+import type { Workspace } from "../storage";
+import { InstallDialog } from "./InstallDialog";
+import {
+  prepareDownload,
+  reviewInstall,
+  type Compiled,
+  type InstallReview,
+} from "./installation";
+import { VersionConflict } from "./publication";
 import {
   fromMod,
   packProject,
@@ -48,8 +57,6 @@ import {
   readProject,
   removeProject,
   saveProject,
-  recordExport,
-  VersionConflict,
 } from "./store";
 import { Flow } from "./Flow";
 import { Rules, Data, Info, Pages } from "./Panels";
@@ -257,8 +264,10 @@ const panels = [
 type Tab = (typeof panels)[number][0];
 function Editor({
   initial,
+  enter,
 }: {
   initial: Awaited<ReturnType<typeof readProject>>;
+  enter: (workspace: Workspace) => void;
 }) {
   const [p, set] = useState(() => {
     const project = {
@@ -306,7 +315,12 @@ function Editor({
   const [failure, fail] = useState("");
   const [saving, mark] = useState(false);
   const [busy, lock] = useState(false);
-  const [test, run] = useState<Mod>();
+  const [review, reviewing] = useState<{
+    compiled: Compiled;
+    initial: InstallReview;
+    trial?: Sample;
+  }>();
+  const [test, run] = useState<Compiled>();
   const [sample, keep] = useState<Sample>();
   const session = useRef({
     entry: initial.entry,
@@ -374,23 +388,52 @@ function Editor({
     (back ? session.redo : session.undo).push(p);
     update(from.pop()!);
   }
-  async function output(play: boolean) {
+  function changeVersion(version: string) {
+    if (review?.trial) keep(review.trial);
+    run(undefined);
+    reviewing(undefined);
+    change((p) => {
+      p.def.manifest.version = version;
+    });
+    locate({ panel: "工程信息", anchor: "info:version" });
+  }
+  async function output(
+    action: "trial" | "install" | "download",
+    trial?: Sample,
+  ) {
     lock(true);
     setError("");
     setNotice("");
     suggest("");
     try {
       await session.queue;
-      const { mod, bytes } = await compile(p);
-      if (play) {
-        run(mod);
+      const entry = session.entry;
+      const compiled = test ?? (await compile(p));
+      const { mod, bytes } = compiled;
+      if (action === "trial") {
+        run(compiled);
         return;
       }
       await (await import("../pdf")).checkBindings(mod);
+      if (session.current !== p) throw Error("工程内容已变化，请保存后重试。");
+      if (action === "install") {
+        const initial = await reviewInstall(entry, mod.lock);
+        if (session.current !== p)
+          throw Error("工程内容已变化，请保存后重试。");
+        reviewing({ compiled, initial, trial });
+        return;
+      }
       const key = m.id + "@" + m.version;
-      session.entry = await recordExport(session.entry, mod.lock);
+      const { saved, unchecked } = await prepareDownload(entry, mod.lock);
+      session.entry = saved;
       saveFile(bytes, m.id + "-" + m.version, ".trpgmod");
-      setNotice("已生成 " + key + " · " + mod.lock.digest.slice(0, 12));
+      setNotice(
+        "已生成 " +
+          key +
+          " · " +
+          mod.lock.digest.slice(0, 12) +
+          (unchecked ? " · 本机规则库未能完整核对" : ""),
+      );
     } catch (e) {
       if (e instanceof VersionConflict) suggest(e.suggested);
       setError(message(e));
@@ -398,29 +441,51 @@ function Editor({
       lock(false);
     }
   }
+  const blocked = busy || saving || !!failure || !!issue || sheet.pending;
+  const installDialog = review && (
+    <InstallDialog
+      compiled={review.compiled}
+      initial={review.initial}
+      entry={session.entry}
+      returnLabel={test ? "返回试跑" : "继续编辑"}
+      enter={enter}
+      close={() => reviewing(undefined)}
+      changeVersion={changeVersion}
+    />
+  );
   if (test)
     return (
-      <Playtest
-        mod={test}
-        previous={sample}
-        save={keep}
-        close={(target) => {
-          if (target)
-            locate({
-              ...target,
-              panel: target.sheet
-                ? "成卡展示"
-                : target.page
-                  ? "页面布局"
-                  : "车卡流程",
-            });
-          run(undefined);
-        }}
-      />
+      <>
+        <Playtest
+          mod={test.mod}
+          previous={sample}
+          install={
+            blocked ? undefined : (trial) => void output("install", trial)
+          }
+          installIssue={failure || issue || error}
+          save={keep}
+          close={(target) => {
+            if (target)
+              locate({
+                ...target,
+                panel: target.sheet
+                  ? "成卡展示"
+                  : target.page
+                    ? "页面布局"
+                    : "车卡流程",
+              });
+            run(undefined);
+          }}
+        />
+        {installDialog && (
+          <div className="editor installHost">{installDialog}</div>
+        )}
+      </>
     );
   const props = { p, change };
   return (
     <div className="editor">
+      {installDialog}
       {checking && (
         <CheckList
           def={p.def}
@@ -472,40 +537,50 @@ function Editor({
         >
           <Redo2 />
         </button>
-        <button
-          className="studioAction"
-          onClick={() => {
-            try {
-              saveFile(
-                packProject(p),
-                "Studio-" + initial.entry.id.slice(0, 8),
-                ".trpgproject",
-              );
-              setNotice("已生成工程备份");
-            } catch (e) {
-              setError(message(e));
-            }
-          }}
-        >
-          <FileDown />
-          备份工程
-        </button>
-        <button
-          className="studioAction"
-          disabled={busy || !!ruleIssue}
-          onClick={() => void output(true)}
-        >
-          <Play />
-          试跑
-        </button>
-        <button
-          className="primary"
-          disabled={busy || saving || !!failure || !!issue || sheet.pending}
-          onClick={() => void output(false)}
-        >
-          <Download />
-          导出 MOD
-        </button>
+        <div className="studioActions">
+          <button
+            className="studioAction"
+            onClick={() => {
+              try {
+                saveFile(
+                  packProject(p),
+                  "Studio-" + initial.entry.id.slice(0, 8),
+                  ".trpgproject",
+                );
+                setNotice("已生成工程备份");
+              } catch (e) {
+                setError(message(e));
+              }
+            }}
+          >
+            <FileDown />
+            备份工程
+          </button>
+          <button
+            className="studioAction"
+            disabled={busy || !!ruleIssue}
+            onClick={() => void output("trial")}
+          >
+            <Play />
+            试跑
+          </button>
+          <button
+            className="studioAction"
+            disabled={blocked}
+            onClick={() => void output("install")}
+          >
+            <HardDriveDownload />
+            安装到本机
+          </button>
+          <button
+            className="primary"
+            disabled={blocked}
+            onClick={() => void output("download")}
+          >
+            <Download />
+            导出 MOD
+          </button>
+        </div>
       </div>
       <div className="studioWork">
         <div className="studioRail">
@@ -612,7 +687,7 @@ function Editor({
                   }
                   info={() => open("工程信息")}
                   ready={!ruleIssue && !busy}
-                  run={() => void output(true)}
+                  run={() => void output("trial")}
                 />
               )}
               {tab === "PDF 映射" && (
@@ -659,12 +734,7 @@ function Editor({
           <button
             className="versionFix"
             disabled={busy || saving}
-            onClick={() => {
-              change((p) => {
-                p.def.manifest.version = suggestion;
-              });
-              locate({ panel: "工程信息", anchor: "info:version" });
-            }}
+            onClick={() => changeVersion(suggestion)}
           >
             改用 v{suggestion}
           </button>
@@ -691,7 +761,13 @@ function Editor({
     </div>
   );
 }
-export default function Studio({ id }: { id?: string }) {
+export default function Studio({
+  id,
+  enter,
+}: {
+  id?: string;
+  enter: (workspace: Workspace) => void;
+}) {
   const [initial, set] = useState<Awaited<ReturnType<typeof readProject>>>();
   const [error, fail] = useState("");
   useEffect(() => {
@@ -708,5 +784,5 @@ export default function Studio({ id }: { id?: string }) {
         <button onClick={() => to()}>返回工程列表</button>
       </main>
     );
-  return <Editor initial={initial} />;
+  return <Editor initial={initial} enter={enter} />;
 }

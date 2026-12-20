@@ -32,14 +32,14 @@ function message(e: unknown) {
     ? messages[msg.split(" ")[0]] + " " + msg
     : msg;
 }
-function App() {
-  const [ws, setWs] = useState<Workspace>();
+function App({ initial }: { initial?: Workspace }) {
+  const [ws, setWs] = useState<Workspace | undefined>(initial);
   const lock = useEditLock(ws?.editToken);
 
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(!initial);
   const [error, setError] = useState("");
 
-  const active = useRef<Workspace | undefined>(undefined);
+  const active = useRef<Workspace | undefined>(initial);
   const queue = useRef(Promise.resolve());
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -70,6 +70,7 @@ function App() {
     }
   }
   useEffect(() => {
+    if (initial) return;
     if (linkedTab()) setBusy(false);
     else void open(() => restore());
   }, []);
@@ -287,19 +288,32 @@ function App() {
   );
 }
 const Studio = lazy(() => import("./studio/Studio"));
+const studioRoute = /^#\/studio(?:\/|$)/;
 function Root() {
   const [hash, setHash] = useState(location.hash);
+  // Open the exact draft Studio created, even if another tab has changed "last".
+  const [created, launch] = useState<Workspace>();
   useEffect(() => {
-    const update = () => setHash(location.hash);
+    const update = () => {
+      if (studioRoute.test(location.hash)) launch(undefined);
+      setHash(location.hash);
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  return /^#\/studio(?:\/|$)/.test(hash) ? (
+  return studioRoute.test(hash) ? (
     <Suspense fallback={<main>正在打开 Studio…</main>}>
-      <Studio key={hash} id={hash.split("/")[2]} />
+      <Studio
+        key={hash}
+        id={hash.split("/")[2]}
+        enter={(workspace) => {
+          launch(workspace);
+          location.hash = "/";
+        }}
+      />
     </Suspense>
   ) : (
-    <App />
+    <App initial={created} />
   );
 }
 createRoot(document.getElementById("root")!).render(

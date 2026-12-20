@@ -197,3 +197,22 @@ main.playtest {
 .trialInner > section > .row {
   flex-wrap: wrap;
 }
+@container tcw-screen (max-width: 570px) {
+  .trialDone {
+    gap: 8px;
+  }
+  .trialDone h2 {
+    flex: 1 0 70%;
+  }
+  .trialDone button {
+    flex: 1 0 auto;
+    font-size: 13px;
+    padding: 7px;
+    gap: 5px;
+  }
+}
+@container tcw-screen (max-width: 355px) {
+  .trialDone button svg {
+    display: none;
+  }
+}
