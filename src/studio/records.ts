@@ -53,6 +53,7 @@ export function quickOption(d: Definition, field: string, name: string) {
 export function optionUses(d: Definition, id: string) {
   return [
     ...(selection(d, id)?.lookup ? ["掷骰查表"] : []),
+    ...(selection(d, id)?.groupBy ? ["联动与名额"] : []),
     ...d.rules.effects.filter((e) => e.field === id).map(() => "选项加值"),
     ...(d.rules.modifiers ?? [])
       .filter((m) => m.selected?.field === id)
@@ -67,6 +68,7 @@ export function bindTable(d: Definition, field: string, table: string) {
   if (f.table === table) return;
   if (cardUses(d, { kind: "choice", id: field }).length) return;
   delete f.lookup;
+  delete f.groupBy;
   if (table) f.table = table;
   else delete f.table;
   // Text bindings to the field name remain valid across table switches.
@@ -104,6 +106,16 @@ export function rowUses(d: Definition, table: Table, row: Row) {
     field && selection(d, field)?.table === table.id;
   const numeric = table.kind === "numbers";
   const id = row.id;
+  for (const field of d.model.fields) {
+    if (
+      field.type === "choice" &&
+      field.groupBy?.limits?.some((item) => item.category === id) &&
+      sourceTable(d, field.id)?.columns.some(
+        (c) => c.id === field.groupBy!.column && c.table === table.id,
+      )
+    )
+      uses.push("分类名额 · " + field.label);
+  }
   uses.push(...cardUses(d, { kind: "option", table: table.id, id }));
   if (numeric) uses.push(...cardUses(d, { kind: "record", id }));
   for (const t of d.tables.collections!)

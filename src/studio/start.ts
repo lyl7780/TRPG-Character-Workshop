@@ -5,6 +5,7 @@ import { pricingAllowed } from "../pricing";
 import { referencesAllowed } from "../derivation";
 import { budgetsAllowed } from "../mechanics";
 import { hasSharedLedger } from "../settlement";
+import { groupsAllowed } from "../choiceGroups";
 import { cardFeaturesAllowed, minimumCardSpec } from "../characterTests";
 import { parse } from "../contracts";
 import definitions from "../../templates/studio.json" with { type: "json" };
@@ -93,6 +94,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   d.flows.nodes.push({ id: "finish", type: "end", result: "created" });
   if ("flows" in item) d.flows = parse("flows", item.name, item.flows);
   if (!cardFeaturesAllowed(d)) d.manifest.specVersion = minimumCardSpec(d);
+  if (!groupsAllowed(d)) d.manifest.specVersion = "0.2.11";
   p.layout = arrange(d);
   return p;
 }

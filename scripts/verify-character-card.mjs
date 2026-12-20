@@ -88,4 +88,36 @@ export async function checkCharacterCard(p) {
   await expect(p.locator(".characterCard")).toContainText("剩余 1 / 5");
   await press("编辑成卡展示");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 联动选择");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("角色名", { exact: true }).fill("晴川");
+  const pick = (item) =>
+    p
+      .locator("button.option")
+      .filter({ hasText: new RegExp("^" + item) })
+      .click();
+  await pick("攀登");
+  await pick("照明");
+  await press("下一步");
+  await pick("绳索");
+  await pick("岩钉");
+  await expect(
+    p.locator("button.option").filter({ hasText: /^滑轮/ }),
+  ).toBeDisabled();
+  await pick("风灯");
+  await press("上一步");
+  await pick("攀登");
+  await pick("救护");
+  await press("下一步");
+  await press("移除全部暂停项");
+  await pick("绷带");
+  await pick("夹板");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText("风灯、绷带、夹板");
+  await expect(p.locator(".characterCard")).toContainText(/攀越\s*1/);
+  await press("编辑成卡展示");
+  await press("返回工程列表");
 }

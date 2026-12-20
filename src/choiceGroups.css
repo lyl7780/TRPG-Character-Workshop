@@ -1,0 +1,80 @@
+.choicePanel .pickActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choicePanel .pickActions small,
+.choicePanel .pickActions button {
+  white-space: nowrap;
+}
+.choicePanel .pickActions button {
+  font-size: 14px;
+  padding: 7px 10px;
+}
+.quotaInfo,
+.quotaPending,
+.pausedPicks,
+.quotaTitle {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.quotaInfo,
+.quotaPending {
+  display: block;
+  margin-top: 9px;
+}
+.quotaInfo {
+  color: var(--dim);
+}
+.quotaPending,
+.quotaReason,
+.pausedPicks b {
+  color: var(--gold);
+}
+.pausedPicks {
+  margin: 12px 0;
+  display: grid;
+  gap: 8px;
+  background: #2b241c;
+  border: 1px solid #715733;
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+.pausedPicks .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pausedPicks .row span {
+  min-width: 0;
+  flex: 1;
+}
+.pausedPicks button {
+  font-size: 13px;
+  padding: 5px 9px;
+}
+.quotaGroup {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.quotaTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quotaTitle small {
+  margin: 0;
+}
+.quotaGroup .option {
+  margin-top: 8px;
+  padding: 12px 14px;
+}
+.quotaGroup .option:disabled[aria-pressed="false"] {
+  opacity: 0.72;
+}
+.quotaGroup .quotaReason {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}

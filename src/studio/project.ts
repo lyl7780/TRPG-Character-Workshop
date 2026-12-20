@@ -34,6 +34,7 @@ import {
 import { sheetIssues } from "../characterSheet";
 import { branchIssues, forward } from "../routes";
 import { lookupProblem } from "../lookup";
+import { groupProblem, groupsAllowed } from "../choiceGroups";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -442,7 +443,10 @@ export function inspectProject(d: Definition): ProjectIssue[] {
     });
   for (const field of d.model.fields) {
     if (field.type !== "choice") continue;
-    const issue = selectionIssue(d, field) || lookupProblem(d, field);
+    const issue =
+      selectionIssue(d, field) ||
+      lookupProblem(d, field) ||
+      groupProblem(d, field);
     if (issue) note(issue, "页面布局", placement(field.id));
   }
   for (const pool of poolRules(d.rules)) {
@@ -703,6 +707,7 @@ export function packProject(p: Project) {
     !pricingAllowed(def) ||
     !budgetsAllowed(def) ||
     !cardFeaturesAllowed(def) ||
+    !groupsAllowed(def) ||
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
     (def.rules.inactivePool &&
@@ -758,6 +763,7 @@ export function unpackProject(data: Uint8Array): Project {
       }
     : input.def;
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
+  if (!groupsAllowed(def)) throw Error("联动选择与分类名额需要规约 0.2.11");
   if (!referencesAllowed(def))
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
   if (!budgetsAllowed(def))

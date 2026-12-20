@@ -32,6 +32,7 @@ import { poolRules } from "../mechanics";
 import { RollBatch } from "./RollBatch";
 import { LookupButton } from "./LookupEditor";
 import { lookupFields, readsColumn } from "../lookup";
+import { groupedFields } from "../choiceGroups";
 import {
   addRecord,
   canAdd,
@@ -238,6 +239,9 @@ function Columns({ table, p, change }: TableProps) {
       </p>
       {table.columns.map((c) => {
         const uses = columnUses(p.def, table, c);
+        const grouped = groupedFields(p.def).filter(
+          (f) => f.table === table.id && f.groupBy.column === c.id,
+        );
         const lookups = lookupFields(p.def).filter(
           (f) => f.table === table.id && readsColumn(f.lookup, c.id),
         );
@@ -276,7 +280,7 @@ function Columns({ table, p, change }: TableProps) {
             </label>
             <button
               aria-label={"删除列" + c.label}
-              disabled={!!uses.length || !!lookups.length}
+              disabled={!!uses.length || !!lookups.length || !!grouped.length}
               onClick={() => {
                 if (
                   !window.confirm(
@@ -301,6 +305,12 @@ function Columns({ table, p, change }: TableProps) {
             {!!lookups.length && (
               <small>
                 删除前先解除掷骰查表 · {lookups.map((f) => f.label).join("、")}
+              </small>
+            )}
+            {!!grouped.length && (
+              <small>
+                删除前先解除联动与名额 ·{" "}
+                {grouped.map((f) => f.label).join("、")}
               </small>
             )}
           </div>

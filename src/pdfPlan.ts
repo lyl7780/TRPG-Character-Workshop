@@ -10,6 +10,7 @@ import type { Definition, Mod } from "./contracts";
 import type { TemplateField } from "./pdf";
 import type { Draft } from "./engine";
 import { fieldsOnEveryRoute } from "./routes";
+import { activeChoices } from "./choiceGroups";
 
 export type Binding = Definition["pdf"]["bindings"][number];
 
@@ -80,6 +81,7 @@ export function preset(m: Mod, share = false): ExportOptions {
 // Both the field list and writer use this projection. Never pass hidden values
 // to the PDF library, including when an override has just been deselected.
 export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
+  const active = activeChoices(m, d);
   return m.pdf.bindings.map((b) => {
     const source = m.model.fields.find((f) => f.id === b.source);
     const checked = b.type === "checkbox";
@@ -101,11 +103,11 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
     const original = !included
       ? undefined
       : !checked && source?.type === "choice"
-        ? selectedText(m, d, b.source, b.column)
+        ? selectedText(m, active, b.source, b.column)
         : d.snapshot.values[b.source];
     const edit = included && editable ? options.edits.get(b.field) : undefined;
     const value = checked
-      ? included && isSelected(d, b.source, b.equals)
+      ? included && isSelected(active, b.source, b.equals)
       : (edit ?? String(original ?? ""));
     return {
       ...b,

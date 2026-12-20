@@ -1079,6 +1079,289 @@
       ]
     }
   },
+  "linkedChoices": {
+    "name": "联动选择",
+    "description": "从攀登、照明和救护中选择两类，再从对应清单中选三件装备，每类至少一件。更换类别，观察装备与加值如何暂停和恢复。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      },
+      {
+        "id": "needs",
+        "type": "choice",
+        "label": "行程需要",
+        "table": "categories",
+        "required": true,
+        "minSelections": 2,
+        "maxSelections": 2
+      },
+      {
+        "id": "gear",
+        "type": "choice",
+        "label": "随身装备",
+        "table": "supplies",
+        "required": true,
+        "minSelections": 3,
+        "maxSelections": 3,
+        "groupBy": {
+          "column": "category",
+          "source": "needs",
+          "min": 1,
+          "max": 2
+        }
+      }
+    ],
+    "tables": [
+      {
+        "id": "categories",
+        "kind": "records",
+        "name": "准备类别",
+        "columns": [],
+        "rows": [
+          {
+            "id": "climb",
+            "name": "攀登",
+            "description": "通过陡坡和绳桥。"
+          },
+          {
+            "id": "light",
+            "name": "照明",
+            "description": "为夜行准备光源。"
+          },
+          {
+            "id": "aid",
+            "name": "救护",
+            "description": "处理路上的意外。"
+          }
+        ]
+      },
+      {
+        "id": "supplies",
+        "kind": "records",
+        "name": "装备清单",
+        "columns": [
+          {
+            "id": "category",
+            "label": "用途",
+            "type": "reference",
+            "table": "categories"
+          }
+        ],
+        "rows": [
+          {
+            "id": "rope",
+            "name": "绳索",
+            "description": "攀爬时系牢锚点，攀越 +2。",
+            "values": {
+              "category": "climb"
+            }
+          },
+          {
+            "id": "piton",
+            "name": "岩钉",
+            "description": "固定沿途的绳索。",
+            "values": {
+              "category": "climb"
+            }
+          },
+          {
+            "id": "pulley",
+            "name": "滑轮",
+            "description": "协助同伴提升背包。",
+            "values": {
+              "category": "climb"
+            }
+          },
+          {
+            "id": "lamp",
+            "name": "风灯",
+            "description": "照亮小路，夜视 +1。",
+            "values": {
+              "category": "light"
+            }
+          },
+          {
+            "id": "oil",
+            "name": "灯油",
+            "description": "延长照明时间。",
+            "values": {
+              "category": "light"
+            }
+          },
+          {
+            "id": "tinder",
+            "name": "火绒",
+            "description": "在营地升火。",
+            "values": {
+              "category": "light"
+            }
+          },
+          {
+            "id": "wrap",
+            "name": "绷带",
+            "description": "包扎小伤口，救护 +1。",
+            "values": {
+              "category": "aid"
+            }
+          },
+          {
+            "id": "splint",
+            "name": "夹板",
+            "description": "固定受伤的关节。",
+            "values": {
+              "category": "aid"
+            }
+          },
+          {
+            "id": "water",
+            "name": "水囊",
+            "description": "携带清水，便于清洁伤口。",
+            "values": {
+              "category": "aid"
+            }
+          }
+        ]
+      },
+      {
+        "id": "abilities",
+        "kind": "numbers",
+        "name": "旅途能力",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "ascent",
+            "name": "攀越",
+            "base": 1,
+            "description": ""
+          },
+          {
+            "id": "dark",
+            "name": "夜视",
+            "base": 1,
+            "description": ""
+          },
+          {
+            "id": "healing",
+            "name": "救护",
+            "base": 1,
+            "description": ""
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        {
+          "field": "gear",
+          "source": "rope",
+          "target": "ascent",
+          "add": 2
+        },
+        {
+          "field": "gear",
+          "source": "lamp",
+          "target": "dark",
+          "add": 1
+        },
+        {
+          "field": "gear",
+          "source": "wrap",
+          "target": "healing",
+          "add": 1
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "plan",
+        "title": "规划行程",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "needs"
+          }
+        ]
+      },
+      {
+        "id": "pack",
+        "title": "整理背包",
+        "components": [
+          {
+            "type": "choice",
+            "bind": "gear"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对行囊",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "loadout",
+          "title": "行囊",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "needs"
+            },
+            {
+              "kind": "field",
+              "source": "gear"
+            }
+          ]
+        },
+        {
+          "id": "stats",
+          "title": "旅途能力",
+          "layout": "tiles",
+          "wide": true,
+          "items": [
+            {
+              "kind": "table",
+              "source": "abilities"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

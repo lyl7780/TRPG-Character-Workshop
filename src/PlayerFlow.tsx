@@ -16,11 +16,14 @@ import {
   problems,
   editRoute,
   checkReview,
+  downstreamChoiceIssue,
   confirmTarget,
 } from "./engine";
 import { testLabel, testValue } from "./characterTests";
 import { filterInputs } from "./routes";
 import { lookupMatch } from "./lookup";
+import { choiceStatus } from "./choiceGroups";
+import "./choiceGroups.css";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
@@ -121,20 +124,26 @@ function ChoicePanel({
   const table = sourceTable(mod, target);
   const options = optionsFor(mod, target);
   const max = field.maxSelections ?? 1;
-  const picked = selectedIds(draft, target);
-  const searchable = options.length > 8;
-  const term = review ? "" : query.trim().toLocaleLowerCase();
-  const visible = review
-    ? options
-        .filter((row) => picked.includes(row.id))
-        .sort((a, b) => picked.indexOf(a.id) - picked.indexOf(b.id))
-    : options;
+  const status = field.groupBy ? choiceStatus(mod, draft, field) : undefined;
+  const pending =
+    status && (status.pending || downstreamChoiceIssue(mod, draft, target));
+  const picked = status ? [...status.active] : selectedIds(draft, target);
+  const offered = status ? status.groups.flatMap((g) => g.rows) : options;
+  const names = new Map(status?.groups.map((g) => [g.id, g.name]));
+  const searchable = offered.length > 8;
+  const term = review || !searchable ? "" : query.trim().toLocaleLowerCase();
+  const visible =
+    review && searchable
+      ? offered
+          .filter((row) => picked.includes(row.id))
+          .sort((a, b) => picked.indexOf(a.id) - picked.indexOf(b.id))
+      : offered;
   const rows = visible
     .map((row) => ({
       row,
       cells:
         table?.columns
-          .filter((c) => c.shown !== false)
+          .filter((c) => c.shown !== false && c.id !== field.groupBy?.column)
           .map((c) => ({
             id: c.id,
             label: c.label,
@@ -145,16 +154,51 @@ function ChoicePanel({
     .filter(
       ({ row, cells }) =>
         !term ||
-        [row.name, row.description, ...cells.map((c) => c.value)]
+        [
+          row.name,
+          row.description,
+          field.groupBy &&
+            names.get(String(row.values?.[field.groupBy.column])),
+          ...cells.map((c) => c.value),
+        ]
           .join(" ")
           .toLocaleLowerCase()
           .includes(term),
     );
+  const byRow = new Map(rows.map((r) => [r.row.id, r]));
+  const drawOption = ({ row, cells }: (typeof rows)[number]) => {
+    const active = picked.includes(row.id);
+    const blocked = status?.reason(row.id);
+    return (
+      <button
+        key={row.id}
+        disabled={
+          locked || !!blocked || (!active && max > 1 && picked.length >= max)
+        }
+        aria-pressed={active}
+        title={blocked || undefined}
+        className="option"
+        onClick={() => {
+          if (review && picked.length === 1) setReview(false);
+          send({ action: "choice.set", payload: { target, value: row.id } });
+        }}
+      >
+        {active && <Check aria-hidden />}
+        {row.name}
+        {row.description && <span>{row.description}</span>}
+        {cells.map((c) => (
+          <small key={c.id}>
+            {c.label} · {c.value}
+          </small>
+        ))}
+      </button>
+    );
+  };
   return (
     <div role="group" aria-label={field.label} className="choicePanel">
       {heading && <h3>{field.label}</h3>}
-      {(max > 1 || !field.required) && (
-        <div className="row">
+      {(max > 1 || !field.required || !!status) && (
+        <div className="row pickActions">
           <small aria-live="polite">
             {field.required
               ? minimumPicks(field) === max
@@ -174,15 +218,86 @@ function ChoicePanel({
             </button>
           )}
           <button
-            disabled={locked || !picked.length}
+            disabled={locked || (!picked.length && !status?.paused.length)}
             onClick={() => {
               setReview(false);
               send({ action: "choice.clear", payload: { target } });
             }}
           >
-            清空选择
+            {status?.paused.length ? "全部清空" : "清空选择"}
           </button>
         </div>
+      )}
+      {status && (
+        <>
+          <div className="quotaInfo">
+            {status.source && <span>跟随「{status.source}」 · </span>}
+            {field.groupBy?.limits
+              ? "各类名额见下方"
+              : status.minimum === status.maximum
+                ? "每类选 " + status.maximum + " 项"
+                : (status.minimum
+                    ? "每类 " + status.minimum + " 至 "
+                    : "每类最多 ") +
+                  status.maximum +
+                  " 项"}
+          </div>
+          {!!status.paused.length && (
+            <div className="pausedPicks" role="status">
+              <div className="row">
+                <b>已暂停 {status.paused.length} 项</b>
+                {status.paused.length > 1 && (
+                  <button
+                    disabled={locked}
+                    onClick={() => {
+                      setReview(false);
+                      send({
+                        action: "choice.clear",
+                        payload: { target, pausedOnly: true },
+                      });
+                    }}
+                  >
+                    移除全部暂停项
+                  </button>
+                )}
+              </div>
+              <small>
+                这些选项暂不计入角色。恢复「{status.source}
+                」的选择可重新生效，或移除后重选。
+              </small>
+              {status.paused.map((id) => {
+                const name = options.find((r) => r.id === id)?.name;
+                return (
+                  <div className="row" key={id}>
+                    <span>{name}</span>
+                    <button
+                      disabled={locked}
+                      aria-label={"移除暂停项" + name}
+                      onClick={() => {
+                        setReview(false);
+                        send(
+                          max === 1
+                            ? { action: "choice.clear", payload: { target } }
+                            : {
+                                action: "choice.set",
+                                payload: { target, value: id },
+                              },
+                        );
+                      }}
+                    >
+                      移除
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {(!status.paused.length || status.conflict) && !!pending && (
+            <small className="quotaPending" aria-live="polite">
+              {pending}
+            </small>
+          )}
+        </>
       )}
       {searchable && !review && (
         <input
@@ -193,35 +308,47 @@ function ChoicePanel({
           onChange={(e) => search(e.target.value)}
         />
       )}
-      {!rows.length && <small>没有匹配的记录。</small>}
+      {!rows.length && (!status || !!term || review) && (
+        <small>没有匹配的记录。</small>
+      )}
+      {status && !status.groups.length && !status.pending && status.source && (
+        <small>选择「{status.source}」后显示相关选项。</small>
+      )}
       <div className={searchable ? "optionScroll" : undefined}>
-        {rows.map(({ row, cells }) => {
-          const active = picked.includes(row.id);
-          return (
-            <button
-              key={row.id}
-              disabled={locked || (!active && max > 1 && picked.length >= max)}
-              aria-pressed={active}
-              className="option"
-              onClick={() => {
-                if (review && picked.length === 1) setReview(false);
-                send({
-                  action: "choice.set",
-                  payload: { target, value: row.id },
-                });
-              }}
-            >
-              {active && <Check aria-hidden />}
-              {row.name}
-              {row.description && <span>{row.description}</span>}
-              {cells.map((c) => (
-                <small key={c.id}>
-                  {c.label} · {c.value}
-                </small>
-              ))}
-            </button>
-          );
-        })}
+        {!status
+          ? rows.map(drawOption)
+          : status.groups.map((g) => {
+              const list = g.rows.flatMap((row) => byRow.get(row.id) ?? []);
+              if (!list.length && (term || (searchable && review))) return null;
+              const next = list.find((v) => !status.active.has(v.row.id));
+              const reason = next && status.reason(next.row.id);
+              return (
+                <div
+                  role="group"
+                  key={g.id}
+                  className="quotaGroup"
+                  aria-label={g.name}
+                >
+                  <div className="quotaTitle">
+                    <b>{g.name}</b>
+                    <small className={g.count < g.min ? "quotaPending" : ""}>
+                      {field.groupBy?.limits && g.min > 0
+                        ? (g.min === g.limit
+                            ? "需选 " + g.min
+                            : "至少 " + g.min) + " 项 · "
+                        : ""}
+                      已选 {g.count} / {g.limit}
+                    </small>
+                  </div>
+                  {reason && <small className="quotaReason">{reason}</small>}
+                  {list.length ? (
+                    list.map(drawOption)
+                  ) : (
+                    <small>此分类没有可选记录。</small>
+                  )}
+                </div>
+              );
+            })}
       </div>
     </div>
   );

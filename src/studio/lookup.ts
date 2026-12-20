@@ -67,6 +67,8 @@ export function installLookup(
   },
 ): Destination {
   const d = p.def;
+  if (config.field && selection(d, config.field)?.groupBy)
+    throw Error("请先解除联动与名额");
   const dest =
     d.pages.find((pg) => pg.id === config.page) ??
     newRollPage(p, config.name, config.after);

@@ -50,6 +50,7 @@ import {
 import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
 import { LookupButton } from "./LookupEditor";
+import { GroupButton } from "./GroupEditor";
 
 type Props = { p: Project; change: Change; id: string };
 const numeric = (value: string, max = 10000) =>
@@ -181,7 +182,18 @@ export function ChoiceSettings({ p, change, id }: Props) {
       )}
       {table && (
         <div className="lookupActions">
-          <LookupButton p={p} change={change} table={table} field={f} />
+          {!f.lookup && (
+            <GroupButton
+              key={id}
+              p={p}
+              change={change}
+              table={table}
+              field={f}
+            />
+          )}
+          {!f.groupBy && (
+            <LookupButton p={p} change={change} table={table} field={f} />
+          )}
           {f.lookup && (
             <>
               <button
@@ -222,6 +234,11 @@ export function ChoiceSettings({ p, change, id }: Props) {
                   else {
                     delete field.maxSelections;
                     delete field.minSelections;
+                    if (field.groupBy) {
+                      delete field.groupBy.min;
+                      delete field.groupBy.max;
+                      delete field.groupBy.limits;
+                    }
                   }
                 })
               }
@@ -244,6 +261,11 @@ export function ChoiceSettings({ p, change, id }: Props) {
                     const field = selection(def, id)!;
                     const min = numeric(e.target.value, max);
                     field.required = min > 0;
+                    if (!min && field.groupBy) {
+                      delete field.groupBy.min;
+                      for (const item of field.groupBy.limits ?? [])
+                        item.min = 0;
+                    }
                     if (min > 1) field.minSelections = min;
                     else delete field.minSelections;
                   })
@@ -267,6 +289,11 @@ export function ChoiceSettings({ p, change, id }: Props) {
                       2,
                       numeric(e.target.value, 120),
                     );
+                    if (
+                      field.groupBy?.max &&
+                      field.groupBy.max > field.maxSelections
+                    )
+                      delete field.groupBy.max;
                     if (field.minSelections)
                       field.minSelections = Math.min(
                         field.maxSelections,

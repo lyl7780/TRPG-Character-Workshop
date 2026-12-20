@@ -1,6 +1,7 @@
 import type { ActiveRoute, CharacterTest, Definition } from "./contracts";
 import type { Picks } from "./data";
 import { lookupFields } from "./lookup";
+import { groupedFields } from "./choiceGroups";
 import { budgetLinks, incoming, hasSharedLedger } from "./settlement";
 import { matchesTest, testProblem } from "./characterTests";
 import {
@@ -26,8 +27,14 @@ function analyzeBranches(d: Definition) {
   const nodes = new Map(d.flows.nodes.map((n) => [n.id, n]));
   const issues: { node: string; message: string }[] = [];
   const lookups = new Map(lookupFields(d).map((f) => [f.id, f]));
+  const groups = new Map(
+    groupedFields(d)
+      .filter((f) => f.groupBy.source)
+      .map((f) => [f.id, f]),
+  );
   if (
     !lookups.size &&
+    !groups.size &&
     !hasSharedLedger(d.rules) &&
     !d.flows.nodes.some((n) => n.type === "branch")
   )
@@ -112,6 +119,20 @@ function analyzeBranches(d: Definition) {
           seen.add((c.type === "pool" ? "pool:" : "field:") + c.bind);
       for (const c of items) {
         if (c.type === "choice") {
+          const group = groups.get(c.bind);
+          if (group && !seen.has("field:" + group.groupBy.source)) {
+            const label = d.model.fields.find(
+              (f) => f.id === group.groupBy.source,
+            )?.label;
+            note(
+              node,
+              "的「" +
+                group.label +
+                "」缺少联动来源，请在每条路径的同页或更早放置「" +
+                (label || "来源选项") +
+                "」",
+            );
+          }
           const f = lookups.get(c.bind);
           if (f && !seen.has("field:" + f.lookup.roll))
             note(

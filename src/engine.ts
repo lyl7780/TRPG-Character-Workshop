@@ -16,6 +16,12 @@ import { costTo } from "./pricing";
 import { hasSharedLedger, paidFrom } from "./settlement";
 import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
 import { failedChecks } from "./characterTests";
+import {
+  activeChoices,
+  choiceStatus,
+  groupedFields,
+  invalidGroupLimit,
+} from "./choiceGroups";
 import { lookupMatch, lookupFields, applyLookups } from "./lookup";
 import { modifierPlan } from "./derivation";
 import { checkRequest, checkSave } from "./contracts";
@@ -43,7 +49,7 @@ export type Action =
       action: "input.set" | "choice.set";
       payload: { target: string; value: string };
     }
-  | { action: "choice.clear"; payload: { target: string } }
+  | { action: "choice.clear"; payload: { target: string; pausedOnly?: true } }
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
   | { action: "edit.jump"; payload: { target: string } }
@@ -71,7 +77,8 @@ export type Draft = Accounts &
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
   };
-export function project(m: Mod, raw: InputState) {
+export function project(m: Mod, input: InputState) {
+  const raw = activeChoices(m, input);
   const route = resolveRoute(m, raw, (state, prefix, test) => {
     if (test.type === "record") return calculate(m, state, prefix).values;
     const field = m.model.fields.find((f) => f.id === test.source);
@@ -234,8 +241,12 @@ export function current(m: Mod, d: Draft) {
     node.type === "page" ? m.pages.find((p) => p.id === node.page) : undefined;
   return { node, page };
 }
-function fieldProblem(f: Field, d: Draft) {
+function fieldProblem(m: Mod, f: Field, d: Draft, active?: Picks) {
   if (d.snapshot.route && !d.snapshot.route.fields.includes(f.id)) return "";
+  if (f.type === "choice" && f.groupBy) {
+    const issue = choiceStatus(m, d, f, active)?.pending;
+    if (issue) return issue;
+  }
   if (!f.required) return "";
   if (
     f.type === "choice" &&
@@ -249,8 +260,9 @@ function fieldProblem(f: Field, d: Draft) {
 }
 function requiredProblems(m: Mod, d: Draft) {
   const errors: string[] = [];
+  const active = activeChoices(m, d);
   for (const f of m.model.fields) {
-    const issue = fieldProblem(f, d);
+    const issue = fieldProblem(m, f, d, active);
     if (issue) errors.push(issue);
   }
   for (const pool of poolRules(m.rules)) {
@@ -272,7 +284,12 @@ export function problems(m: Mod, d: Draft) {
 export function checkReview(m: Mod, d: Draft) {
   const { node } = current(m, d);
   if (node.type === "end") return;
-  if (!m.rules.validation.checks?.length && !d.snapshot.route && !m.model.sheet)
+  if (
+    !m.rules.validation.checks?.length &&
+    !d.snapshot.route &&
+    !m.model.sheet &&
+    !groupedFields(m).length
+  )
     return;
   const next = confirmTarget(m, d)?.id;
   const previous = d.path.at(-2);
@@ -311,17 +328,45 @@ export function confirmTarget(m: Mod, d: Draft) {
   }
   return next;
 }
+// With nested sources, a valid set of items may leave too few child options.
+// Warn while the player can still change the parent. Never infer a future
+// branch from fields that have not yet been visited.
+export function downstreamChoiceIssue(m: Mod, d: Draft, source: string) {
+  const origin = selection(m, source);
+  if (!origin?.groupBy || fieldProblem(m, origin, d)) return "";
+  const children = groupedFields(m).filter((f) => f.groupBy.source === source);
+  if (!children.length) return "";
+  const next = d.snapshot.route && confirmTarget(m, d);
+  const dest =
+    next?.type === "page" ? m.pages.find((p) => p.id === next.page) : undefined;
+  const active = activeChoices(m, d);
+  for (const child of children) {
+    if (
+      d.snapshot.route &&
+      !dest?.components.some((c) => c.type === "choice" && c.bind === child.id)
+    )
+      continue;
+    const error = choiceStatus(m, d, child, active)?.conflict;
+    if (error) return error;
+  }
+  return "";
+}
 function move(m: Mod, d: Draft, port: string) {
   const { node, page } = current(m, d);
   if (node.type !== "page" && node.type !== "notice" && node.type !== "repair")
     throw Error("FLOW_EXIT");
   if (!Object.hasOwn(node.out, port)) throw Error("FLOW_EXIT");
   if (page && port === "confirm") {
+    const active = activeChoices(m, d);
     for (const c of page.components) {
       if (c.type === "summary" || c.type === "pool") continue;
       const f = m.model.fields.find((v) => v.id === c.bind)!;
-      const issue = fieldProblem(f, d);
+      const issue = fieldProblem(m, f, d, active);
       if (issue) throw Error(issue);
+      if (f.type === "choice" && f.groupBy) {
+        const downstream = downstreamChoiceIssue(m, d, f.id);
+        if (downstream) throw Error(downstream);
+      }
     }
   }
   const issues = problems(m, d);
@@ -549,6 +594,14 @@ export function verifyDraft(m: Mod, d: Draft) {
   }
   if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
     throw Error("SAVE_SNAPSHOT_INVALID");
+  const choices = activeChoices(m, d);
+  for (const f of groupedFields(m)) {
+    if (
+      invalidGroupLimit(m, d, f) ||
+      (current(m, d).node.type === "end" && fieldProblem(m, f, d, choices))
+    )
+      throw Error("SAVE_INPUT_INVALID");
+  }
   const active = d.snapshot.route?.nodes;
   if (active) {
     if (current(m, d).node.type !== "repair" && !active.includes(d.node))
@@ -668,13 +721,18 @@ export function dispatch(
       break;
     }
     case "choice.clear": {
-      const { target } = req.payload;
-      if (
-        !allows("choice", target) ||
-        !selection(m, target) ||
-        selection(m, target)?.lookup
-      )
+      const { target, pausedOnly } = req.payload;
+      const field = selection(m, target);
+      if (!allows("choice", target) || !field || field.lookup)
         throw Error("CHOICE_INVALID");
+      if (pausedOnly) {
+        const status = choiceStatus(m, d, field);
+        if (!status?.paused.length) throw Error("没有可移除的暂停项");
+        if (status.active.size) {
+          (d.picks ??= {})[target] = [...status.active];
+          break;
+        }
+      }
       delete d.inputs[target];
       if (d.picks) delete d.picks[target];
       break;
@@ -689,6 +747,10 @@ export function dispatch(
         !optionsFor(m, target).some((row) => row.id === value)
       )
         throw Error("CHOICE_INVALID");
+      if (f.groupBy && !selectedIds(d, target).includes(value)) {
+        const reason = choiceStatus(m, d, f)?.reason(value);
+        if (reason) throw Error(reason);
+      }
       const max = f.maxSelections ?? 1;
       if (max === 1) d.inputs[target] = value;
       else {

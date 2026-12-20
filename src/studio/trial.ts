@@ -104,7 +104,8 @@ function apply(
       : undefined;
   if (repeat && draft.node !== repeat.node) throw Error("当前节点与记录不符");
   const table =
-    action.action === "choice.set"
+    action.action === "choice.set" ||
+    (action.action === "choice.clear" && action.payload.pausedOnly)
       ? selection(mod, action.payload.target)?.table
       : undefined;
   // Option IDs are scoped to a table. A new table may reuse a local row ID

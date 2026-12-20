@@ -1,0 +1,118 @@
+.quotaExceptions {
+  margin: 10px 0;
+}
+.categoryLimit {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) repeat(2, minmax(65px, 110px)) auto;
+  gap: 10px;
+  align-items: center;
+  margin: 9px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--studioLine);
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.categoryLimit label {
+  min-width: 0;
+}
+.categoryLimit button {
+  padding: 6px;
+}
+@media (max-width: 460px) {
+  .categoryLimit {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+  .categoryLimit b {
+    grid-column: 1/-1;
+  }
+}
+.groupEditor .groupHeading,
+.groupEditor .categoryOverview > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.groupEditor .groupHeading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.groupEditor .groupHelp {
+  display: block;
+  margin: 9px 0;
+}
+.groupEditor .categoryOverview {
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--studioLine);
+  border-radius: 8px;
+}
+.groupEditor .categoryOverview > div {
+  margin-top: 8px;
+  max-height: 125px;
+  overflow: auto;
+}
+.groupEditor .categoryOverview span {
+  color: #addbd4;
+  background: #203334;
+  padding: 3px 8px;
+  font-size: 13px;
+  border-radius: 5px;
+}
+.groupEditor .categoryOverview .underQuota {
+  color: var(--gold);
+  background: #3c3120;
+}
+.groupEditor .groupAssignment {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--studioLine);
+}
+.groupEditor .groupAssignment label {
+  margin: 0;
+  min-width: 0;
+}
+.groupEditor .groupAssignment select {
+  margin: 0;
+  min-width: 0;
+  padding: 6px 8px;
+}
+.groupEditor .groupAssignment input {
+  flex: none;
+}
+.groupEditor .groupAssignment.bulk {
+  margin-top: 9px;
+  padding-top: 10px;
+}
+.groupEditor .groupRows button {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.groupEditor .clearMarks {
+  margin: 2px 0 8px;
+}
+.groupEditor .groupFooter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.groupEditor footer .row {
+  justify-content: flex-end;
+}
+.groupEditor footer small {
+  min-width: 0;
+}
+@media (max-width: 540px) {
+  .groupEditor .groupFooter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .groupEditor .groupAssignment {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

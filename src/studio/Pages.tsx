@@ -501,8 +501,17 @@ export function Pages({
                           change((p) => {
                             const current = p.def.model.fields[f];
                             current.required = e.target.checked;
-                            if (!current.required && current.type === "choice")
+                            if (
+                              !current.required &&
+                              current.type === "choice"
+                            ) {
                               delete current.minSelections;
+                              if (current.groupBy) {
+                                delete current.groupBy.min;
+                                for (const item of current.groupBy.limits ?? [])
+                                  item.min = 0;
+                              }
+                            }
                           })
                         }
                       />

@@ -62,6 +62,7 @@ const specVersions = [
   "0.2.8",
   "0.2.9",
   "0.2.10",
+  "0.2.11",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -316,6 +317,24 @@ export const schemas = {
           type: T.Literal("choice"),
           table: T.Optional(id),
           lookup: T.Optional(lookup),
+          groupBy: T.Optional(
+            obj({
+              column: id,
+              source: T.Optional(id),
+              min: T.Optional(T.Integer({ minimum: 0, maximum: 120 })),
+              max: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
+              limits: T.Optional(
+                T.Array(
+                  obj({
+                    category: id,
+                    min: T.Integer({ minimum: 0, maximum: 120 }),
+                    max: T.Integer({ minimum: 1, maximum: 120 }),
+                  }),
+                  { minItems: 1, maxItems: 500 },
+                ),
+              ),
+            }),
+          ),
           minSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
           maxSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
         }),
@@ -435,7 +454,10 @@ export const checkRequest = ajv.compile(
   T.Union([
     payload("input.set", { target: id, value: T.String({ maxLength: 500 }) }),
     payload("choice.set", { target: id, value: id }),
-    payload("choice.clear", { target: id }),
+    payload("choice.clear", {
+      target: id,
+      pausedOnly: T.Optional(T.Literal(true)),
+    }),
     payload("roll", { target: id }),
     payload("reroll", { target: id }),
     payload("roll.page", { table: T.Optional(id) }),

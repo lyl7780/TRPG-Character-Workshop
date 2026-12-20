@@ -7,6 +7,7 @@ import type {
 import type { Draft } from "./engine";
 import { matchesTest, testProblem } from "./characterTests";
 import { optionsFor, selectedIds } from "./data";
+import { activeChoices } from "./choiceGroups";
 import {
   balance,
   budgetFor,
@@ -162,11 +163,12 @@ export function visibleSections(
   const read = (key: string) =>
     values && Object.hasOwn(values, key) ? values[key] : undefined;
   const choiceDetails = new Map<string, string>();
+  const active = draft && activeChoices(d, draft);
   function detailFor(id: string) {
-    if (!draft) return;
+    if (!active) return;
     if (!choiceDetails.has(id)) {
       const rows = optionsFor(d, id);
-      const ids = selectedIds(draft, id);
+      const ids = selectedIds(active, id);
       const descriptions = ids.flatMap((key) => {
         const row = rows.find((r) => r.id === key);
         return row?.description

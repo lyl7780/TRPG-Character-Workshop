@@ -152,6 +152,10 @@ function reads(t: CharacterTest | undefined, to: LinkTarget) {
 // Treat checks as references as well as the values that appear on the card.
 export function cardUses(d: Definition, to: LinkTarget) {
   const users: string[] = [];
+  if (to.kind === "field" || to.kind === "choice")
+    for (const f of d.model.fields)
+      if (f.type === "choice" && f.groupBy?.source === to.id)
+        users.push("联动选择 · " + f.label);
   if (to.kind === "pool")
     for (const p of poolRules(d.rules))
       if (p.jointCosts?.some((c) => c.pool === to.id))

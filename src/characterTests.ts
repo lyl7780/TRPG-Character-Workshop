@@ -1,5 +1,6 @@
 import type { ActiveRoute, CharacterTest, Definition } from "./contracts";
 import { supports } from "./contracts";
+import { activeChoices } from "./choiceGroups";
 import type { Draft } from "./engine";
 import {
   isSelected,
@@ -97,7 +98,7 @@ export function testValue(d: Definition, draft: TestData, t: CharacterTest) {
   if (!testOnRoute(t, draft.snapshot.route)) return;
   if (t.type === "option") {
     if (selection(d, t.source)?.table !== t.table) return;
-    return isSelected(draft, t.source, t.row);
+    return isSelected(activeChoices(d, draft), t.source, t.row);
   }
   if (t.type === "remaining") {
     const pool = poolRules(d.rules).find((p) => p.id === t.source);
