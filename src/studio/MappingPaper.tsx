@@ -20,6 +20,7 @@ type Props = {
   selected?: Spot;
   pick: (field: TemplateField, index: number) => void;
   labels: Map<string, string>;
+  pending?: ReadonlySet<string>;
 };
 
 export function MappingPaper({
@@ -30,6 +31,7 @@ export function MappingPaper({
   selected,
   pick,
   labels,
+  pending,
 }: Props) {
   const { paper, view, error, retry } = usePdfPage(bytes, page);
   const scroll = useRef<HTMLDivElement>(null);
@@ -177,14 +179,17 @@ export function MappingPaper({
               f.locations.map(({ rect, page: n }, i) => {
                 if (n !== page) return null;
                 const bound = labels.has(f.name);
+                const marked = pending?.has(f.name);
                 const active = selected?.field === f;
                 const title =
                   f.name +
-                  (bound
-                    ? " → " + labels.get(f.name)
-                    : f.required
-                      ? " · 必填未绑定"
-                      : " · 未绑定");
+                  (marked
+                    ? " · 本次已选"
+                    : bound
+                      ? " → " + labels.get(f.name)
+                      : f.required
+                        ? " · 必填未绑定"
+                        : " · 未绑定");
                 return (
                   <button
                     key={f.name + ":" + i}
@@ -197,9 +202,15 @@ export function MappingPaper({
                       f.name +
                       (f.locations.length > 1 ? " 位置 " + (i + 1) : "")
                     }
-                    aria-pressed={active}
+                    aria-pressed={marked ?? active}
                     data-status={
-                      bound ? "bound" : f.required ? "missing" : "open"
+                      marked
+                        ? "picked"
+                        : bound
+                          ? "bound"
+                          : f.required
+                            ? "missing"
+                            : "open"
                     }
                     data-current={active && selected.index === i}
                     title={title}
@@ -219,17 +230,23 @@ export function MappingPaper({
             <ScanLine />
             <b title={current.name}>{current.name}</b>
             <span title={label}>
-              {label
-                ? "→ " + label
-                : current.required
-                  ? "必填未绑定"
-                  : "未绑定"}
+              {pending?.has(current.name)
+                ? "本次已选"
+                : label
+                  ? "→ " + label
+                  : current.required
+                    ? "必填未绑定"
+                    : "未绑定"}
             </span>
           </>
         ) : (
           <>
             <MousePointer2 />
-            <span>点击纸面上的字段，设置数据来源</span>
+            <span>
+              {pending
+                ? "点选格子加入或移出本批，绿色为已有绑定"
+                : "点击纸面上的字段，设置数据来源"}
+            </span>
           </>
         )}
       </div>

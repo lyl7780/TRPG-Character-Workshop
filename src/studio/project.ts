@@ -22,6 +22,8 @@ import {
 import { strToU8, zipSync } from "fflate";
 import {
   type Definition,
+  type Page,
+  fieldLimitIssue,
   parse,
   schemas,
   usesTables,
@@ -274,6 +276,41 @@ export function addNode(p: Project, type: Node["type"], id = uid("step")) {
   }
   return id;
 }
+// Insert in the confirm path without moving existing cards on the canvas.
+// In an entirely blank project the new page and end are enough to start a trial.
+export function insertFormPage(
+  p: Project,
+  title: string,
+  after?: string,
+): Page {
+  const d = p.def;
+  const nodes = d.flows.nodes;
+  const empty = nodes.length === 0;
+  const previous = nodes.find((n) => n.id === after);
+  if (after && previous?.type !== "page" && previous?.type !== "notice")
+    throw Error("插入位置已失效");
+  const id = addNode(p, "page");
+  const page = d.pages.at(-1)!;
+  page.title = title.trim();
+  if (previous && (previous.type === "page" || previous.type === "notice")) {
+    const target = previous.out.confirm;
+    const dest = nodes.find((n) => n.id === target);
+    connect(d, id, "back", previous.id);
+    connect(d, id, "confirm", target);
+    connect(d, previous.id, "confirm", id);
+    if (
+      (dest?.type === "page" || dest?.type === "notice") &&
+      dest.out.back === previous.id
+    )
+      connect(d, dest.id, "back", id);
+  } else if (empty) {
+    connect(d, id, "confirm", addNode(p, "end"));
+  } else if (nodes.length === 2 && nodes[0].type === "end") {
+    connect(d, id, "confirm", nodes[0].id);
+  }
+  return page;
+}
+
 export function detachNode(p: Project, id: string) {
   const d = p.def;
   const removed = d.flows.nodes.find((n) => n.id === id);
@@ -680,6 +717,7 @@ export function packProject(p: Project) {
     : def;
   if (
     !validDraft(def) ||
+    fieldLimitIssue(def) ||
     !pricingAllowed(def) ||
     !budgetsAllowed(def) ||
     !cardFeaturesAllowed(def) ||
@@ -742,6 +780,8 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
   if (!thresholdsAllowed(def)) throw Error("数值门槛需要规约 0.2.14");
   if (!pairsAllowed(def)) throw Error("标签双骰需要规约 0.2.15");
   if (!decksAllowed(def)) throw Error("无放回抽取需要规约 0.2.16");
+  const sizeIssue = fieldLimitIssue(def);
+  if (sizeIssue) throw Error(sizeIssue);
   if (def.rules.inactiveRoll && def.rules.roll.pair)
     throw Error("已停用的掷骰不能保留标签双骰");
   if (!referencesAllowed(def))

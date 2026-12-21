@@ -1,7 +1,13 @@
 import { bindTable } from "./records";
 import { cardUses } from "./cardDesign";
 import { dieKeys } from "../dicePair";
-import type { Definition, Page } from "../contracts";
+import {
+  fieldRoom,
+  remainingRuleFields,
+  maxRuleFields,
+  type Definition,
+  type Page,
+} from "../contracts";
 import { poolRules, rollRules } from "../mechanics";
 import { budgetLinks } from "../settlement";
 import { requireSpec, uid } from "./project";
@@ -91,6 +97,8 @@ export function createControl(
     (rules.extraPools ??= []).push(pool);
     return { type, bind: pool.id };
   }
+  if (!fieldRoom(d, type)) throw Error("字段已达上限，请复用已有组件");
+  if (model.fields.length >= maxRuleFields) requireSpec(d, "0.2.17");
   if (type === "input") {
     const first = !model.fields.some((f) => f.type === "text"),
       id = uid("field");
@@ -298,6 +306,7 @@ export function changeFieldType(
   const f = d.model.fields[index];
   if (!d.tables.collections || !f || f.type === "roll" || f.type === type)
     return;
+  if (type === "choice" && remainingRuleFields(d) <= 0) return;
   if (f.type === "choice") {
     if (cardUses(d, { kind: "choice", id }).length) return;
     bindTable(d, id, "");

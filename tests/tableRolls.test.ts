@@ -23,8 +23,9 @@ import { validate } from "../src/loader";
 import { blankProject, starterProject, starters } from "../src/studio/start";
 import { createRollSet, removeDefinition } from "../src/studio/components";
 import { newTable, addRecord } from "../src/studio/records";
-import { rollChoices, newRollPage } from "../src/studio/rollSet";
+import { rollChoices } from "../src/studio/rollSet";
 import {
+  insertFormPage,
   compile,
   fromMod,
   checkProject,
@@ -68,7 +69,7 @@ it("builds a usable page in a blank project and inserts after an existing step w
   p.def.manifest.specVersion = "0.2.6";
   hidden.archived = true;
   expect(rollChoices(p.def, a.id).available.map((v) => v.id)).toEqual([x.id]);
-  const pg = newRollPage(p, "首掷");
+  const pg = insertFormPage(p, "首掷");
   createRollSet(
     p.def,
     pg.id,
@@ -86,10 +87,10 @@ it("builds a usable page in a blank project and inserts after an existing step w
     ],
   });
   const start = p.def.flows.start;
-  const last = newRollPage(p, "尾页", start);
+  const last = insertFormPage(p, "尾页", start);
   last.components.push({ type: "summary" });
   const before = structuredClone(p.layout);
-  const middle = newRollPage(p, "次掷", start);
+  const middle = insertFormPage(p, "次掷", start);
   createRollSet(
     p.def,
     middle.id,

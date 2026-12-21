@@ -26,11 +26,12 @@ import {
   itemKey,
 } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
-import { testLabel } from "../characterTests";
+import { testLabel, minimumCardSpec } from "../characterTests";
 import { type Project, type Change, requireSpec, uid } from "./project";
 import {
   blankSection,
   suggestedSheet,
+  sheetFromPages,
   missingSources,
   sectionKeys,
   setSpotlight,
@@ -114,8 +115,8 @@ export function SheetEditor({
       return;
     change(({ def }) => {
       if (next) {
-        requireSpec(def, "0.2.8");
         def.model.sheet = next;
+        requireSpec(def, minimumCardSpec(def));
       } else delete def.model.sheet;
     });
     select(next?.sections[0].id);
@@ -512,7 +513,7 @@ export function SheetEditor({
               </div>
               <h3>设计保存后的角色卡</h3>
               <p>
-                当前使用通用总览。可按工程中的字段、点数池和数值表自动分组，也可以从一个空分组开始。
+                当前使用通用总览。可以按数据类型或车卡页面生成分组，也可以从空白布局开始。
               </p>
               <button
                 className="primary"
@@ -521,6 +522,13 @@ export function SheetEditor({
               >
                 <Layers3 />
                 按现有数据生成
+              </button>
+              <button
+                disabled={!hasData || !d.pages.length}
+                onClick={() => replace(sheetFromPages(d))}
+              >
+                <PanelsTopLeft />
+                按车卡页面生成
               </button>
               <button
                 onClick={() =>
@@ -536,6 +544,12 @@ export function SheetEditor({
               {!hasData && (
                 <small>
                   先在页面布局添加字段，或在规则数据新建数值表，就能自动生成。
+                </small>
+              )}
+              {hasData && !!d.pages.length && (
+                <small>
+                  按页面生成时，角色名使用单项特写，复用的字段只放一次。成卡后隐藏空项和空分组。分组超过
+                  32 个时，末尾内容会合并展示。
                 </small>
               )}
               <small>

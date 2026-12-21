@@ -17,6 +17,7 @@ import { chromium, expect } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { checkTableRolls } from "./verify-table-rolls.mjs";
 import { checkCharacterCard } from "./verify-character-card.mjs";
+import { checkFormBatch } from "./verify-form-batch.mjs";
 
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 const read = readFileSync;
@@ -177,8 +178,9 @@ async function checkGraded(p) {
   await press("返回工程列表");
   await checkTableRolls(p);
   await checkCharacterCard(p);
+  await checkFormBatch(p);
   record(
-    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, project diagnostics and recovery, local install from trial and version comparison passed",
+    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial and version comparison passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

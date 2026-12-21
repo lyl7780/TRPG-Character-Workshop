@@ -1,8 +1,12 @@
-import type { DeckRule, Definition } from "../contracts";
+import { fieldRoom, type DeckRule, type Definition } from "../contracts";
 import { selection, type Table } from "../data";
 import { createControl, nextLabel } from "./components";
-import { newRollPage } from "./rollSet";
-import { requireSpec, type Destination, type Project } from "./project";
+import {
+  insertFormPage,
+  requireSpec,
+  type Destination,
+  type Project,
+} from "./project";
 
 export type DeckSetup = {
   table: string;
@@ -34,7 +38,7 @@ export function deckSetupIssue(d: Definition, c: DeckSetup) {
   } else {
     if (!c.name.trim() || c.name.length > 100)
       return "请填写 1 至 100 字的抽牌名称";
-    if (d.model.fields.length >= 120) return "字段已达上限，请复用现有选项列表";
+    if (!fieldRoom(d, "choice")) return "字段已达上限，请复用现有选项列表";
     if (c.page) {
       const dest = d.pages.find((pg) => pg.id === c.page);
       if (!dest) return "放置页面已失效";
@@ -61,7 +65,8 @@ export function setupDeck(p: Project, c: DeckSetup): Destination {
     page = c.page;
   if (!id) {
     const dest =
-      d.pages.find((pg) => pg.id === c.page) ?? newRollPage(p, c.name, c.after);
+      d.pages.find((pg) => pg.id === c.page) ??
+      insertFormPage(p, c.name, c.after);
     const name = nextLabel(d, c.name.trim());
     const control = createControl(d, "choice");
     if (control.type !== "choice") throw Error("无法创建抽牌组件");

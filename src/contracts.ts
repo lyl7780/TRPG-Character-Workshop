@@ -15,8 +15,12 @@ const path = T.String({
 const amount = T.Integer({ minimum: 0, maximum: 10000 });
 const obj = <P extends Parameters<typeof T.Object>[0]>(props: P) =>
   T.Object(props, { additionalProperties: false });
-const list = <S extends import("@sinclair/typebox").TSchema>(item: S) =>
-  T.Array(item, { minItems: 1, maxItems: 120 });
+export const maxFields = 500;
+export const maxRuleFields = 120;
+const list = <S extends import("@sinclair/typebox").TSchema>(
+  item: S,
+  maxItems = 120,
+) => T.Array(item, { minItems: 1, maxItems });
 const optionalRows = <S extends import("@sinclair/typebox").TSchema>(
   item: S,
   maxItems = 120,
@@ -74,6 +78,7 @@ export const specVersions = [
   "0.2.14",
   "0.2.15",
   "0.2.16",
+  "0.2.17",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -396,6 +401,7 @@ export const schemas = {
           maxSelections: T.Optional(T.Integer({ minimum: 1, maximum: 120 })),
         }),
       ]),
+      maxFields,
     ),
   }),
   tables: obj({
@@ -490,6 +496,27 @@ export const schemas = {
 export type Definition = {
   [K in keyof typeof schemas]: Static<(typeof schemas)[K]>;
 };
+
+// Extra capacity is for plain text. Preserve the bounds on rules, draws,
+// roll history, choices and controls per page, including on newer readers.
+export const remainingRuleFields = (d: Definition) =>
+  maxRuleFields - d.model.fields.filter((f) => f.type !== "text").length;
+export function fieldRoom(d: Definition, type: "input" | "choice" | "roll") {
+  const fields = d.model.fields;
+  const total =
+    (d.tables.collections ? maxFields : maxRuleFields) - fields.length;
+  return Math.max(
+    0,
+    type === "input" ? total : Math.min(total, remainingRuleFields(d)),
+  );
+}
+export function fieldLimitIssue(d: Definition) {
+  if (d.model.fields.length <= maxRuleFields) return "";
+  if (!supports(d.manifest.specVersion, "0.2.17"))
+    return "超过 120 个角色字段需要规约 0.2.17";
+  if (remainingRuleFields(d) < 0) return "掷骰与选项列表合计最多 120 个";
+  return "";
+}
 export type Lock = { id: string; version: string; digest: string };
 export type Mod = Definition & { lock: Lock; template: Uint8Array };
 export type Page = Definition["pages"][number];
@@ -583,7 +610,7 @@ export const checkSave = ajv.compile(
       route: T.Optional(
         obj({
           nodes: list(id),
-          fields: optionalRows(id),
+          fields: optionalRows(id, maxFields),
           pools: optionalRows(id),
         }),
       ),
@@ -617,6 +644,7 @@ export const checkSave = ajv.compile(
           hidden: flag,
           value: T.Optional(T.Union([T.String(), T.Integer()])),
         }),
+        maxFields,
       ),
     }),
   }),

@@ -2,7 +2,7 @@ import { useMemo, useState, useRef, useEffect } from "react";
 import { possibleTotals } from "../dice";
 import { Dices, ArrowRight, X, TableProperties } from "lucide-react";
 import { type Table, type Selection } from "../data";
-import type { Lookup } from "../contracts";
+import { fieldRoom, type Lookup } from "../contracts";
 import { lookupPlan, lookupFields } from "../lookup";
 import { rollRules } from "../mechanics";
 import {
@@ -171,8 +171,10 @@ function LookupEditor({
     possible && !plan.error
       ? plan.spans.find((s) => s.min <= value && s.max >= value)
       : undefined;
-  const room =
-    120 - Math.max(d.model.fields.length, dest?.components.length ?? 0);
+  const room = Math.min(
+    fieldRoom(d, "choice"),
+    120 - (dest?.components.length ?? 0),
+  );
   const count = Number(!field) + Number(!source);
   const used = lookupFields(d).filter((f) => f.table === table.id);
   let error = formulaError || plan.error;

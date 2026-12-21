@@ -99,6 +99,64 @@ it("fits long text and handles a shared parent with two widgets on different pag
   expect(field.acroField.getWidgets()).toHaveLength(2);
 });
 
+it("fits compact fields across scaled pages, honors widget overrides, and never drops long or blank text", async () => {
+  const pdf = await PDFDocument.load(mod.template);
+  const form = pdf.getForm();
+  const page = pdf.addPage([6120, 7920]);
+  const compact = form.createTextField("Compact");
+  for (const y of [220, 410])
+    compact.addToPage(page, {
+      x: 140,
+      y,
+      width: 160,
+      height: 102,
+      borderWidth: 0,
+    });
+  compact.acroField.getWidgets()[1].setDefaultAppearance("/Helv 240 Tf 0 g");
+  const blank = form.createTextField("SmallBlank");
+  blank.addToPage(page, {
+    x: 350,
+    y: 250,
+    width: 50,
+    height: 30,
+    borderWidth: 0,
+  });
+  const m = structuredClone(mod);
+  m.pdf.bindings.push(
+    ...["Compact", "SmallBlank"].map((field) => ({
+      type: "text" as const,
+      field,
+      source: "story",
+    })),
+  );
+  m.template = await pdf.save({ updateFieldAppearances: false });
+  const render = (value: string) =>
+    preparePdf(m, draft, face, {
+      excluded: new Set(),
+      edits: new Map([
+        ["Compact", value],
+        ["SmallBlank", ""],
+      ]),
+    });
+  const output = await render("12");
+  expect(output.issues).toEqual([]);
+  const size = output.sizes.get("Compact")!;
+  expect(size).toBeGreaterThanOrEqual(80);
+  expect(size).toBeLessThanOrEqual(100);
+  const saved = (await PDFDocument.load(output.bytes!)).getForm();
+  const f = saved.getTextField("Compact");
+  expect(f.getText()).toBe("12");
+  expect(f.acroField.getWidgets()[1].getDefaultAppearance()).toContain(
+    size + " Tf",
+  );
+  expect(saved.getTextField("SmallBlank").getText() ?? "").toBe("");
+  const overflow = await render("123456789");
+  expect(overflow.issues).toEqual([
+    expect.objectContaining({ field: "Compact", code: "PDF_OVERFLOW" }),
+  ]);
+  expect(overflow.bytes).toBeUndefined();
+});
+
 it("blocks missing widgets, required unbound fields, XFA and embedded attachments", async () => {
   const pdf = await PDFDocument.load(mod.template);
   const extra = pdf.getForm().createTextField("Unmapped");

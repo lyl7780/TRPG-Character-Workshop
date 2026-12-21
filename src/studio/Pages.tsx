@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { fieldRoom, remainingRuleFields } from "../contracts";
 import {
   ArrowUp,
   ArrowDown,
@@ -61,6 +62,7 @@ export function Pages({
   const [creating, startCreate] = useState<Component["type"]>();
   const tray = useRef<HTMLDivElement>(null);
   const options = definitions(d);
+  const choiceFull = remainingRuleFields(d) <= 0;
   const current = options.find((c) => c.type + ":" + binding(c) === available);
   const unplaced = options.filter((c) => !placed(d, c));
   const cardReferences = (c: Component) =>
@@ -74,7 +76,7 @@ export function Pages({
     (type === "summary" ||
       (type === "pool"
         ? poolRules(d.rules).length < 120
-        : d.model.fields.length < 120));
+        : fieldRoom(d, type) > 0));
   function reveal(index: number) {
     requestAnimationFrame(() => {
       const entry =
@@ -396,7 +398,13 @@ export function Pages({
                           字段类型
                           <select
                             value={field.type}
+                            title={
+                              field.type === "text" && choiceFull
+                                ? "掷骰与选项列表合计最多 120 个"
+                                : undefined
+                            }
                             disabled={
+                              (field.type === "text" && choiceFull) ||
                               (field.type === "choice" &&
                                 !!(field.lookup || field.deck)) ||
                               !!cardUses(d, { kind: "choice", id: field.id })

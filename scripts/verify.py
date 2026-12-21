@@ -164,3 +164,27 @@ if mapped.exists():
                 assert normal.get_data(), key
     assert found == {'Core.Name': [1, 2], 'Core.Score': [1], 'Core.Role': [1]}
     print(mapped, 'shared fields, rotation and appearances OK')
+
+# Authored with Studio's PDF-to-components tool and played in a clean profile.
+batch = Path('output/studio/batch-form.pdf')
+if batch.exists():
+    doc = PdfReader(batch)
+    fields = doc.get_fields()
+    assert len(doc.pages) == 2 and doc.pages[1].rotation == 90
+    roll = fields['Roll']['/V']
+    assert 2 <= int(roll) <= 12 and int(fields['Roll']['/Ff']) & 1
+    expected = {'Traveler.Name': '云杉', 'Roll': roll, 'Tag': '西岸', 'Details': '',
+                'Mark.1': '/Yes', 'Mark.2': '/Off', 'Mark.3': '/Yes'}
+    assert bool(int(fields['Traveler.Name']['/Ff']) & 2)
+    for key, value in expected.items():
+        field = fields[key]
+        assert (field.get('/V') or '') == value, key
+        assert len(field['/Kids']) == (2 if key == 'Traveler.Name' else 1)
+        for ref in field['/Kids']:
+            widget = ref.get_object()
+            normal = widget['/AP']['/N']
+            if key.startswith('Mark.'):
+                assert widget['/AS'] == value
+                normal = normal[value]
+            assert normal.get_data(), key
+    print(batch, 'batch mapping, mixed fields and shared appearances OK')

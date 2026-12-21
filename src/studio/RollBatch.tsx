@@ -1,10 +1,16 @@
 import { numericLabel, type Table } from "../data";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Dices, X, ArrowUpRight } from "lucide-react";
-import type { Page } from "../contracts";
+import { fieldRoom, type Page } from "../contracts";
 import { createRollSet } from "./components";
-import { newRollPage, rollChoices, rollRange } from "./rollSet";
-import { type Change, type Destination, type Project, title } from "./project";
+import { rollChoices, rollRange } from "./rollSet";
+import {
+  type Change,
+  type Destination,
+  type Project,
+  title,
+  insertFormPage,
+} from "./project";
 import "./rollSet.css";
 
 type Props = { p: Project; change: Change } & (
@@ -72,8 +78,10 @@ function RollEditor(props: Props & { heading: string; close: () => void }) {
       positions[0]?.id ??
       "",
   );
-  const room =
-    120 - Math.max(d.model.fields.length, page?.components.length ?? 0);
+  const room = Math.min(
+    fieldRoom(d, "roll"),
+    120 - (page?.components.length ?? 0),
+  );
   const fields = names
     .split(/[，,、\n]/)
     .map((x) => x.trim())
@@ -131,7 +139,7 @@ function RollEditor(props: Props & { heading: string; close: () => void }) {
     change((draft) => {
       const dest = page
         ? draft.def.pages.find((pg) => pg.id === page.id)!
-        : newRollPage(draft, pageName, after);
+        : insertFormPage(draft, pageName, after);
       const index = dest.components.length;
       createRollSet(draft.def, dest.id, rows, formula.trim(), rerolls, highest);
       const c = dest.components[index];

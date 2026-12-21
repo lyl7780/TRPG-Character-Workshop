@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { TemplateField } from "../pdf";
+import { fieldRoom } from "../contracts";
 import { diceRange, rollRules } from "../mechanics";
 import { optionKey, sourceTable } from "../data";
 import { quickOption, canAdd } from "./records";
 import { createControl } from "./components";
-import { bindField } from "./mappingData";
+import { bindField, inputLimit } from "./mappingData";
 import type { Change, Project } from "./project";
 
 type Props = {
@@ -55,8 +56,10 @@ export function BindingDialog({
     if (!target) problem = "请先在车卡流程中添加展示页面。";
     else if (target.components.length >= 120)
       problem = "此页已满，请选择其他页面。";
-    else if (d.model.fields.length >= 120)
-      problem = "已达 120 个角色字段上限。";
+    else if (!fieldRoom(d, type))
+      problem = fieldRoom(d, "input")
+        ? "掷骰与选项列表合计最多 120 个。"
+        : "角色字段已达上限，请复用已有字段。";
   }
   if (option && !canAdd(d, sourceTable(d, group)))
     problem = "数据表或记录数量已达上限。";
@@ -75,7 +78,10 @@ export function BindingDialog({
         id = component.bind;
         const model = def.model.fields.find((f) => f.id === id)!;
         model.label = option ? groupName.trim() : name.trim();
-        if (model.type === "text") model.required = firstText || field.required;
+        if (model.type === "text") {
+          model.required = firstText || field.required;
+          model.limit = inputLimit(field);
+        }
         if (type === "roll")
           rollRules(def.rules).find((r) => r.target === id)!.expression =
             formula;

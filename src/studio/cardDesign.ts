@@ -6,6 +6,7 @@ import type {
   Definition,
 } from "../contracts";
 import { poolRules } from "../mechanics";
+import { titleField } from "../data";
 import {
   cardSources,
   expandedKeys,
@@ -103,6 +104,67 @@ export function suggestedSheet(d: Definition): CardLayout {
     poolRules(d.rules).map((p) => ({ kind: "pool", source: p.id })),
   );
   add("掷骰结果", fields(true), "tiles");
+  if (!sections.length) sections.push(blankSection("section.1"));
+  return { columns: 2, sections };
+}
+// A one-time starting layout. Keep the first placement of a reused source,
+// and group unplaced data separately so generating a card never drops it.
+export function sheetFromPages(d: Definition): CardLayout {
+  const { sources } = cardSources(d);
+  const sections: CardSection[] = [];
+  const take = (key: string): CardItem[] => {
+    const value = sources.get(key);
+    if (!value) return [];
+    sources.delete(key);
+    return [value.item];
+  };
+  const role = titleField(d);
+  if (role?.type === "text")
+    sections.push({
+      id: "heading",
+      layout: "spotlight",
+      wide: true,
+      hideEmpty: true,
+      items: take("field:" + role.id),
+    });
+  function add(
+    label: string,
+    items: CardItem[],
+    layout: "list" | "tiles" = "list",
+  ) {
+    for (let index = 0; index < items.length; index += 500) {
+      sections.push({
+        id: "page." + sections.length,
+        layout,
+        title: label.slice(0, 100),
+        hideEmpty: true,
+        items: items.slice(index, index + 500),
+      });
+    }
+  }
+  for (const pg of d.pages) {
+    const entries = pg.components.flatMap((c) =>
+      c.type === "summary"
+        ? []
+        : take((c.type === "pool" ? "pool:" : "field:") + c.bind),
+    );
+    add(pg.title.trim() || pg.id, entries);
+  }
+  const other: CardItem[] = [];
+  for (const { item } of sources.values()) {
+    if (item.kind === "field" || item.kind === "pool") other.push(item);
+  }
+  add("其他资料", other);
+  for (const { item, name } of sources.values()) {
+    if (item.kind === "table") add(name.trim() || "数值", [item], "tiles");
+  }
+  // At most 500 fields + 120 pools + 120 whole tables. Two final sections
+  // can always hold the remainder, even for a maximal project.
+  if (sections.length > 32) {
+    const tail = sections.splice(30).flatMap((s) => s.items);
+    add("其余项目", tail.slice(0, 500));
+    add("其余项目 · 2", tail.slice(500));
+  }
   if (!sections.length) sections.push(blankSection("section.1"));
   return { columns: 2, sections };
 }

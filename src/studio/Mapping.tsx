@@ -7,12 +7,14 @@ import {
   Upload,
   X,
   ListOrdered,
+  ListPlus,
 } from "lucide-react";
 import { reviewBindings, type Binding } from "../pdfPlan";
 import type { Change, Project } from "./project";
 import type { useTemplate } from "./mappingData";
 import { MappingDesk } from "./MappingDesk";
 import { BindingBatch } from "./BindingBatch";
+import { FormBuilder } from "./FormBuilder";
 
 type Props = {
   p: Project;
@@ -61,6 +63,7 @@ export function Mapping({ sheet, ...props }: Props) {
   const [error, warn] = useState("");
   const [list, setList] = useState(false);
   const [batch, openBatch] = useState(false);
+  const [building, build] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latest = useRef<Project | null>(p);
   useEffect(() => {
@@ -73,6 +76,7 @@ export function Mapping({ sheet, ...props }: Props) {
     setKeep(false);
     setList(false);
     openBatch(false);
+    build(false);
     warn("");
   }, [p.template]);
   const hasFile = !!p.template.length;
@@ -193,6 +197,18 @@ export function Mapping({ sheet, ...props }: Props) {
         <button
           className="mapBatchStart"
           disabled={
+            busy ||
+            info.fields.every((f) => bindings.some((b) => b.field === f.name))
+          }
+          onClick={() => build(true)}
+          title="从未绑定的 PDF 字段创建组件和数据表"
+        >
+          <ListPlus />
+          批量新建
+        </button>
+        <button
+          className="mapBatchStart"
+          disabled={
             busy || (!p.def.model.fields.length && !numericRows(p.def).length)
           }
           onClick={() => openBatch(true)}
@@ -257,6 +273,9 @@ export function Mapping({ sheet, ...props }: Props) {
         list={list}
         setList={setList}
       />
+      {building && (
+        <FormBuilder {...props} info={info} close={() => build(false)} />
+      )}
       {batch && (
         <BindingBatch
           p={p}

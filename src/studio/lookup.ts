@@ -2,8 +2,12 @@ import type { Lookup } from "../contracts";
 import type { Table } from "../data";
 import { selection } from "../data";
 import { createRollSet, createControl, nextLabel } from "./components";
-import { type Project, type Destination, requireSpec } from "./project";
-import { newRollPage } from "./rollSet";
+import {
+  type Project,
+  type Destination,
+  requireSpec,
+  insertFormPage,
+} from "./project";
 
 export type KeyColumn = { id: string; label: string };
 export type RangeInputs = Record<string, [string, string]>;
@@ -81,7 +85,7 @@ export function installLookup(
     throw Error("请先解除数值门槛");
   const dest =
     d.pages.find((pg) => pg.id === config.page) ??
-    newRollPage(p, config.name, config.after);
+    insertFormPage(p, config.name, config.after);
   const tables = d.tables.collections!;
   const tableIndex = tables.findIndex((t) => t.id === config.table.id);
   if (tableIndex < 0) throw Error("查表来源已失效");

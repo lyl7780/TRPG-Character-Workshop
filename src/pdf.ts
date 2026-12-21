@@ -134,6 +134,9 @@ async function readTemplate(template: Uint8Array, repair: boolean) {
         checkbox,
         required: f.isRequired(),
         readOnly: f.isReadOnly(),
+        ...(f instanceof PDFTextField
+          ? { maxLength: f.getMaxLength(), multiline: f.isMultiline() }
+          : {}),
       };
     });
   if (!fields.length) throw Error("需要包含文本框或复选框的空白表单。");
@@ -205,9 +208,23 @@ export function appearanceLines(
 
 // Fit the same appearance to every widget of a shared field.
 function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
-  const boxes = field.acroField.getWidgets().map((w) => w.getRectangle());
-  const width = Math.min(...boxes.map((b) => b.width)) - 12;
-  const height = Math.min(...boxes.map((b) => b.height)) - 10;
+  const boxes = field.acroField.getWidgets().map((w) => {
+    const { width, height } = w.getRectangle();
+    const rotated =
+      Math.abs(w.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 ===
+      90;
+    const inset =
+      2 * ((w.getBorderStyle()?.getWidth() ?? 0) + (field.isCombed() ? 0 : 1));
+    return {
+      width: rotated ? height : width,
+      height: rotated ? width : height,
+      inset,
+    };
+  });
+  const width = Math.min(...boxes.map((b) => b.width - Math.max(12, b.inset)));
+  const height = Math.min(
+    ...boxes.map((b) => b.height - Math.max(10, b.inset)),
+  );
   if (value.length > (field.getMaxLength() ?? Infinity)) return;
   let larger: { size: number; appearance: string } | undefined;
   for (let pt = 14; pt >= 10; pt--) {
@@ -229,7 +246,27 @@ function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
       return layout;
     larger = layout;
   }
-  return larger;
+  if (larger) return larger;
+  // An optional blank must not prevent export, even on a tiny widget.
+  if (!value) return { size: Math.round(10 * scale), appearance: "" };
+  // Compact single-line widgets on dense sheets may not have room for the
+  // regular margins. Respect each widget's real border and text inset.
+  if (
+    field.isMultiline() ||
+    /[\r\n]/.test(value) ||
+    (height >= font.heightAtSize(Math.round(10 * scale)) && width >= 36 * scale)
+  )
+    return;
+  const innerWidth = Math.min(...boxes.map((b) => b.width - b.inset));
+  const innerHeight = Math.min(...boxes.map((b) => b.height - b.inset));
+  for (let pt = 10; pt >= 8; pt--) {
+    const size = Math.round(pt * scale);
+    if (
+      font.heightAtSize(size) <= innerHeight &&
+      font.widthOfTextAtSize(value, size) <= innerWidth
+    )
+      return { size, appearance: value };
+  }
 }
 
 async function verify(bytes: Uint8Array, rows: ExportField[], report: Report) {
@@ -420,9 +457,15 @@ export async function preparePdf(
     field.setText(value);
     // Only the appearance gets CJK line breaks. /V and MaxLen use the original.
     field.acroField.setValue(PDFHexString.fromText(layout.appearance));
-    field.acroField.setDefaultAppearance(
-      da.replace("14 Tf", layout.size + " Tf"),
-    );
+    const appearance = da.replace("14 Tf", layout.size + " Tf");
+    field.acroField.setDefaultAppearance(appearance);
+    // A widget-level default can override the fitted font on a shared field.
+    for (const w of field.acroField.getWidgets())
+      if (
+        w.dict !== field.acroField.dict &&
+        w.getDefaultAppearance() !== undefined
+      )
+        w.setDefaultAppearance(appearance);
     field.updateAppearances(font);
     field.acroField.setValue(PDFHexString.fromText(value));
   }

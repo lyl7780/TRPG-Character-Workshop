@@ -1,0 +1,509 @@
+.rollBatch.formBuilder {
+  width: min(96vw, 1180px);
+  height: min(92dvh, 930px);
+  max-width: 98vw;
+  max-height: 98dvh;
+  padding: 0;
+  overflow: hidden;
+  background: var(--studioPanel);
+}
+.formBuilder[open] {
+  display: flex;
+  flex-direction: column;
+}
+.formBuilder :is(div, section, span, label) {
+  min-width: 0;
+}
+.formBuilder :is(h2, h3, p) {
+  margin: 0;
+}
+.formBuilder svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.formBuilder
+  :where(
+    .fbHead,
+    .fbSteps,
+    .fbStrip,
+    .fbPages,
+    .fbFoot,
+    .fbLineName,
+    .fbEdit,
+    .fbPaste > div,
+    .fbSet h3,
+    .fbResult > div
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.fbHead,
+.fbFoot {
+  padding: 13px 18px;
+  flex: none;
+}
+.fbHead {
+  border-bottom: 1px solid var(--studioLine);
+}
+.fbHead > svg {
+  color: var(--gold);
+  width: 21px;
+  height: 21px;
+}
+.fbHead h2 {
+  font-size: 18px;
+}
+.fbSteps {
+  margin-left: 22px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.fbSteps span[data-active="true"] {
+  color: var(--gold);
+  font-weight: 650;
+}
+.fbSteps svg {
+  width: 14px;
+}
+.formBuilder .fbSwitch {
+  display: none;
+}
+.fbBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(390px, 40%, 485px);
+}
+.fbBody.review {
+  grid-template-columns: clamp(320px, 36%, 400px) minmax(0, 1fr);
+}
+.formBuilder .fbBody .mapViewer {
+  background: #10151f;
+}
+.editor .formBuilder .mapWidget[data-status="picked"] {
+  background: #faad2252;
+  border: 1.5px solid #af650e;
+}
+.fbFields {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--studioLine);
+  background: #161d27;
+}
+.fbSearch {
+  padding: 13px 13px 8px;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fbSearch .mapSearch {
+  grid-column: 1/-1;
+}
+.editor .formBuilder :is(input:not([type="checkbox"]), select, textarea) {
+  margin: 0;
+  min-width: 0;
+  text-overflow: ellipsis;
+  min-height: 35px;
+  padding: 6px 9px;
+  font-size: 14px;
+}
+.editor .formBuilder .mapSearch input:not([type="checkbox"]) {
+  padding-left: 32px;
+}
+.editor .formBuilder label {
+  margin: 0;
+  display: flex;
+  gap: 5px;
+  flex-direction: column;
+}
+.editor .formBuilder label.studioCheck {
+  flex-direction: row;
+  gap: 7px;
+  white-space: nowrap;
+}
+.editor .formBuilder input[type="checkbox"] {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.formBuilder .fbStrip {
+  padding: 0 13px 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.editor
+  .formBuilder
+  :is(.fbHead, .fbStrip, .fbPages, .fbPaste, .fbLine)
+  button {
+  font-size: 13px;
+  padding: 5px 8px;
+  min-height: 31px;
+  font-weight: 550;
+}
+.editor .formBuilder .fbStrip button:first-child:not(:disabled) {
+  color: var(--gold);
+  border-color: #665432;
+  background: #322c23;
+}
+.formBuilder .fbList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: #121922;
+  border-block: 1px solid var(--studioLine);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.fbLine {
+  padding: 10px 14px;
+  border-bottom: 1px solid #2c3848;
+  overflow-wrap: anywhere;
+}
+.fbLine[data-chosen="true"] {
+  background: #1a2532;
+}
+.fbLine[data-current="true"] {
+  box-shadow: inset 3px 0 var(--gold);
+  background: #213044;
+}
+.fbLineName > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--dim);
+}
+.fbLine[data-chosen="true"] .fbLineName > svg {
+  color: var(--gold);
+}
+.editor .fbLine .fbLocate {
+  flex: 1;
+  background: none;
+  border: none;
+  padding: 3px 0;
+  min-height: 26px;
+  justify-content: flex-start;
+  gap: 6px;
+  text-align: left;
+  color: #d8e7fa;
+  min-width: 0;
+}
+.editor .fbLine .fbLocate:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.fbLocate b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  min-width: 0;
+}
+.fbLocate svg {
+  width: 15px;
+  height: 15px;
+  color: var(--blue);
+}
+.fbIndex {
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  font-size: 12px;
+}
+.fbLine small,
+.fbPages small,
+.fbPages,
+.fbPlacement,
+.fbPaste small,
+.fbFoot small,
+.fbSet small {
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.fbLineName small {
+  max-width: 52%;
+  text-align: right;
+}
+.fbEdit {
+  margin: 6px 0 0 25px;
+}
+.editor .fbEdit select,
+.fbEdit > small {
+  width: 113px;
+  flex: none;
+  text-align: left;
+}
+.fbEdit > small {
+  padding-left: 9px;
+}
+.fbPlacement {
+  margin: 5px 0 0 25px;
+  color: var(--map-green);
+}
+.formBuilder .fbPages {
+  padding: 8px 13px;
+  font-variant-numeric: tabular-nums;
+}
+.fbEmpty {
+  padding: 38px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--dim);
+}
+.fbPaste {
+  padding: 4px 14px 12px;
+}
+.fbPaste textarea {
+  resize: vertical;
+  max-height: 26dvh;
+}
+.fbPaste > div {
+  margin-top: 7px;
+}
+.fbPaste small {
+  margin-right: auto;
+}
+.fbSetup {
+  min-height: 0;
+  overflow: auto;
+  background: var(--studioBg);
+  overscroll-behavior: contain;
+}
+.fbSet {
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  border-bottom: 1px solid var(--studioLine);
+}
+.fbSet h3 {
+  font-size: 15px;
+  color: var(--gold);
+}
+.fbSet h3 b {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 500;
+}
+.fbSide {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 30%);
+}
+.fbResult p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.fbResult div {
+  color: #c7d5ea;
+  font-size: 13px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.fbResult div b {
+  color: var(--map-green);
+}
+.fbFoot {
+  border-top: 1px solid var(--studioLine);
+}
+.fbFoot b {
+  color: var(--gold);
+}
+.fbFoot small {
+  display: inline;
+  margin-left: 12px;
+}
+.fbRoleHint {
+  display: block;
+  padding: 0 13px 9px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.fbRoleHint b {
+  color: var(--map-green);
+}
+.fbError {
+  padding: 9px 16px;
+  background: #2b2323;
+  color: var(--map-warn);
+  border-top: 1px solid #5c4438;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  max-height: 18dvh;
+  overflow: auto;
+}
+@media (min-width: 1050px) {
+  .review .fbSearch {
+    grid-template-columns: minmax(0, 1fr) 120px 122px;
+  }
+  .review .fbSearch .mapSearch {
+    grid-column: auto;
+  }
+}
+@media (max-width: 820px) {
+  .rollBatch.formBuilder {
+    height: 96dvh;
+    width: 96vw;
+    border-radius: 11px;
+  }
+  .formBuilder .fbSwitch {
+    display: flex;
+  }
+  .fbSteps,
+  .fbBody:not(.paper):not(.review) .mapViewer,
+  .fbBody.paper .fbFields {
+    display: none;
+  }
+  .fbBody,
+  .fbBody.review {
+    display: flex;
+    flex-direction: column;
+  }
+  .fbBody .mapViewer {
+    flex: 1;
+  }
+  .fbBody .fbFields {
+    border: 0;
+    flex: 1;
+  }
+  .fbBody.review {
+    overflow: auto;
+  }
+  .fbBody.review .fbSetup {
+    flex: none;
+    overflow: visible;
+  }
+  .fbBody.review .fbFields {
+    flex: none;
+    height: max(65dvh, 476px);
+  }
+  .fbHead,
+  .fbFoot {
+    padding: 9px 12px;
+    gap: 6px;
+  }
+  .fbHead h2 {
+    font-size: 16px;
+  }
+  .fbFoot small {
+    display: block;
+    margin: 0;
+  }
+  .fbSet {
+    padding: 13px;
+    gap: 9px;
+  }
+}
+@media (max-width: 540px) {
+  .fbHead > svg,
+  .fbFoot button svg {
+    display: none;
+  }
+  .fbHead h2 {
+    font-size: 15px;
+  }
+  .fbSearch {
+    padding: 9px 9px 7px;
+  }
+  .formBuilder .fbStrip {
+    padding: 0 9px 7px;
+    gap: 5px;
+  }
+  .editor .formBuilder .fbStrip button,
+  .editor .formBuilder .fbStrip label,
+  .editor .formBuilder .fbFoot button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .editor .formBuilder .fbStrip label {
+    padding: 0;
+    gap: 4px;
+  }
+  .formBuilder .fbFoot {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 6px;
+    padding: 7px 11px;
+  }
+  .fbFoot .space {
+    display: none;
+  }
+  .fbFoot > div {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 9px;
+    font-size: 13px;
+  }
+  .formBuilder .fbPages {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .fbPages small {
+    max-width: 43%;
+    line-height: 1.2;
+  }
+  .fbLine {
+    padding: 7px 9px;
+  }
+  .fbEdit,
+  .fbPlacement {
+    margin-left: 0;
+  }
+  .formBuilder .fbEdit {
+    gap: 6px;
+  }
+  .editor .formBuilder .fbEdit select,
+  .fbEdit > small {
+    width: 104px;
+  }
+  .fbLineName > svg {
+    display: none;
+  }
+  .fbLineName small {
+    max-width: 43%;
+  }
+  .fbPaste {
+    padding: 3px 8px 8px;
+  }
+  .fbPaste > div {
+    flex-wrap: wrap;
+  }
+  .editor .fbPaste label {
+    font-size: 12px;
+  }
+  .fbError {
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .fbPages small {
+    display: none;
+  }
+  .formBuilder .fbHead {
+    gap: 5px;
+    padding: 7px 8px;
+  }
+  .formBuilder .fbHead h2 {
+    font-size: 14px;
+  }
+  .formBuilder .fbStrip .space {
+    display: none;
+  }
+}
+@media (max-height: 530px) {
+  .fbBody:not(.paper) .fbFields {
+    overflow: auto;
+  }
+  .formBuilder .fbList {
+    min-height: 150px;
+  }
+}

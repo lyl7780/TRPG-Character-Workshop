@@ -1,4 +1,4 @@
-import type { Definition } from "../contracts";
+import { fieldRoom, type Definition } from "../contracts";
 import { maxDieSides } from "../dice";
 import {
   comparisonLabel,
@@ -52,7 +52,7 @@ export function setupIssue(d: Definition, id: string, settings: PairSetup) {
       return "请填写 1 至 100 字的比较结果名称";
     const dest = pairPages(d, id).find((p) => p.id === comparison.page);
     if (!dest) return "请先在页面布局中放置这个掷骰项";
-    if (dest.components.length >= 120 || d.model.fields.length >= 120)
+    if (dest.components.length >= 120 || !fieldRoom(d, "choice"))
       return "比较结果需要一个空字段和页面位置";
   }
   const count = generated.length + (comparison ? 3 : 0);

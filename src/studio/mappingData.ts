@@ -52,6 +52,12 @@ export const sourceId = (b?: Binding) =>
     : b?.column
       ? optionKey(b.source, b.column)
       : (b?.source ?? "");
+
+export function inputLimit(f: TemplateField) {
+  const max = f.maxLength;
+  const usual = f.multiline ? 500 : 50;
+  return max && Number.isInteger(max) && max > 0 ? Math.min(max, usual) : usual;
+}
 export function mappingSources(d: Definition) {
   const texts: { id: string; name: string; kind: string }[] = [];
   for (const f of d.model.fields) {

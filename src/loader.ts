@@ -16,7 +16,13 @@ import {
 } from "./data";
 import { decodeRules, decodeTables } from "./wire";
 import { modifierPlan, referencesAllowed } from "./derivation";
-import { parse, usesTables, type Mod, type Definition } from "./contracts";
+import {
+  fieldLimitIssue,
+  parse,
+  usesTables,
+  type Mod,
+  type Definition,
+} from "./contracts";
 import { pricingAllowed } from "./pricing";
 import { cardFeaturesAllowed, requirementIssues } from "./characterTests";
 import { sheetIssues } from "./characterSheet";
@@ -60,6 +66,8 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", thresholdsAllowed(d));
   ref("manifest", "specVersion", pairsAllowed(d));
   ref("manifest", "specVersion", decksAllowed(d));
+  const fieldIssue = fieldLimitIssue(d);
+  if (fieldIssue) throw Error(fieldIssue);
   ref("rules", "roll/pair", !r.inactiveRoll || !r.roll.pair);
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
