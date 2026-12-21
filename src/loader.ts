@@ -29,6 +29,7 @@ import { prerequisiteProblem } from "./prerequisiteChecks";
 import { thresholdsAllowed } from "./thresholds";
 import { thresholdProblem } from "./thresholdChecks";
 import { pairProblem, pairsAllowed, rollTargets } from "./dicePair";
+import { deckProblem, decksAllowed } from "./deck";
 
 export function validate(d: Definition) {
   const { manifest: m, model, tables, rules: r, flows: f, pages, pdf } = d;
@@ -58,6 +59,7 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", prerequisitesAllowed(d));
   ref("manifest", "specVersion", thresholdsAllowed(d));
   ref("manifest", "specVersion", pairsAllowed(d));
+  ref("manifest", "specVersion", decksAllowed(d));
   ref("rules", "roll/pair", !r.inactiveRoll || !r.roll.pair);
   const numbers = numericRows(d);
   ref("manifest", "specVersion", native === !!tables.collections);
@@ -282,6 +284,13 @@ export function validate(d: Definition) {
             i +
             "/thresholds · " +
             issue,
+        );
+    }
+    if (v.type === "choice" && v.deck) {
+      const error = deckProblem(d, v);
+      if (error)
+        throw Error(
+          "MOD_REF " + m.files.model + "#/fields/" + i + "/deck · " + error,
         );
     }
     if (v.type === "choice" && v.lookup) {

@@ -8,7 +8,8 @@ import {
   selectedValue,
   type Picks,
 } from "./data";
-import type { Mod, Lock, Purchase } from "./contracts";
+import type { Mod, Lock, Purchase, CardDraw } from "./contracts";
+import { deckStatus, drawHand, verifyDraws } from "./deck";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
 import { hasSharedLedger } from "./settlement";
@@ -53,6 +54,7 @@ export type Action =
   | { action: "choice.clear"; payload: { target: string; pausedOnly?: true } }
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
+  | { action: "deck.draw" | "deck.redraw"; payload: { target: string } }
   | { action: "edit.jump"; payload: { target: string } }
   | { action: "check.return"; payload: { target: string } }
   | {
@@ -75,6 +77,7 @@ export type Draft = Accounts &
     path: string[];
     rolls: RollRecord[];
     purchases?: Purchase[];
+    draws?: CardDraw[];
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
   };
@@ -121,6 +124,12 @@ export function current(m: Mod, d: Draft) {
 }
 function fieldProblem(m: Mod, f: Field, d: Draft, active?: Picks) {
   if (d.snapshot.route && !d.snapshot.route.fields.includes(f.id)) return "";
+  if (f.type === "choice" && f.deck) {
+    if (!f.required || d.draws?.some((a) => a.field === f.id)) return "";
+    return deckStatus(m, f, d).next.size
+      ? "请完成「" + f.label + "」抽牌"
+      : "请确认「" + f.label + "」牌堆已空";
+  }
   if (
     f.type === "choice" &&
     (f.groupBy || f.exclusive || f.prerequisites || f.thresholds)
@@ -173,7 +182,8 @@ export function checkReview(m: Mod, d: Draft) {
     !groupedFields(m).length &&
     !m.model.fields.some(
       (f) =>
-        f.type === "choice" && (f.exclusive || f.prerequisites || f.thresholds),
+        f.type === "choice" &&
+        (f.exclusive || f.prerequisites || f.thresholds || f.deck),
     )
   )
     return;
@@ -517,6 +527,17 @@ export function verifyDraft(m: Mod, d: Draft) {
     counts.set(item.id, attempts + 1);
   }
   verifyPurchases(m, d, numericIds);
+  verifyDraws(
+    m,
+    d,
+    d.draws &&
+      new Set([
+        ...(d.purchases ?? []).map((item) => item.revision),
+        ...d.rolls.flatMap((item) =>
+          item.revision === undefined ? [] : [item.revision],
+        ),
+      ]),
+  );
   for (const field of lookupFields(m)) {
     if (d.inputs[field.id] !== lookupMatch(m, field, d.rolls)?.row.id)
       throw Error("SAVE_LOOKUP_INVALID");
@@ -529,7 +550,7 @@ export function verifyDraft(m: Mod, d: Draft) {
     m.model.fields.some(
       (f) =>
         f.type === "choice" &&
-        (f.exclusive || f.prerequisites || f.thresholds) &&
+        (f.exclusive || f.prerequisites || f.thresholds || f.deck) &&
         !f.groupBy &&
         fieldProblem(m, f, d, choices),
     )
@@ -663,7 +684,7 @@ export function dispatch(
     case "choice.clear": {
       const { target, pausedOnly } = req.payload;
       const field = selection(m, target);
-      if (!allows("choice", target) || !field || field.lookup)
+      if (!allows("choice", target) || !field || field.lookup || field.deck)
         throw Error("CHOICE_INVALID");
       if (pausedOnly) {
         const status = choiceStatus(m, d, field);
@@ -684,6 +705,7 @@ export function dispatch(
         !allows("choice", target) ||
         !f ||
         f.lookup ||
+        f.deck ||
         !optionsFor(m, target).some((row) => row.id === value)
       )
         throw Error("CHOICE_INVALID");
@@ -710,6 +732,13 @@ export function dispatch(
         if (next.length) (d.picks ??= {})[target] = next;
         else if (d.picks) delete d.picks[target];
       }
+      break;
+    }
+    case "deck.draw":
+    case "deck.redraw": {
+      const { target } = req.payload;
+      if (!allows("choice", target)) throw Error("CHOICE_INVALID");
+      drawHand(m, d, target, req.action === "deck.redraw", roll, editing);
       break;
     }
     case "roll.page": {

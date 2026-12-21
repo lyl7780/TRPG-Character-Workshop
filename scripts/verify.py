@@ -122,6 +122,9 @@ if thresholds.exists():
 tagged = Path('output/studio/tagged-dice.pdf')
 if tagged.exists():
     verify(tagged, '星禾', '交辉', inspiration='14', observe='7', note='7')
+deck = Path('output/studio/deck.pdf')
+if deck.exists():
+    verify(deck, '夏林', '水壶、毯子', inspiration='7', observe='水壶、毯子', note='', checked=False)
 
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.

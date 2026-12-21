@@ -72,6 +72,7 @@ const specVersions = [
   "0.2.13",
   "0.2.14",
   "0.2.15",
+  "0.2.16",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -218,6 +219,12 @@ const lookup = T.Union([
   obj({ roll: id, mode: T.Literal("range"), from: id, to: id }),
 ]);
 export type Lookup = Static<typeof lookup>;
+const deck = obj({
+  scope: T.Union([T.Literal("table"), T.Literal("field")]),
+  empty: T.Union([T.Literal("stop"), T.Literal("shuffle")]),
+  redraws: T.Optional(T.Integer({ minimum: 1, maximum: 20 })),
+});
+export type DeckRule = Static<typeof deck>;
 const collection = obj({
   id,
   name: text,
@@ -329,6 +336,7 @@ export const schemas = {
           type: T.Literal("choice"),
           table: T.Optional(id),
           lookup: T.Optional(lookup),
+          deck: T.Optional(deck),
           thresholds: T.Optional(
             T.Array(
               obj({
@@ -509,6 +517,8 @@ export const checkRequest = ajv.compile(
     payload("roll", { target: id }),
     payload("reroll", { target: id }),
     payload("roll.page", { table: T.Optional(id) }),
+    payload("deck.draw", { target: id }),
+    payload("deck.redraw", { target: id }),
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("exit", { port: id }),
     payload("edit.jump", { target: id }),
@@ -534,6 +544,14 @@ const purchase = obj({
   delta: costChange,
 });
 export type Purchase = Static<typeof purchase>;
+const cardDraw = obj({
+  field: id,
+  revision: T.Integer({ minimum: 1 }),
+  round: T.Integer({ minimum: 1, maximum: 120 * 21 }),
+  positions: optionalRows(T.Integer({ minimum: 1, maximum: 500 })),
+  rows: optionalRows(id),
+});
+export type CardDraw = Static<typeof cardDraw>;
 export const checkSave = ajv.compile(
   obj({
     draftId: text,
@@ -546,6 +564,7 @@ export const checkSave = ajv.compile(
     ledger: T.Record(T.String(), amount),
     allocations: T.Optional(T.Record(T.String(), T.Record(T.String(), amount))),
     purchases: T.Optional(T.Array(purchase)),
+    draws: T.Optional(T.Array(cardDraw, { minItems: 1, maxItems: 120 * 21 })),
     rolls: T.Array(
       obj({
         id,

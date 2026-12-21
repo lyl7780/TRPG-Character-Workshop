@@ -31,6 +31,7 @@ import {
 import { poolRules } from "../mechanics";
 import { RollBatch } from "./RollBatch";
 import { LookupButton } from "./LookupEditor";
+import { DeckButton } from "./DeckEditor";
 import { lookupFields, readsColumn } from "../lookup";
 import { groupedFields } from "../choiceGroups";
 import {
@@ -646,6 +647,13 @@ function TableEditor({
         <small>{table.kind === "numbers" ? "数值表" : "资料表"}</small>
         <span className="space" />
         <LookupButton
+          p={p}
+          change={change}
+          table={table}
+          pageId={pageId}
+          go={go}
+        />
+        <DeckButton
           p={p}
           change={change}
           table={table}

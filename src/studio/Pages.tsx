@@ -397,7 +397,8 @@ export function Pages({
                           <select
                             value={field.type}
                             disabled={
-                              (field.type === "choice" && !!field.lookup) ||
+                              (field.type === "choice" &&
+                                !!(field.lookup || field.deck)) ||
                               !!cardUses(d, { kind: "choice", id: field.id })
                                 .length
                             }
@@ -520,7 +521,9 @@ export function Pages({
                           })
                         }
                       />
-                      必填
+                      {field.type === "choice" && field.deck
+                        ? "必须抽取或确认空堆"
+                        : "必填"}
                     </label>
                   </>
                 )}

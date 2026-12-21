@@ -82,6 +82,11 @@ export function preset(m: Mod, share = false): ExportOptions {
 // to the PDF library, including when an override has just been deselected.
 export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
   const active = visibleChoices(m, d);
+  // An exhausted stock resolves a required action with no selected rows.
+  // Any required PDF widgets are still checked separately by the writer.
+  const confirmedEmpty = new Set(
+    d.draws?.filter((hand) => !hand.rows.length).map((hand) => hand.field),
+  );
   return m.pdf.bindings.map((b) => {
     const source = m.model.fields.find((f) => f.id === b.source);
     const checked = b.type === "checkbox";
@@ -121,6 +126,7 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
         (b.type === "integer"
           ? !Number.isInteger(original)
           : source?.required &&
+            !confirmedEmpty.has(b.source) &&
             (checked ? original === undefined : !String(value).trim())),
     };
   });

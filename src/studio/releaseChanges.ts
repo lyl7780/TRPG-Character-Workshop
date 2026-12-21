@@ -45,6 +45,7 @@ const fields: Record<string, string> = {
   prerequisites: "前置条件",
   thresholds: "数值门槛",
   lookup: "掷骰查表",
+  deck: "无放回抽取",
   table: "来源表",
   columns: "列设置",
   noAllocation: "分配范围",

@@ -16,6 +16,7 @@ export type TestMode = "random" | "fixed" | "low" | "high";
 type Step = {
   node: string;
   table?: string;
+  hand?: { round: number; rows: string[] };
   action: Action;
   path: string[];
   draws: { sides: number; face: number }[];
@@ -99,17 +100,21 @@ function apply(
   repeat?: Step,
 ): Trial {
   const { draft, steps, mode } = t;
+  const dealing =
+    action.action === "deck.draw" || action.action === "deck.redraw";
   const draws: Step["draws"] = [];
   const queue =
     !repeat &&
     mode === "fixed" &&
-    (action.action === "roll" ||
+    (dealing ||
+      action.action === "roll" ||
       action.action === "reroll" ||
       action.action === "roll.page")
       ? splitFaces(t.pending)
       : undefined;
   if (repeat && draft.node !== repeat.node) throw Error("当前节点与记录不符");
   const table =
+    dealing ||
     action.action === "choice.set" ||
     (action.action === "choice.clear" && action.payload.pausedOnly)
       ? selection(mod, action.payload.target)?.table
@@ -122,17 +127,25 @@ function apply(
     let face: number;
     if (repeat) {
       const old = repeat.draws[draws.length];
+      if (dealing && (!old || old.sides !== sides))
+        throw Error("牌堆余量或抽取数量已变化");
       if (!old || old.sides !== sides)
         throw Error("第 " + (draws.length + 1) + " 颗骰子的面数或数量已变化");
       face = old.face;
     } else if (mode === "fixed") {
       const raw = queue?.[draws.length];
-      const at =
-        "本次第 " + (draws.length + 1) + " 颗需要 1 至 " + sides + " 的整数";
+      const at = dealing
+        ? "本次第 " + (draws.length + 1) + " 张需要 1 至 " + sides + " 的位置"
+        : "本次第 " + (draws.length + 1) + " 颗需要 1 至 " + sides + " 的整数";
       if (!raw) throw Error("固定序列不足。" + at + "，请补充后重试。");
       face = Number(raw);
       if (!/^\d+$/.test(raw) || face < 1 || face > sides)
-        throw Error(at + "，请修改待用骰面后重试。");
+        throw Error(
+          at +
+            (dealing
+              ? "，请修改待用抽牌位置后重试。"
+              : "，请修改待用骰面后重试。"),
+        );
     } else face = mode === "high" ? sides : mode === "low" ? 1 : random(sides);
     draws.push({ sides, face });
     return face;
@@ -162,7 +175,11 @@ function apply(
     };
   });
   const path = next.path.slice(draft.path.length);
+  const drawRecord = dealing ? next.draws?.at(-1) : undefined;
+  const hand = drawRecord && { round: drawRecord.round, rows: drawRecord.rows };
   if (repeat) {
+    if (JSON.stringify(repeat.hand) !== JSON.stringify(hand))
+      throw Error("抽牌轮次或对应记录已变化，请重新抽取");
     if (
       repeat.draws.length !== draws.length ||
       JSON.stringify(groups) !== JSON.stringify(repeat.groups)
@@ -175,6 +192,7 @@ function apply(
     node: draft.node,
     table,
     action,
+    hand,
     draws,
     path,
     mode: repeat?.mode ?? mode,

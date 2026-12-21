@@ -14,7 +14,9 @@ export const minimumPicks = (f: Selection) =>
   f.required ? (f.minSelections ?? 1) : 0;
 export function selectionIssue(d: Definition, f: Selection) {
   const size = optionsFor(d, f.id).length;
-  if (!size) return "请为「" + f.label + "」选择数据表并添加可用记录";
+  if (!size && !(f.deck && sourceTable(d, f.id) && f.deck.empty === "stop"))
+    return "请为「" + f.label + "」选择数据表并添加可用记录";
+  if (f.deck) return "";
   const min = minimumPicks(f);
   if ((f.minSelections && !f.required) || min > (f.maxSelections ?? 1))
     return "「" + f.label + "」的选择上下限与必填设置不一致";

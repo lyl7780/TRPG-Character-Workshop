@@ -50,6 +50,7 @@ import {
 import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
 import { LookupButton } from "./LookupEditor";
+import { DeckButton } from "./DeckEditor";
 import { GroupButton } from "./GroupEditor";
 import { PrerequisiteButton } from "./PrerequisiteEditor";
 import { ThresholdButton } from "./ThresholdEditor";
@@ -138,7 +139,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
           来源数据表
           <select
             value={f.table ?? ""}
-            disabled={!!conditionRefs.length || !!f.lookup}
+            disabled={!!conditionRefs.length || !!f.lookup || !!f.deck}
             onChange={(e) => switchTo(e.target.value)}
           >
             <option value="">选择已有表，或新建数据表</option>
@@ -152,7 +153,10 @@ export function ChoiceSettings({ p, change, id }: Props) {
         <button
           aria-pressed={adding}
           disabled={
-            tables.length >= 120 || !!conditionRefs.length || !!f.lookup
+            tables.length >= 120 ||
+            !!conditionRefs.length ||
+            !!f.lookup ||
+            !!f.deck
           }
           onClick={() => show(!adding)}
         >
@@ -187,72 +191,115 @@ export function ChoiceSettings({ p, change, id }: Props) {
       )}
       {table && (
         <div className="lookupActions">
-          {!f.lookup && (
-            <GroupButton
-              key={id}
-              p={p}
-              change={change}
-              table={table}
-              field={f}
-            />
-          )}
-          {!f.lookup && (max > 1 || f.exclusive) && (
-            <ExclusiveButton
-              key={id + "-exclusive"}
-              p={p}
-              change={change}
-              field={f}
-            />
-          )}
-          {!f.lookup && (
-            <PrerequisiteButton
-              key={id + "-prerequisites"}
-              p={p}
-              change={change}
-              field={f}
-            />
-          )}
-          {!f.lookup && (
-            <ThresholdButton
-              key={id + "-thresholds"}
-              p={p}
-              change={change}
-              field={f}
-            />
-          )}
-          {!f.groupBy && !f.exclusive && !f.prerequisites && !f.thresholds && (
-            <LookupButton p={p} change={change} table={table} field={f} />
-          )}
-          {f.lookup && (
+          {f.deck ? (
             <>
+              <DeckButton p={p} change={change} table={table} field={f} />
               <button
                 onClick={() =>
                   change(({ def }) => {
-                    delete selection(def, id)!.lookup;
+                    delete selection(def, id)!.deck;
                   })
                 }
               >
                 改为手动选择
               </button>
               <small>
-                读取「
-                {d.model.fields.find((v) => v.id === f.lookup?.roll)?.label ??
-                  "骰点已失效"}
-                」，
-                {f.lookup.mode === "compare"
-                  ? "按双骰比较结果"
-                  : f.lookup.mode === "order"
-                    ? "按记录顺序"
-                    : f.lookup.mode === "exact"
-                      ? "按整数精确匹配"
-                      : "按整数区间匹配"}
-                。切回手动选择后可更换来源表。
+                每次最多 {max} 张 ·{" "}
+                {f.deck.scope === "table" ? "同表共用牌堆" : "本字段独立牌堆"} ·{" "}
+                {f.deck.empty === "stop" ? "抽空后停止" : "下次抽取时洗回"} ·{" "}
+                {f.deck.redraws
+                  ? "可重抽 " + f.deck.redraws + " 次"
+                  : "不能重抽"}
               </small>
+            </>
+          ) : (
+            <>
+              {!f.lookup && (
+                <GroupButton
+                  key={id}
+                  p={p}
+                  change={change}
+                  table={table}
+                  field={f}
+                />
+              )}
+              {!f.lookup && (max > 1 || f.exclusive) && (
+                <ExclusiveButton
+                  key={id + "-exclusive"}
+                  p={p}
+                  change={change}
+                  field={f}
+                />
+              )}
+              {!f.lookup && (
+                <PrerequisiteButton
+                  key={id + "-prerequisites"}
+                  p={p}
+                  change={change}
+                  field={f}
+                />
+              )}
+              {!f.lookup && (
+                <ThresholdButton
+                  key={id + "-thresholds"}
+                  p={p}
+                  change={change}
+                  field={f}
+                />
+              )}
+              {!f.groupBy &&
+                !f.exclusive &&
+                !f.prerequisites &&
+                !f.thresholds && (
+                  <>
+                    <LookupButton
+                      p={p}
+                      change={change}
+                      table={table}
+                      field={f}
+                    />
+                    {!f.lookup && (
+                      <DeckButton
+                        p={p}
+                        change={change}
+                        table={table}
+                        field={f}
+                      />
+                    )}
+                  </>
+                )}
+              {f.lookup && (
+                <>
+                  <button
+                    onClick={() =>
+                      change(({ def }) => {
+                        delete selection(def, id)!.lookup;
+                      })
+                    }
+                  >
+                    改为手动选择
+                  </button>
+                  <small>
+                    读取「
+                    {d.model.fields.find((v) => v.id === f.lookup?.roll)
+                      ?.label ?? "骰点已失效"}
+                    」，
+                    {f.lookup.mode === "compare"
+                      ? "按双骰比较结果"
+                      : f.lookup.mode === "order"
+                        ? "按记录顺序"
+                        : f.lookup.mode === "exact"
+                          ? "按整数精确匹配"
+                          : "按整数区间匹配"}
+                    。切回手动选择后可更换来源表。
+                  </small>
+                </>
+              )}
             </>
           )}
         </div>
       )}
-      {!f.lookup && (
+      {!f.lookup && !f.deck && (
         <div className={"formPair " + (max > 1 ? "textProps" : "")}>
           <label>
             选择方式
@@ -348,7 +395,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
         </div>
       )}
       <b>
-        {f.lookup ? "查表记录" : "可选项"} · {list.length}
+        {f.deck ? "牌堆记录" : f.lookup ? "查表记录" : "可选项"} · {list.length}
       </b>
       <div className="optionList">
         {list.slice(0, 12).map((c) => (

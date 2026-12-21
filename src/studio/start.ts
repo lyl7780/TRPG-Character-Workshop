@@ -10,6 +10,7 @@ import { exclusionsAllowed } from "../exclusions";
 import { prerequisitesAllowed } from "../prerequisites";
 import { thresholdsAllowed } from "../thresholds";
 import { pairsAllowed } from "../dicePair";
+import { decksAllowed } from "../deck";
 import { cardFeaturesAllowed, minimumCardSpec } from "../characterTests";
 import { parse } from "../contracts";
 import definitions from "../../templates/studio.json" with { type: "json" };
@@ -103,6 +104,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (!prerequisitesAllowed(d)) d.manifest.specVersion = "0.2.13";
   if (!thresholdsAllowed(d)) d.manifest.specVersion = "0.2.14";
   if (!pairsAllowed(d)) d.manifest.specVersion = "0.2.15";
+  if (!decksAllowed(d)) d.manifest.specVersion = "0.2.16";
   p.layout = arrange(d);
   return p;
 }

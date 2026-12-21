@@ -2153,6 +2153,192 @@
       ]
     }
   },
+  "drawDeck": {
+    "name": "无放回抽取",
+    "description": "从同一张补给表分两次抽牌，每次最多两张。行前可整手重抽一次。抽空后确认跳过沿途补给，从空堆出口继续，不重复获得加值。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 48
+      },
+      {
+        "id": "kit",
+        "type": "choice",
+        "label": "行前装备",
+        "required": true,
+        "table": "pack",
+        "maxSelections": 2,
+        "deck": { "scope": "table", "empty": "stop", "redraws": 1 }
+      },
+      {
+        "id": "cache",
+        "type": "choice",
+        "label": "沿途补给",
+        "required": true,
+        "table": "pack",
+        "maxSelections": 2,
+        "deck": { "scope": "table", "empty": "stop" }
+      }
+    ],
+    "tables": [
+      {
+        "id": "pack",
+        "kind": "records",
+        "name": "补给牌堆",
+        "columns": [],
+        "rows": [
+          {
+            "id": "lamp",
+            "name": "风灯",
+            "description": "照亮夜路，行装 +1。"
+          },
+          {
+            "id": "rope",
+            "name": "绳索",
+            "description": "攀上陡坡，行装 +2。"
+          },
+          {
+            "id": "flask",
+            "name": "水壶",
+            "description": "带上淡水，行装 +3。"
+          },
+          {
+            "id": "blanket",
+            "name": "毯子",
+            "description": "抵御夜寒，行装 +4。"
+          }
+        ]
+      },
+      {
+        "id": "gear",
+        "kind": "numbers",
+        "name": "行囊",
+        "columns": [],
+        "noAllocation": true,
+        "rows": [
+          {
+            "id": "load",
+            "name": "行装",
+            "description": "只计算当前采用的装备与补给。",
+            "base": 0
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        { "field": "kit", "source": "lamp", "target": "load", "add": 1 },
+        { "field": "kit", "source": "rope", "target": "load", "add": 2 },
+        { "field": "kit", "source": "flask", "target": "load", "add": 3 },
+        { "field": "kit", "source": "blanket", "target": "load", "add": 4 },
+        { "field": "cache", "source": "lamp", "target": "load", "add": 1 },
+        { "field": "cache", "source": "rope", "target": "load", "add": 2 },
+        { "field": "cache", "source": "flask", "target": "load", "add": 3 },
+        { "field": "cache", "source": "blanket", "target": "load", "add": 4 }
+      ],
+      "validation": { "id": "required" }
+    },
+    "pages": [
+      {
+        "id": "outfit",
+        "title": "出发准备",
+        "components": [
+          { "type": "input", "bind": "name" },
+          { "type": "choice", "bind": "kit" }
+        ]
+      },
+      {
+        "id": "supplies",
+        "title": "抵达驿站",
+        "components": [{ "type": "choice", "bind": "cache" }]
+      },
+      {
+        "id": "review",
+        "title": "核对成果",
+        "components": [{ "type": "summary" }]
+      }
+    ],
+    "flows": {
+      "id": "create",
+      "start": "begin",
+      "nodes": [
+        {
+          "id": "begin",
+          "type": "page",
+          "page": "outfit",
+          "out": { "confirm": "arrival" }
+        },
+        {
+          "id": "arrival",
+          "type": "page",
+          "page": "supplies",
+          "out": { "back": "begin", "confirm": "fork" }
+        },
+        {
+          "id": "fork",
+          "type": "branch",
+          "title": "是否抽到补给",
+          "when": { "type": "filled", "source": "cache", "expected": true },
+          "out": { "yes": "found", "no": "empty" }
+        },
+        {
+          "id": "found",
+          "type": "notice",
+          "title": "补给入袋",
+          "body": "驿站还有余货。本次抽到的补给计入行装。",
+          "out": { "back": "arrival", "confirm": "reviewStep" }
+        },
+        {
+          "id": "empty",
+          "type": "notice",
+          "title": "驿站已空",
+          "body": "没有额外补给，继续携带行前装备。",
+          "out": { "back": "arrival", "confirm": "reviewStep" }
+        },
+        {
+          "id": "reviewStep",
+          "type": "page",
+          "page": "review",
+          "out": { "back": "arrival", "confirm": "finish" }
+        },
+        { "id": "finish", "type": "end", "result": "created" }
+      ]
+    },
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [{ "kind": "field", "source": "name" }]
+        },
+        {
+          "id": "bags",
+          "title": "本次携带",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            { "kind": "field", "source": "kit" },
+            { "kind": "field", "source": "cache" }
+          ]
+        },
+        {
+          "id": "final",
+          "title": "行囊",
+          "layout": "tiles",
+          "wide": true,
+          "items": [{ "kind": "table", "source": "gear" }]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

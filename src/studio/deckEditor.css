@@ -1,0 +1,118 @@
+.deckEditor .rollSetHeading > small {
+  flex: 0 1 auto;
+}
+.deckEditor .deckUses,
+.deckEditor .deckPreview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  min-width: 0;
+}
+.deckUses button,
+.deckPreview button {
+  font-size: 13px;
+  white-space: normal;
+  min-height: 34px;
+  padding: 5px 10px;
+  min-width: 0;
+}
+.deckEditor .deckSelected {
+  font-weight: 600;
+  margin: 12px 0;
+}
+.deckEditor .deckSelected small {
+  font-weight: 400;
+}
+.editor .deckEditor .deckRequired {
+  margin: 14px 0 10px;
+}
+.deckEditor .deckPreview {
+  padding: 12px;
+  border: 1px solid #31445e;
+  background: #111b2a;
+  border-radius: 10px;
+  margin: 8px 0 0;
+}
+.editor .deckEditor .deckPreview label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 14px;
+}
+.editor .deckEditor .deckPreview input[type="number"] {
+  width: 85px;
+  min-height: 34px;
+  margin: 0;
+  padding: 5px;
+}
+.deckEditor .deckPreview small {
+  width: 100%;
+  color: var(--gold);
+}
+.deckEditor .deckArrivals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-basis: 100%;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #31445e;
+}
+.deckEditor .deckArrivals small {
+  color: var(--dim);
+  width: auto;
+  margin: 0 5px 0 0;
+}
+.editor .deckEditor .deckArrivals button {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  min-height: 30px;
+}
+.deckArrivals button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #332d26;
+  border-color: #a9854f;
+}
+.editor .deckEditor .batchActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.editor .deckEditor .batchActions small {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.4;
+}
+.editor .deckEditor .formPair label,
+.editor .deckEditor input,
+.editor .deckEditor select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+@media (max-width: 550px) {
+  .editor .deckEditor .batchActions {
+    grid-template-columns: 1fr 1.65fr;
+  }
+  .editor .deckEditor .batchActions small {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .editor .deckEditor .deckPreview label {
+    flex-basis: 100%;
+  }
+  .editor .deckEditor .deckPreview button {
+    flex: 1;
+    padding: 4px 6px;
+  }
+}
+@media (max-height: 525px) {
+  .rollSet.deckEditor[open] {
+    overflow: auto;
+  }
+  .deckEditor .rollSetBody {
+    overflow: visible;
+  }
+}

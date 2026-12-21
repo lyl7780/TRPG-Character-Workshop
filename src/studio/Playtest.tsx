@@ -16,6 +16,7 @@ import {
 import { type Action, current } from "../engine";
 import type { Mod } from "../contracts";
 import { rollRules } from "../mechanics";
+import { deckFields } from "../deck";
 import { PlayerFlow, Summary } from "../PlayerFlow";
 import { visibleSections } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
@@ -61,6 +62,8 @@ export function Playtest({
   const { node, page } = current(mod, draft);
   const ws = { mod, draft, version: 1 };
   const rolls = rollRules(mod.rules);
+  const decks = deckFields(mod).length > 0;
+  const random = !!rolls.length || decks;
   const used = fixedFaces(steps);
   const sheet = node.type === "end" ? mod.model.sheet : undefined;
   const sections = sheet ? visibleSections(mod, sheet, draft) : [];
@@ -128,10 +131,14 @@ export function Playtest({
         </div>
         <div className="trialTools">
           <div className="row">
-            {rolls.length > 0 && (
+            {random && (
               <label className="trialMode">
                 <Dices />
-                试跑骰点
+                {decks
+                  ? rolls.length
+                    ? "骰点和抽牌"
+                    : "试跑抽牌"
+                  : "试跑骰点"}
                 <select
                   value={mode}
                   onChange={(e) => {
@@ -141,8 +148,12 @@ export function Playtest({
                 >
                   <option value="random">随机</option>
                   <option value="fixed">固定序列</option>
-                  <option value="low">每颗取最低</option>
-                  <option value="high">每颗取最高</option>
+                  <option value="low">
+                    {decks ? "取最小位置或点数" : "每颗取最低"}
+                  </option>
+                  <option value="high">
+                    {decks ? "取最大位置或点数" : "每颗取最高"}
+                  </option>
                 </select>
               </label>
             )}
@@ -164,17 +175,25 @@ export function Playtest({
               </button>
             )}
           </div>
-          {mode === "fixed" && rolls.length > 0 && (
+          {mode === "fixed" && random && (
             <div className="trialFixed">
               <label>
-                待用骰面
+                {decks
+                  ? rolls.length
+                    ? "待用骰面和位置"
+                    : "待用抽牌位置"
+                  : "待用骰面"}
                 <textarea
                   rows={1}
                   value={pending}
                   maxLength={100000}
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="逐颗输入，例如 6 4 2 3"
+                  placeholder={
+                    decks
+                      ? "按操作顺序输入，例如 1 2 1"
+                      : "逐颗输入，例如 6 4 2 3"
+                  }
                   onChange={(e) => {
                     set({ ...trial, pending: e.target.value });
                     if (!partial) setError("");
@@ -182,12 +201,25 @@ export function Playtest({
                 />
               </label>
               <small>
-                用空格、逗号或换行分隔。已用骰面会在重新开始时放回。已用{" "}
-                {used.length} 颗。
+                {decks ? (
+                  <>
+                    {rolls.length ? "骰点与抽牌按操作顺序共用序列。" : ""}
+                    每次按剩余记录的表内顺序从 1
+                    开始计数。只剩一张时自动抽取，不消耗序列。已用 {
+                      used.length
+                    }{" "}
+                    个数。
+                  </>
+                ) : (
+                  <>
+                    用空格、逗号或换行分隔。已用骰面会在重新开始时放回。已用{" "}
+                    {used.length} 颗。
+                  </>
+                )}
               </small>
               {used.length > 0 && (
                 <details>
-                  <summary>查看已用骰面</summary>
+                  <summary>{decks ? "查看已用序列" : "查看已用骰面"}</summary>
                   <p>{used.join(" · ")}</p>
                 </details>
               )}
@@ -198,6 +230,8 @@ export function Playtest({
               <small>
                 上次试跑 · {previous.trial.steps.length} 步 ·{" "}
                 {previous.trial.draft.rolls.length} 次掷骰
+                {!!previous.trial.draft.draws?.length &&
+                  " · " + previous.trial.draft.draws.length + " 次抽牌记录"}
               </small>
               <span className="space" />
               <button onClick={repeat}>
@@ -238,8 +272,8 @@ export function Playtest({
           )}
         </div>
         <small className="trialNote">
-          返回编辑器会暂存本次有效操作和骰面。刷新或关闭工程后清除，测试内容不会写入角色仓库和
-          MOD。
+          返回编辑器会暂存本次有效操作和{decks ? "随机结果" : "骰面"}
+          。刷新或关闭工程后清除，测试内容不会写入角色仓库和 MOD。
         </small>
       </div>
       <div className={"trialViewport" + (phone ? " phone" : "")}>

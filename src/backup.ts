@@ -38,6 +38,7 @@ export function packCharacter(
       ledger: d.ledger,
       allocations: d.allocations,
       purchases: d.purchases,
+      draws: d.draws,
       rolls: d.rolls,
     }),
     "dependencies.json": json([d.lock]),
@@ -126,7 +127,7 @@ export function unpackCharacter(data: Uint8Array) {
   const deps = read("dependencies.json");
   if (!Array.isArray(deps) || deps.length !== 1)
     throw Error("不支持该角色的规则组合");
-  const { inputs, picks, ledger, allocations, purchases, rolls } =
+  const { inputs, picks, ledger, allocations, purchases, rolls, draws } =
     read("character.json");
   const { node, path, revision } = read("state/flow.json");
   const draft: Draft = {
@@ -139,6 +140,7 @@ export function unpackCharacter(data: Uint8Array) {
     ledger,
     ...(allocations !== undefined ? { allocations } : {}),
     ...(purchases !== undefined ? { purchases } : {}),
+    ...(draws !== undefined ? { draws } : {}),
     rolls,
     lock: deps[0],
     snapshot: read("snapshot/summary.json"),

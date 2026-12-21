@@ -19,6 +19,7 @@ import { lookupPlan } from "./lookup";
 import { possibleTotals } from "./dice";
 import { results } from "./dicePair";
 import { rollRules } from "./mechanics";
+import { linearHandSizes } from "./deck";
 
 // Reject contradictions local to a row. When the source itself has a
 // dynamic filter, remaining capacity is checked against the live selection.
@@ -52,6 +53,7 @@ function compatible(
     !forbidden.has(key) &&
     (must.has(key) || (!occupied.has(slot.get(key) ?? key) && must.size < max));
   if (
+    !source.deck &&
     minimumPicks(source) > 0 &&
     new Set(available.filter(allowed).map((k) => slot.get(k) ?? k)).size <
       minimumPicks(source)
@@ -183,6 +185,52 @@ function singleSourceProblem(d: Definition, f: Selection) {
       .filter((g) => !f.groupBy?.source || options.includes(g.id))
       .map((g) => ({ ...g, rows: g.rows.filter((r) => !blocked.has(r.id)) }));
     return quotaPlan(categories, slots, min, max)([]);
+  }
+  if (source.deck) {
+    const sizes = linearHandSizes(d, source);
+    if (!sizes) return "";
+    const choices = optionsFor(d, source.id);
+    // Membership constraints ignore the order of records in a hand.
+    // Limit the work on large tables without rejecting untested hands.
+    let budget = 512;
+    const hand: typeof choices = [];
+    function inspect(start: number, count: number): string {
+      if (!count) {
+        budget--;
+        if (possible(hand.map((r) => r.id))) return "";
+        const result = hand.length
+          ? "抽到「" +
+            hand
+              .slice(0, 3)
+              .map((r) => r.name)
+              .join("、") +
+            (hand.length > 3 ? "等 " + hand.length + " 张" : "") +
+            "」"
+          : "牌堆已空";
+        return (
+          "「" +
+          f.label +
+          "」在「" +
+          source!.label +
+          "」" +
+          result +
+          "时无法选满，请提供不受限的选项或设置分支"
+        );
+      }
+      for (let i = start; budget > 0 && i <= choices.length - count; i++) {
+        hand.push(choices[i]);
+        const issue = inspect(i + 1, count - 1);
+        hand.pop();
+        if (issue) return issue;
+      }
+      return "";
+    }
+    for (const count of sizes) {
+      const issue = inspect(0, count);
+      if (issue) return issue;
+      if (!budget) break;
+    }
+    return "";
   }
   if (!source.lookup) {
     return couldSupply(d, source, possible)

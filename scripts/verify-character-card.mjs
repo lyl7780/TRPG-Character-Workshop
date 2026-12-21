@@ -231,4 +231,28 @@ export async function checkCharacterCard(p) {
   await expect(p.locator(".characterCard")).toContainText(/专注\s*3/);
   await press("编辑成卡展示");
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 无放回抽取");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("角色名", { exact: true }).fill("夏林");
+  await p.getByLabel("试跑抽牌").selectOption("fixed");
+  await p.getByLabel("待用抽牌位置").fill("1 1 1");
+  await press("抽取 2 张");
+  await expect(p.locator(".deckCard strong")).toHaveText(["风灯", "绳索"]);
+  await press("重抽");
+  await press("确认重抽");
+  await expect(p.locator(".deckCard strong")).toHaveText(["水壶", "毯子"]);
+  await press("下一步");
+  await expect(p.locator(".deckHeading")).toContainText("剩余 0 / 4 张");
+  await press("确认空堆");
+  await press("下一步");
+  await expect(p.getByText("驿站已空").first()).toBeVisible();
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.locator(".characterCard")).toContainText("水壶、毯子");
+  await expect(p.locator(".characterCard")).not.toContainText("风灯");
+  await expect(p.locator(".characterCard")).toContainText(/行装\s*7/);
+  await press("编辑成卡展示");
+  await press("返回工程列表");
 }

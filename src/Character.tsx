@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { RollHistory } from "./RollPanel";
 import { PairDisplay } from "./PairDisplay";
+import { DeckOverview } from "./DeckPanel";
 import { CharacterCard } from "./CharacterCard";
 import { filterInputs } from "./routes";
 import { visibleSections } from "./characterSheet";
@@ -608,6 +609,7 @@ export function Character({
               </div>
             ))}
           </dl>
+          <DeckOverview ws={ws} />
           <h3>锁定规则</h3>
           <small>
             {m.lock.id} · v{m.lock.version}

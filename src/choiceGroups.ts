@@ -1,5 +1,6 @@
 import { supports, type Definition } from "./contracts";
 import { thresholdStatus } from "./thresholds";
+import { linearHandSizes } from "./deck";
 import {
   choiceSources,
   controlSources,
@@ -165,19 +166,25 @@ export function groupProblem(d: Definition, f: Selection) {
   // For an ordinary source field any subset of its allowed size can occur.
   // A nested source may restrict the combinations further. In that case
   // only reject provable contradictions, then check the active set in play.
+  const handSizes = source?.deck ? linearHandSizes(d, source) : undefined;
   const nested = !!(
+    (source?.deck && !handSizes) ||
     source?.groupBy ||
     source?.exclusive ||
     source?.prerequisites ||
     source?.thresholds
   );
-  const low = source && !nested ? minimumPicks(source) : groups.length;
-  const high = source
-    ? Math.min(
-        groups.length,
-        nested ? minimumPicks(source) : (source.maxSelections ?? 1),
-      )
-    : groups.length;
+  const low =
+    handSizes?.[0] ??
+    (source && !nested ? minimumPicks(source) : groups.length);
+  const high =
+    handSizes?.at(-1) ??
+    (source
+      ? Math.min(
+          groups.length,
+          nested ? minimumPicks(source) : (source.maxSelections ?? 1),
+        )
+      : groups.length);
   const required = groups
     .map((g) => g.min)
     .sort((a, b) => (nested ? a - b : b - a))
@@ -198,6 +205,13 @@ export function groupProblem(d: Definition, f: Selection) {
     .sort((a, b) => a.limit - b.limit)
     .slice(0, low);
   const capacity = smallest.reduce((n, g) => n + g.limit, 0);
+  if (source?.deck && low === 0 && minimumPicks(f) > 0)
+    return (
+      label +
+      "依赖的「" +
+      source.label +
+      "」可能遇到空堆，无法选满。请调整洗回设置、降低最少选择数或设置分支"
+    );
   if (capacity < minimumPicks(f))
     return (
       label +

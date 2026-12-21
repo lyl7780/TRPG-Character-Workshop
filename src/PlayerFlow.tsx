@@ -28,6 +28,7 @@ import "./choiceGroups.css";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
+import { DeckPanel } from "./DeckPanel";
 import { pageRolls, poolRules, rerollProblem, fundedBudget } from "./mechanics";
 import { budgetLinks } from "./settlement";
 import { Diff } from "./Character";
@@ -696,6 +697,16 @@ export function PlayerFlow({
                   );
                 }
                 case "choice":
+                  if (f?.type === "choice" && f.deck)
+                    return (
+                      <DeckPanel
+                        key={node.id + ":" + target}
+                        ws={ws}
+                        field={f}
+                        send={send}
+                        locked={locked || failed}
+                      />
+                    );
                   if (f?.type === "choice" && f.lookup)
                     return <LookupResult key={target} ws={ws} field={f} />;
                   return (

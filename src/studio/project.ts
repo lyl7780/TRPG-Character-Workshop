@@ -41,6 +41,7 @@ import { prerequisiteProblem } from "../prerequisiteChecks";
 import { thresholdsAllowed } from "../thresholds";
 import { thresholdProblem } from "../thresholdChecks";
 import { pairProblem, pairsAllowed } from "../dicePair";
+import { deckProblem, decksAllowed } from "../deck";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -455,6 +456,7 @@ export function inspectProject(d: Definition): ProjectIssue[] {
   for (const field of d.model.fields) {
     if (field.type !== "choice") continue;
     const issue =
+      deckProblem(d, field) ||
       selectionIssue(d, field) ||
       lookupProblem(d, field) ||
       groupProblem(d, field) ||
@@ -726,6 +728,7 @@ export function packProject(p: Project) {
     !prerequisitesAllowed(def) ||
     !thresholdsAllowed(def) ||
     !pairsAllowed(def) ||
+    !decksAllowed(def) ||
     (def.rules.inactiveRoll && !!def.rules.roll.pair) ||
     !referencesAllowed(def) ||
     usesTables(def.manifest.specVersion) !== current ||
@@ -787,6 +790,7 @@ export function unpackProject(data: Uint8Array): Project {
   if (!prerequisitesAllowed(def)) throw Error("选择前置条件需要规约 0.2.13");
   if (!thresholdsAllowed(def)) throw Error("数值门槛需要规约 0.2.14");
   if (!pairsAllowed(def)) throw Error("标签双骰需要规约 0.2.15");
+  if (!decksAllowed(def)) throw Error("无放回抽取需要规约 0.2.16");
   if (def.rules.inactiveRoll && def.rules.roll.pair)
     throw Error("已停用的掷骰不能保留标签双骰");
   if (!referencesAllowed(def))
