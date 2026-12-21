@@ -91,6 +91,17 @@ async function readTemplate(template: Uint8Array, repair: boolean) {
       const widgets = f.acroField.getWidgets();
       const name = f.getName();
       const locations = widgetLocations(f, pages);
+      const onPages = [...new Set(locations.map((l) => l.page))].sort(
+        (a, b) => a - b,
+      );
+      const location =
+        name +
+        (onPages.length
+          ? "（第 " +
+            onPages.slice(0, 4).join("、") +
+            (onPages.length > 4 ? " 等" : "") +
+            " 页）"
+          : "");
       if (!widgets.length || locations.length !== widgets.length)
         throw Error("字段缺少可见控件 · " + name);
       const checkbox = f instanceof PDFCheckBox;
@@ -113,13 +124,13 @@ async function readTemplate(template: Uint8Array, repair: boolean) {
         repaired++;
       }
       if (!checkbox && !(f instanceof PDFTextField))
-        throw Error("暂不支持的表单类型 · " + name);
+        throw Error("暂不支持的表单类型 · " + location);
       if (checkbox ? f.isChecked() : (f as PDFTextField).getText())
-        throw Error("请使用空白模板 · " + name);
+        throw Error("请使用空白模板 · " + location);
       return {
         name,
         locations,
-        pages: [...new Set(locations.map((l) => l.page))].sort((a, b) => a - b),
+        pages: onPages,
         checkbox,
         required: f.isRequired(),
         readOnly: f.isReadOnly(),

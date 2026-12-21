@@ -178,7 +178,7 @@ async function checkGraded(p) {
   await checkTableRolls(p);
   await checkCharacterCard(p);
   record(
-    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, local install from trial and version comparison passed",
+    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, project diagnostics and recovery, local install from trial and version comparison passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

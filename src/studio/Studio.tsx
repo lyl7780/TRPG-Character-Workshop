@@ -40,9 +40,7 @@ import {
 } from "./installation";
 import { VersionConflict } from "./publication";
 import {
-  fromMod,
   packProject,
-  unpackProject,
   type Project,
   type Change,
   inspectProject,
@@ -66,7 +64,9 @@ import { Playtest } from "./Playtest";
 import { SheetEditor } from "./SheetEditor";
 import { CheckList, useReveal } from "./Checks";
 import type { Sample } from "./trial";
-import { startWithForm, blankProject } from "./start";
+import { blankProject } from "./start";
+import { explainImport, prepareFile } from "./fileImport";
+import { FileNotice, type ImportNotice } from "./FileNotice";
 import "./studio.css";
 import "./components.css";
 import "./mapping.css";
@@ -89,6 +89,7 @@ function Library() {
   const [list, setList] = useState<Entry[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, report] = useState<ImportNotice>();
   const file = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -96,28 +97,41 @@ function Library() {
       .then(setList)
       .catch((e) => setError(message(e)));
   }, []);
+  async function saveCopy(project: Project) {
+    setBusy(true);
+    setError("");
+    try {
+      to((await newProject(project)).id);
+    } catch (e) {
+      setError("工程未能保存，请检查浏览器存储空间。" + message(e));
+      setBusy(false);
+    }
+  }
   async function create(source: File | Entry | "blank") {
     setBusy(true);
     setError("");
+    report(undefined);
     try {
       let p: Project;
       if (source === "blank") p = blankProject();
       else if (source instanceof File) {
-        if (source.size > 12000000) throw Error("文件超过 12 MB");
-        const bytes = new Uint8Array(await source.arrayBuffer());
-        if (source.name.toLowerCase().endsWith(".pdf"))
-          p = await startWithForm(bytes);
-        else if (source.name.endsWith(".trpgproject")) p = unpackProject(bytes);
-        else if (source.name.endsWith(".trpgmod")) p = await fromMod(bytes);
-        else throw Error("请选择 .trpgproject 工程或 .trpgmod 规则包");
+        const { project, fixes } = await prepareFile(source);
+        if (fixes?.length) {
+          report({ name: source.name, project, fixes });
+          setBusy(false);
+          return;
+        }
+        p = project;
       } else {
         p = (await readProject(source.id)).project;
         p.def.manifest.id = uid("local.mod");
         p.def.manifest.name = (p.def.manifest.name + " · 副本").slice(0, 100);
       }
-      to((await newProject(p)).id);
+      await saveCopy(p);
     } catch (e) {
-      setError("无法创建工程。" + message(e));
+      if (source instanceof File)
+        report({ name: source.name, problem: explainImport(e, source.name) });
+      else setError("无法创建工程。" + message(e));
       setBusy(false);
     }
   }
@@ -190,6 +204,20 @@ function Library() {
             }}
           />
         </div>
+        {notice && (
+          <FileNotice
+            notice={notice}
+            busy={busy}
+            accept={saveCopy}
+            close={() => report(undefined)}
+            retry={() =>
+              (notice.name.toLowerCase().endsWith(".pdf")
+                ? form
+                : file
+              ).current?.click()
+            }
+          />
+        )}
         {error && <div role="alert">{error}</div>}
         <div className="row">
           <h2>本地工程</h2>

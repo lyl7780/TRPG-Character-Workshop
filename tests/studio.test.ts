@@ -117,7 +117,9 @@ it("rejects unrecognized package resources and invalid project structures, catch
   docs["project.json"] = strToU8(
     JSON.stringify({ format: "tcw.project/1", def: { pages: [] } }),
   );
-  expect(() => unpackProject(zipSync(docs))).toThrow("工程");
+  expect(() => unpackProject(zipSync(docs))).toThrow(
+    "MOD_SCHEMA project.json#/def/manifest · 缺少必需的属性「manifest」",
+  );
   p.def.pdf.bindings[0].field = "Missing";
   await expect(checkBindings((await compile(p)).mod)).rejects.toThrow(
     "Missing",

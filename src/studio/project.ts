@@ -13,14 +13,17 @@ import {
   poolRules,
   rollRules,
 } from "../mechanics";
-import Ajv from "ajv";
-import { strFromU8, strToU8, zipSync } from "fflate";
+import {
+  projectArchive,
+  validCurrentDraft,
+  validDraft,
+  type DraftFixes,
+} from "./projectArchive";
+import { strToU8, zipSync } from "fflate";
 import {
   type Definition,
   parse,
   schemas,
-  tableSchema,
-  rulesSchema,
   usesTables,
   supports,
 } from "../contracts";
@@ -665,49 +668,6 @@ export async function fromMod(
   return { def, template, layout: arrange(def) };
 }
 
-// An unfinished project may have empty labels and temporarily invalid formulas.
-// Keep structural checks, typed node/port definitions and archive paths intact.
-const shape = JSON.parse(JSON.stringify(schemas));
-shape.manifest.properties.id = { type: "string", maxLength: 100 };
-shape.manifest.properties.version = { type: "string", maxLength: 64 };
-shape.rules.properties.roll.properties.expression = {
-  type: "string",
-  maxLength: 64,
-};
-shape.rules.properties.extraRolls.items.properties.expression =
-  shape.rules.properties.roll.properties.expression;
-shape.pages.items.properties.components.minItems = 0;
-shape.pages.minItems = 0;
-shape.model.properties.fields.minItems = 0;
-shape.flows.properties.nodes.minItems = 0;
-for (const branch of shape.flows.properties.nodes.items.anyOf) {
-  const out = branch.properties.out;
-  if (out)
-    for (const [key, value] of Object.entries(out.properties))
-      if (out.required?.includes(key))
-        out.properties[key] = { anyOf: [value, { const: "" }] };
-}
-shape.pdf.properties.bindings.minItems = 0;
-const draftValidator = (parts: typeof shape) =>
-  new Ajv({ ownProperties: true }).compile(
-    JSON.parse(
-      JSON.stringify(
-        {
-          type: "object",
-          properties: parts,
-          required: Object.keys(parts),
-          additionalProperties: false,
-        },
-        (key, v) => (key === "minLength" ? undefined : v),
-      ),
-    ),
-  );
-const validDraft = draftValidator(shape);
-const validCurrentDraft = draftValidator({
-  ...shape,
-  tables: tableSchema,
-  rules: rulesSchema,
-});
 export function packProject(p: Project) {
   const { def, layout, template } = p;
   const current = !!def.tables.collections;
@@ -758,25 +718,16 @@ export function packProject(p: Project) {
   readArchive(bytes);
   return bytes;
 }
-export function unpackProject(data: Uint8Array): Project {
-  const files = readArchive(data);
-  const input = JSON.parse(strFromU8(files["project.json"]));
-  const current = input?.format === "tcw.project/2";
-  const noPdf = input?.def?.pdf?.mode === "none";
-  const template = noPdf ? new Uint8Array() : files["template.pdf"];
-  if (
-    (current
-      ? !usesTables(input.def?.manifest?.specVersion) ||
-        !validCurrentDraft(input.def)
-      : input?.format !== "tcw.project/1" ||
-        !validDraft(input.def) ||
-        usesTables(input.def.manifest.specVersion) ||
-        input.def.tables.collections) ||
-    !template ||
-    (!noPdf && strFromU8(template.slice(0, 5)) !== "%PDF-") ||
-    Object.keys(files).length !== (noPdf ? 1 : 2)
-  )
-    throw Error("工程不完整或格式不支持");
+export function unpackProject(data: Uint8Array) {
+  return openBackup(data);
+}
+export function previewProject(data: Uint8Array) {
+  const fixes: DraftFixes = [];
+  const project = openBackup(data, fixes);
+  return { project, fixes };
+}
+function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
+  const { input, template, current } = projectArchive(data, fixes);
   const def: Definition = current
     ? {
         ...input.def,

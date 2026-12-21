@@ -1,0 +1,145 @@
+.studioLibrary .importNotice {
+  --notice: #f5b390;
+  margin: -10px 0 25px;
+  padding: 19px 23px;
+  border-radius: 13px;
+  background: #211f24;
+  border: 1px solid #795342;
+  color: #f3ddd3;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.studioLibrary .importNotice.recover {
+  --notice: #9ce3cc;
+  background: #162b32;
+  border-color: #406c69;
+  color: #d5e5e4;
+}
+.importNoticeHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: start;
+  color: var(--notice);
+}
+.importNoticeHead svg {
+  margin-top: 2px;
+}
+.importNoticeHead h2 {
+  color: inherit;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.55;
+}
+.importNoticeHead small {
+  color: #c5cbd9;
+  display: block;
+  margin-top: 3px;
+}
+.importNoticeHead button {
+  background: none;
+  border: none;
+  padding: 5px;
+  min-height: 32px;
+  min-width: 32px;
+}
+.importNotice p,
+.importNotice details,
+.importNotice .row,
+.importNotice ul {
+  margin: 11px 0 0 36px;
+  line-height: 1.65;
+}
+.importNotice p.where {
+  color: var(--notice);
+  font-weight: 600;
+}
+.importNotice .where + p {
+  margin-top: 5px;
+}
+.importNotice summary {
+  color: #c4cfdf;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.importNotice details[open] summary svg {
+  transform: rotate(90deg);
+}
+.importNotice ul {
+  padding-left: 20px;
+  color: var(--notice);
+}
+.importNotice details code {
+  display: block;
+  margin: 5px 0;
+  background: #121b26;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: #e2e9f2;
+  user-select: all;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.importNotice .row {
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 15px;
+}
+.importNotice .row button {
+  min-height: 39px;
+  font-size: 14px;
+}
+.importNotice .repairBrowse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0 36px;
+  font-size: 14px;
+}
+.importNotice .repairBrowse input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 355px;
+  min-height: 38px;
+}
+.repairBrowse [role="status"] {
+  font-variant-numeric: tabular-nums;
+  color: #d5e5e4;
+  margin-inline: 3px;
+}
+.repairBrowse button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+@media (max-width: 570px) {
+  .studioLibrary .importNotice {
+    padding: 14px;
+    font-size: 14px;
+  }
+  .importNoticeHead {
+    gap: 8px;
+  }
+  .importNoticeHead h2 {
+    font-size: 16px;
+  }
+  .importNotice p,
+  .importNotice details,
+  .importNotice .repairBrowse,
+  .importNotice .row,
+  .importNotice ul {
+    margin-left: 0;
+  }
+  .importNotice .row button {
+    flex: 1 1 100%;
+  }
+  .importNotice .repairBrowse input {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}

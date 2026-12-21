@@ -1,4 +1,6 @@
 import { expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 export async function checkCharacterCard(p) {
   const press = (name) => p.getByRole("button", { name, exact: true }).click();
@@ -254,5 +256,37 @@ export async function checkCharacterCard(p) {
   await expect(p.locator(".characterCard")).not.toContainText("风灯");
   await expect(p.locator(".characterCard")).toContainText(/行装\s*7/);
   await press("编辑成卡展示");
+  // Start with a real downloaded backup to cover both the current wire format
+  // and the two paths that need an author's attention before creating a copy.
+  const [backup] = await Promise.all([
+    p.waitForEvent("download"),
+    press("备份工程"),
+  ]);
+  const files = unzipSync(readFileSync(await backup.path()));
+  const raw = JSON.parse(strFromU8(files["project.json"]));
+  await press("返回工程列表");
+  const project = p.getByLabel("选择工程或 MOD");
+  const review = () =>
+    project.setInputFiles({
+      name: "studio.TRPGPROJECT",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(
+        zipSync({ ...files, "project.json": strToU8(JSON.stringify(raw)) }),
+      ),
+    });
+  raw.def.model.sheet.sections[2].wide = false;
+  const field = raw.def.model.fields.find((f) => f.id === "kit");
+  field.deck.redraws = 26;
+  await review();
+  await expect(p.getByRole("alert")).toContainText("行前装备");
+  await expect(p.getByRole("alert")).toContainText("重抽次数");
+  await expect(p.getByRole("button", { name: "导入修复副本" })).toHaveCount(0);
+  field.deck.redraws = 1;
+  await review();
+  await expect(p.locator(".importNotice")).toContainText("整行显示");
+  await press("导入修复副本");
+  await expect(
+    p.getByRole("button", { name: "节点 出发准备", exact: true }),
+  ).toBeVisible();
   await press("返回工程列表");
 }

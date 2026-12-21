@@ -1,5 +1,6 @@
 import { Type as T, type Static } from "@sinclair/typebox";
 import Ajv from "ajv";
+import { schemaProblem } from "./schemaProblem";
 
 const id = T.String({
   pattern: "^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$",
@@ -54,7 +55,7 @@ const rollProps = {
   pair: T.Optional(obj({ first: taggedDie, second: taggedDie })),
 };
 const rollRule = obj({ ...rollProps, skill: T.Optional(id) });
-const specVersions = [
+export const specVersions = [
   "0.1.0",
   "0.2.0",
   "0.2.1",
@@ -631,11 +632,6 @@ export function parse<K extends keyof Definition>(
     check = ajv.compile(schemas[key]);
     validators.set(key, check);
   }
-  if (!check(data)) {
-    const e = check.errors![0];
-    throw new Error(
-      "MOD_SCHEMA " + path + "#" + e.instancePath + " " + e.message,
-    );
-  }
+  if (!check(data)) throw schemaProblem(check, data, path);
   return data as Definition[K];
 }

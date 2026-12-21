@@ -1,4 +1,5 @@
 import Ajv from "ajv";
+import { schemaProblem } from "./schemaProblem";
 import type { Static } from "@sinclair/typebox";
 import { tableSchema, rulesSchema, type Definition } from "./contracts";
 
@@ -9,15 +10,11 @@ const checkTables = ajv.compile<Static<typeof tableSchema>>(tableSchema);
 const checkRules = ajv.compile<Static<typeof rulesSchema>>(rulesSchema);
 
 export function decodeTables(raw: unknown, path: string): Definition["tables"] {
-  if (!checkTables(raw))
-    throw Error(
-      "MOD_SCHEMA " + path + " " + ajv.errorsText(checkTables.errors),
-    );
+  if (!checkTables(raw)) throw schemaProblem(checkTables, raw, path);
   return { skills: [], choices: [], collections: raw.collections };
 }
 export function decodeRules(raw: unknown, path: string): Definition["rules"] {
-  if (!checkRules(raw))
-    throw Error("MOD_SCHEMA " + path + " " + ajv.errorsText(checkRules.errors));
+  if (!checkRules(raw)) throw schemaProblem(checkRules, raw, path);
   return expandRules(raw);
 }
 // Studio also uses this conversion after its structural draft validation,
