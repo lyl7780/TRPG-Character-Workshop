@@ -29,6 +29,7 @@ for (const name of [
   "index.html",
   "logo.png",
   "form.ttf",
+  "form-wide.ttf",
   "LICENSE.txt",
   "OFL.txt",
   "THIRD-PARTY.md",

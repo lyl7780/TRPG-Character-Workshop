@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Workspace } from "./storage";
 import type { Report } from "./pdf";
+import { pdfFontFile } from "./pdfFont";
 import {
   projectFields,
   preset,
@@ -36,7 +37,7 @@ export function ExportDialog({
 }) {
   const { mod, draft, version } = ws;
   const dialog = useRef<HTMLDialogElement>(null);
-  const font = useRef<Uint8Array>(undefined);
+  const fonts = useRef(new Map<string, Uint8Array>());
   const [options, setOptions] = useState(() => preset(mod));
   const [result, setResult] = useState<Result>();
   const [page, setPage] = useState(1);
@@ -45,6 +46,8 @@ export function ExportDialog({
   const [zoom, setZoom] = useState(100);
   const [expanded, expand] = useState(false);
   const rows = projectFields(mod, draft, options);
+  const fontFile = pdfFontFile(rows);
+  const wide = fontFile === "form-wide.ttf";
   const filename = pdfFilename(mod, rows, version, draft, options.share);
   const count = rows.filter((r) => r.included).length;
   // A change invalidates both the download and preview before the next effect runs.
@@ -69,17 +72,26 @@ export function ExportDialog({
       try {
         const { preparePdf } = await import("./pdf");
         if (signal.aborted) return;
-        if (!font.current) {
-          const res = await fetch("./form.ttf", { signal }).catch(() => null);
-          if (!res?.ok) throw Error("无法加载表单字体，请检查本地资源或网络。");
-          font.current = new Uint8Array(await res.arrayBuffer());
+        let face = fonts.current.get(fontFile);
+        if (!face) {
+          const res = await fetch("./" + fontFile, { signal }).catch(
+            () => null,
+          );
+          if (!res?.ok)
+            throw Error(
+              wide
+                ? "无法加载扩展字库，请检查本地资源或网络后重新生成。"
+                : "无法加载表单字体，请检查本地资源或网络。",
+            );
+          face = new Uint8Array(await res.arrayBuffer());
+          if (signal.aborted) return;
+          fonts.current.set(fontFile, face);
         }
-        if (signal.aborted) return;
-        const report = await preparePdf(mod, draft, font.current, options);
+        const report = await preparePdf(mod, draft, face, options);
         if (!signal.aborted) setResult({ options, report });
       } catch (e) {
         if (signal.aborted) return;
-        font.current = undefined;
+        fonts.current.delete(fontFile);
         setResult({
           options,
           error:
@@ -93,7 +105,7 @@ export function ExportDialog({
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [options, mod, draft, count]);
+  }, [options, mod, draft, count, fontFile, wide]);
   useEffect(() => {
     if (view && selected)
       dialog.current
@@ -310,6 +322,7 @@ export function ExportDialog({
           </div>
           <small>
             分享预设排除自由文本，保留数值和勾选项。请核对下方清单。
+            {wide && "所选文字需要扩展字库，导出的文件会稍大。"}
           </small>
           <div className="pdfList">
             {rows.map((r) => {
@@ -430,7 +443,10 @@ export function ExportDialog({
         </div>
         <span className="space" />
         {view && bytes && (
-          <small>{(bytes.length / 1048576).toFixed(2)} MB</small>
+          <small>
+            {wide && "扩展字库 · "}
+            {(bytes.length / 1048576).toFixed(2)} MB
+          </small>
         )}
         <button className="primary" disabled={!view} onClick={download}>
           <Download />

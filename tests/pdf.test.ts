@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { PDFName, PDFDocument } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { pdfFontFile } from "../src/pdfFont";
 import { loadMod } from "../src/loader";
 import { appearanceLines, preparePdf } from "../src/pdf";
 import { preset, pdfFilename, projectFields } from "../src/pdfPlan";
@@ -10,6 +12,69 @@ import { project } from "../src/engine";
 const mod = await loadMod(readFileSync("public/starlight.trpgmod"));
 const face = readFileSync("public/form.ttf");
 const draft = complete(mod);
+
+it("selects exactly the extended glyphs in the shipped faces", () => {
+  const basic = new Set(fontkit.create(face).characterSet);
+  const wide = new Set(
+    fontkit.create(readFileSync("public/form-wide.ttf")).characterSet,
+  );
+  expect([...basic].every((c) => wide.has(c))).toBe(true);
+  const choose = (value: string, included = true, skipped = false) =>
+    pdfFontFile([{ value, included, skipped }]);
+  const mismatches: number[] = [];
+  for (let c = 0; c <= 0xffff; c++) {
+    const extended = choose(String.fromCharCode(c)) === "form-wide.ttf";
+    if (extended !== (wide.has(c) && !basic.has(c))) mismatches.push(c);
+  }
+  expect(mismatches).toEqual([]);
+  expect(choose("蘇瀾", false)).toBe("form.ttf");
+  expect(choose("蘇瀾", true, true)).toBe("form.ttf");
+  expect(choose("🌕")).toBe("form.ttf");
+  expect(choose("林澈 · Éva")).toBe("form.ttf");
+  expect(choose("蘇瀾 · Éva")).toBe("form-wide.ttf");
+});
+
+it("chooses a font after applying exclusions, routes and export-only edits", () => {
+  const edits = new Map([["Hero.Name", "蘇瀾·Éva"]]);
+  const use = (options: ReturnType<typeof preset>) =>
+    pdfFontFile(projectFields(mod, draft, { ...options, edits }));
+  expect(use(preset(mod))).toBe("form-wide.ttf");
+  expect(use(preset(mod, true))).toBe("form.ttf");
+  expect(use({ ...preset(mod), excluded: new Set(["Hero.Name"]) })).toBe(
+    "form.ttf",
+  );
+  edits.set("Hero.Name", "小满·Zoë");
+  expect(use(preset(mod))).toBe("form.ttf");
+});
+
+it("keeps middle dots, accented names and uncommon Han editable and still rejects unsupported glyphs", async () => {
+  const destination = "南湾 · 木栈桥尽头的蓝色信箱";
+  const output = async (name: string) => {
+    const options = {
+      ...preset(mod),
+      edits: new Map([
+        ["Hero.Name", name],
+        ["Hero.Story", destination],
+      ]),
+    };
+    const file = pdfFontFile(projectFields(mod, draft, options));
+    return preparePdf(mod, draft, readFileSync("public/" + file), options);
+  };
+  for (const name of ["小满·Zoë", "蘇瀾·Éva", "珮祐燁龘"]) {
+    const report = await output(name);
+    expect(report.issues).toEqual([]);
+    const form = (await PDFDocument.load(report.bytes!)).getForm();
+    expect(form.getTextField("Hero.Name").getText()).toBe(name);
+    expect(form.getTextField("Hero.Name").isReadOnly()).toBe(false);
+    expect(form.getTextField("Hero.Story").getText()).toBe(destination);
+  }
+  const failed = await output("蘇瀾🌕");
+  expect(failed.issues).toHaveLength(1);
+  expect(failed.issues[0].code).toBe("PDF_FONT_MISSING");
+  expect(failed.issues[0].message).toContain("🌕");
+  expect(failed.issues[0].message).not.toContain("蘇瀾");
+  expect(failed.bytes).toBeUndefined();
+}, 20000);
 
 it("wraps CJK punctuation with adjacent text without dropping explicit breaks or splitting characters", () => {
   const lines = (s: string, width = 4) => appearanceLines(s, width, () => 1);

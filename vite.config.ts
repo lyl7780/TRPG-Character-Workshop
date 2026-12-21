@@ -27,6 +27,7 @@ export default defineConfig({
           "catalog.json",
           "logo.png",
           "form.ttf",
+          "form-wide.ttf",
           "LICENSE.txt",
           "OFL.txt",
           "sea.svg",

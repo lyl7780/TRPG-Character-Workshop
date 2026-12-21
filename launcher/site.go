@@ -57,7 +57,7 @@ func loadSite(dir, expected string) (*site, error) {
 		}
 		s.assets["/"+file] = data
 	}
-	for _, key := range []string{"/index.html", "/catalog.json", "/form.ttf", "/logo.png"} {
+	for _, key := range []string{"/index.html", "/catalog.json", "/form.ttf", "/form-wide.ttf", "/logo.png"} {
 		if len(s.assets[key]) == 0 {
 			return nil, fmt.Errorf("缺少必要文件 %s", key)
 		}

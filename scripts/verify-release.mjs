@@ -226,7 +226,7 @@ async function session(channel, profile, url, width, fn) {
     await context.close();
   }
 }
-async function checkPdf(p, seen, name, total) {
+async function checkPdf(p, seen, name, total, wide = false) {
   const file = join(root, name + ".pdf");
   await click(p, "导出可填 PDF");
   await expect(p.getByRole("button", { name: /导出选项/ })).toHaveAttribute(
@@ -242,7 +242,17 @@ async function checkPdf(p, seen, name, total) {
   assert.equal(form.getTextField("Hero.Inspiration").getText(), String(total));
   assert.equal(form.getTextField("Skill.Observe").getText(), "7");
   assert(form.getCheckBox("Hero.Observer").isChecked());
-  assert([...seen].some((x) => x.endsWith("/form.ttf")));
+  assert.equal(
+    [...seen].some((x) => x.endsWith("/form.ttf")),
+    !wide,
+  );
+  assert.equal(
+    [...seen].some((x) => x.endsWith("/form-wide.ttf")),
+    wide,
+  );
+  record(
+    "PDF form verified using " + (wide ? "extended" : "basic") + " font only",
+  );
   assert([...seen].some((x) => x.endsWith(".mjs")));
 }
 async function importRole(p, file, name) {
@@ -272,15 +282,17 @@ async function createRole(p, name) {
 }
 
 await occupied();
-const formFile = join(win, "app/form.ttf");
-const font = read(formFile);
-writeFileSync(formFile, "damaged");
-const broken = launch();
-broken.child.stdin.end();
-assert.equal(await broken.closed, 1);
-assert.match(broken.output(), /form.ttf/);
-writeFileSync(formFile, font);
-record("Changed font refused, clean copy restored");
+for (const file of ["form.ttf", "form-wide.ttf"]) {
+  const formFile = join(win, "app", file);
+  const font = read(formFile);
+  writeFileSync(formFile, "damaged");
+  const broken = launch();
+  broken.child.stdin.end();
+  assert.equal(await broken.closed, 1);
+  assert(broken.output().includes(file));
+  writeFileSync(formFile, font);
+  record("Modified " + file + " refused, clean copy restored");
+}
 let faces;
 await portable(async () => {
   const again = launch();
@@ -312,10 +324,23 @@ await portable(async () => {
     await click(p, "完整备份");
     await (await backup).saveAs(fresh);
   });
-  await session("msedge", "fresh", local, 1280, async (p) => {
+  await session("msedge", "fresh", local, 1280, async (p, seen) => {
     await importRole(p, fresh, "山岚");
     await expect(p.locator(".dieList b")).toHaveText(faces);
     await expect(p.locator(".skillChoice strong")).toHaveText(["7", "3"]);
+    await click(p, "导出可填 PDF");
+    await click(p, "导出选项");
+    await click(p, "调整姓名");
+    await p.getByLabel("本次导出姓名").fill("蘇瀾·Éva");
+    await expect(p.locator(".pdfBottom")).toContainText("扩展字库", {
+      timeout: 15000,
+    });
+    const exported = p.waitForEvent("download");
+    await click(p, "下载 PDF");
+    const doc = await PDFDocument.load(read(await (await exported).path()));
+    assert.equal(doc.getForm().getTextField("Hero.Name").getText(), "蘇瀾·Éva");
+    assert(seen.has("/form-wide.ttf"));
+    record("Portable extended font and export-only name verified");
     await click(p, "编辑角色");
     await expect(p.getByLabel("姓名")).toHaveValue("山岚");
     await expect(p.getByText("掷骰记录 · 1 次")).toBeVisible();
@@ -384,14 +409,15 @@ try {
     await expect(
       p.getByRole("heading", { name: "规则库", exact: true }),
     ).toBeVisible();
-    const rolled = await createRole(p, "小满");
+    const rolled = await createRole(p, "蘇瀾·Éva");
     await p.reload();
     await expect(p.locator(".dieList b")).toHaveText(rolled);
     await checkPdf(
       p,
       seen,
-      "小满",
+      "蘇瀾·Éva",
       rolled.reduce((n, a) => n + Number(a), 0),
+      true,
     );
     await click(p, "返回工作区");
     await click(p, "角色仓库");

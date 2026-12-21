@@ -30,6 +30,7 @@ for (const name of [
   "LICENSE",
   "public/logo.png",
   "public/form.ttf",
+  "public/form-wide.ttf",
   "public/OFL.txt",
   "public/observatory.svg",
   "public/sea.svg",
@@ -54,6 +55,8 @@ const pkg = unzipSync(
   ),
 );
 assert.deepEqual(JSON.parse(strFromU8(pkg["site/catalog.json"])), []);
+for (const face of ["form.ttf", "form-wide.ttf"])
+  assert.ok(readFileSync("public/" + face).equals(pkg["site/" + face]));
 assert.ok(!Object.keys(pkg).some((f) => /\.(trpgmod|trpgchar|pdf)$/.test(f)));
 assert.ok(!readdirSync(join(root, "dist")).some((f) => f.endsWith(".trpgmod")));
 const server = await preview({ root, preview: { host: "127.0.0.1", port: 0 } });

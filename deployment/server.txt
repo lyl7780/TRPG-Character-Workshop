@@ -13,7 +13,8 @@ Nginx 示例
    若附有示例，在规则库安装后导入示例角色，检查中文、勾选、PDF 预览和下载。
    空预设站点可在 Studio 中选通用模板，试跑后导出 MOD 并导入规则库。
    如果首次导出失败，核对 .mjs 与 .js 是否均使用 JavaScript 类型，
-   以及 form.ttf、catalog.json、规则包和 assets/ 的路径与响应内容。
+   以及 form.ttf、form-wide.ttf、catalog.json、规则包和 assets/ 的路径与响应内容。
+   扩展字库按需加载，可用「蘇瀾·Éva」试填姓名并检查预览。两份字体都应保留在站点内。
 
 其他静态托管
 将 site/ 内文件整体放在同一站点根目录或任意带尾斜杠的子目录下。

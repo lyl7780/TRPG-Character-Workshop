@@ -57,6 +57,7 @@ for file in ['filled','browser','edited']:
 assert Path('output/pdf/browser.pdf').read_bytes()==Path('output/pdf/filled.pdf').read_bytes()
 verify('output/pdf/share.pdf','',sharing=True)
 verify('output/pdf/adjusted.pdf','林澈','在山顶记录星光。')
+verify('output/pdf/wide.pdf','蘇瀾·Éva','南湾 · 木栈桥尽头的蓝色信箱')
 assert Path('output/pdf/share.pdf').read_bytes()==Path('output/pdf/share-reference.pdf').read_bytes()
 journey = Path('output/studio/journey.pdf')
 if journey.exists():

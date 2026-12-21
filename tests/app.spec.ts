@@ -567,6 +567,54 @@ test("W04 preview, field location, failed resource retry and sharing without pri
   ).toBeVisible();
 });
 
+test("W04 loads the extended font on demand, retries and switches when text is excluded", async ({
+  page,
+}) => {
+  const story = "南湾 · 木栈桥尽头的蓝色信箱";
+  const name = "蘇瀾·Éva";
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.pathname.endsWith(".ttf")) requests.push(url.pathname + url.search);
+  });
+  await openFixture(page, story);
+  expect(requests).toEqual([]);
+  await button(page, "导出可填 PDF").click();
+  const download = button(page, "下载 PDF");
+  await expect(download).toBeEnabled({ timeout: 12000 });
+  expect(requests).toEqual(["/form.ttf"]);
+  await button(page, "导出选项").click();
+  await button(page, "调整姓名").click();
+  await page.route("**/form-wide.ttf", (route) => route.abort(), { times: 1 });
+  await page.getByLabel("本次导出姓名").fill(name);
+  await expect(download).toBeDisabled();
+  await expect(page.getByRole("alert")).toContainText("无法加载扩展字库");
+  await button(page, "重新生成").click();
+  await expect(download).toBeEnabled({ timeout: 15000 });
+  await expect(page.locator(".pdfBottom")).toContainText("扩展字库");
+  await button(page, "分享预设").click();
+  await expect(download).toBeDisabled();
+  await expect(page.getByRole("dialog")).not.toContainText(name);
+  await expect(download).toBeEnabled();
+  await expect(page.locator(".pdfBottom")).not.toContainText("扩展字库");
+  await button(page, "全部字段").click();
+  await expect(download).toBeEnabled({ timeout: 15000 });
+  await expect(page.locator(".pdfBottom")).toContainText("扩展字库");
+  expect(requests).toEqual(["/form.ttf", "/form-wide.ttf", "/form-wide.ttf"]);
+  const saved = page.waitForEvent("download");
+  await download.click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe(name + "-星灯档案-V1.pdf");
+  await file.saveAs("output/pdf/wide.pdf");
+  const form = (
+    await PDFDocument.load(readFileSync("output/pdf/wide.pdf"))
+  ).getForm();
+  expect(form.getTextField("Hero.Name").getText()).toBe(name);
+  expect(form.getTextField("Hero.Story").getText()).toBe(story);
+  await button(page, "编辑角色").click();
+  await expect(page.getByLabel("姓名")).toHaveValue("林澈");
+});
+
 test("W04 missing glyphs and overflow can be corrected on a copy without changing V1", async ({
   page,
 }) => {

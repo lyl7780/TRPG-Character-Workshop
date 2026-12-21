@@ -31,7 +31,7 @@ func TestServingOnlyVerifiedAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{}
-	for file, data := range map[string]string{"index.html": "TCW", "catalog.json": "[]", "worker.mjs": "worker", "form.ttf": "font", "logo.png": "icon"} {
+	for file, data := range map[string]string{"index.html": "TCW", "catalog.json": "[]", "worker.mjs": "worker", "form.ttf": "font", "form-wide.ttf": "wide", "logo.png": "icon"} {
 		put(t, app, file, []byte(data))
 		files[file] = digest([]byte(data))
 	}

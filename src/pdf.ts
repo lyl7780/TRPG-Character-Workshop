@@ -11,6 +11,7 @@ import {
   type PDFFont,
 } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import { pdfFontFile } from "./pdfFont";
 import type { Mod } from "./contracts";
 import type { Draft } from "./engine";
 import {
@@ -349,10 +350,13 @@ export async function preparePdf(
     }
   }
   pdf.registerFontkit(fontkit);
-  // Keep the whole test face so readers can insert characters absent from this role.
+  // Embed one complete face so readers can type other characters after export.
   const font = await pdf.embedFont(bytes, {
     subset: false,
-    customName: "TCWFormSC-Regular",
+    customName:
+      pdfFontFile(rows) === "form-wide.ttf"
+        ? "TCWFormWideSC-Regular"
+        : "TCWFormSC-Regular",
   });
   const support = new Set(font.getCharacterSet());
   const dict = form.acroForm.dict;
