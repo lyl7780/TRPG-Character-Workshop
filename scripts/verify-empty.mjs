@@ -17,6 +17,7 @@ import { chromium, expect } from "@playwright/test";
 import { checkTableRolls } from "./verify-table-rolls.mjs";
 import { checkCharacterCard } from "./verify-character-card.mjs";
 import { checkFormBatch } from "./verify-form-batch.mjs";
+import { prepareSite, digest } from "./linux-package.mjs";
 mkdirSync("tmp", { recursive: true });
 const root = mkdtempSync(resolve("tmp", "empty-catalog-"));
 for (const name of [
@@ -46,14 +47,22 @@ run("scripts/pack.mjs");
 await build({ root, logLevel: "error" });
 run("scripts/release.mjs", "--static");
 const dir = join(root, "output/studio/release");
-const pkg = unzipSync(
-  readFileSync(
-    join(
-      dir,
-      readdirSync(dir).find((f) => f.endsWith(".zip")),
-    ),
-  ),
+const filename = readdirSync(dir).find((f) => f.endsWith(".zip"));
+const bytes = readFileSync(join(dir, filename));
+const pkg = unzipSync(bytes);
+const expected = digest(bytes);
+for (const manifest of ["SHA256SUMS", "SHA256SUMS-static"])
+  assert.equal(
+    readFileSync(join(dir, manifest), "utf8"),
+    expected + "  " + filename + "\n",
+  );
+const isolated = prepareSite(
+  bytes,
+  expected,
+  readFileSync("deployment/tcw.conf"),
 );
+assert.deepEqual(isolated.catalog, []);
+assert.equal(unzipSync(isolated.payload)["部署说明.txt"], undefined);
 assert.deepEqual(JSON.parse(strFromU8(pkg["site/catalog.json"])), []);
 for (const face of ["form.ttf", "form-wide.ttf"])
   assert.ok(readFileSync("public/" + face).equals(pkg["site/" + face]));

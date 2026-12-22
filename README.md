@@ -1,6 +1,6 @@
 # TRPG 车卡工坊
 
-M2 作者预览版 0.2.0-alpha.25 · 2026-12-22 · Apache-2.0
+M2 作者预览版 0.2.0-alpha.26 · 2026-12-22 · Apache-2.0
 
 车卡工坊将规则装进独立 MOD。玩家通过浏览器创建角色、保存历史版本、导出可填 PDF。作者在 Studio 中设置流程、表单、数据表和条件公式。
 
@@ -14,7 +14,7 @@ M2 作者预览版 0.2.0-alpha.25 · 2026-12-22 · Apache-2.0
 
 - **Windows x64 便携版**　完整解压后双击「车卡工坊.exe」，固定地址为 [本机工坊](http://127.0.0.1:17321/)。右键系统托盘图标可退出。[便携版说明](deployment/portable.txt)
 - **静态服务器版**　将 site/ 内的文件部署到 HTTPS 站点。[部署说明](deployment/server.txt) · [Nginx 配置](deployment/tcw.conf)
-- [条件公式与示例](docs/23-M2条件公式与玩家体验.md) · [Studio 使用与验证](docs/22-M2作者端首批验证.md) · [M1 玩家版与历史发行记录](docs/21-M1便携与静态部署验证.md)。已验证 Windows 11 和本机 Nginx，Linux 及手机真机仍待验证。
+- [条件公式与示例](docs/23-M2条件公式与玩家体验.md) · [Studio 使用与验证](docs/22-M2作者端首批验证.md) · [M1 玩家版与历史发行记录](docs/21-M1便携与静态部署验证.md)。已验证 Windows 11、本机 Nginx 和 [Linux x64 隔离站点](docs/47-Linux静态站点隔离复测.md)。手机真机仍待验证。
 
 **旧角色迁移**　开发预览使用 5173，便携版使用 17321。请在原浏览器的 [开发预览](http://127.0.0.1:5173/#/characters) 逐个导出完整备份，再到新地址点「导入角色」。保留原数据，直至确认角色、历史版本和掷骰记录都已恢复。
 
@@ -139,6 +139,8 @@ npm run dev
 ## 打包
 
 运行 `npm run release` 构建发行包，需要 Go 1.25 或更高版本。产物在 output/studio/release/。验证实际压缩包可运行 `npm run verify:release`，本机环境准备和复测步骤见[便携与静态部署验证](docs/21-M1便携与静态部署验证.md)。
+
+**只生成服务器包**　运行 `npm run release:static`，无需安装 Go。要验证一台已有 Nginx 的 Linux 主机，用自己的 SSH 别名替换 `my-linux`，运行 `npm run verify:linux -- my-linux`。测试只在回环地址启动独立站点，结束后自动清理。普通构建和本机回归均不会连接 SSH。[运行条件、指定域名和清理演练](docs/47-Linux静态站点隔离复测.md)
 
 ## 版本同步
 

@@ -1,6 +1,6 @@
 {
   "name": "trpg-character-workshop",
-  "version": "0.2.0-alpha.25",
+  "version": "0.2.0-alpha.26",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -12,11 +12,13 @@
     "start": "vite preview --host 127.0.0.1 --port 5173 --strictPort",
     "dev": "npm run sample && vite --host 127.0.0.1 --port 5173 --strictPort",
     "check": "tsc --noEmit",
-    "test": "npm run sample && vitest run .test.ts",
+    "test": "npm run sample && vitest run .test.ts && node --test tests/linux-package.test.mjs",
     "build": "npm run sample && npm run check && vite build",
     "e2e": "npm run build && playwright test",
     "release": "npm run build && node scripts/release.mjs",
+    "release:static": "npm run build && node scripts/release.mjs --static",
     "verify:release": "node scripts/verify-release.mjs",
+    "verify:linux": "node scripts/verify-linux.mjs",
     "verify:empty": "node scripts/verify-empty.mjs",
     "push:version": "node scripts/push-version.mjs"
   },

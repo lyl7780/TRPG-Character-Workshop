@@ -187,10 +187,17 @@ publish("static", {
   "tcw.conf": read("deployment/tcw.conf"),
   ...prefix("site"),
 });
-writeFileSync(
-  join(
-    dir,
-    process.argv.includes("--static") ? "SHA256SUMS-static" : "SHA256SUMS",
-  ),
-  published.join(""),
-);
+// Rebuilding just the static site can change its ZIP metadata. Do not leave
+// an obsolete digest for the same filename in the full release manifest.
+const sums = join(dir, "SHA256SUMS");
+const staticLine = published.at(-1);
+writeFileSync(join(dir, "SHA256SUMS-static"), staticLine);
+if (process.argv.includes("--static") && existsSync(sums)) {
+  const win = base + "-windows-x64.zip";
+  if (existsSync(join(dir, win))) {
+    const line = hash(read(join(dir, win))) + "  " + win;
+    if (read(sums, "utf8").split(/\r?\n/).includes(line))
+      published.unshift(line + "\n");
+  }
+}
+writeFileSync(sums, published.join(""));
