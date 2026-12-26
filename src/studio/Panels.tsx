@@ -117,6 +117,9 @@ export function Info({ p, change }: Props) {
             />
           </label>
         </div>
+        <small>
+          填写本规则包实际采用的许可。保留「未指定」时，玩家导出含规则包的完整备份前会看到确认提示。
+        </small>
       </div>
       <h3>角色显示</h3>
       <div className="formCard">

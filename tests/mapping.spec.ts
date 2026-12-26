@@ -5,7 +5,7 @@ import { loadMod } from "../src/loader";
 import { unpackProject } from "../src/studio/project";
 import { studioServer, btn, start, panel, download } from "./studioHelpers";
 
-studioServer();
+const previewURL = studioServer();
 
 const upload = (bytes: Uint8Array) => ({
   name: "sheet.pdf",
@@ -194,7 +194,7 @@ test("A blank author can add data from paper, undo as a unit, pack, install and 
     "choice",
   ]);
   const fresh = await browser.newPage();
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh.getByLabel("规则包文件").setInputFiles(file);
   await btn(fresh, "确认安装").click();

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { ChevronRight, X, ClipboardCheck, CircleAlert } from "lucide-react";
 import type { Definition } from "../contracts";
 import { rollRules, poolRules } from "../mechanics";
@@ -124,9 +124,17 @@ export function CheckList({
 // Navigation uses stable IDs. Repeated labels and user-entered strings are
 // never interpreted as selectors.
 export function useReveal(target?: Destination) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!target) return;
+    // A fast click or Tab may have selected a different field by the time
+    // the new panel is painted. Never move a user's active edit in that case.
+    const focus = document.activeElement;
     const tick = requestAnimationFrame(() => {
+      if (
+        document.activeElement !== focus &&
+        document.activeElement !== document.body
+      )
+        return;
       const area = document.querySelector<HTMLElement>(".studioWork");
       if (!area) return;
       let item: HTMLElement | null | undefined;

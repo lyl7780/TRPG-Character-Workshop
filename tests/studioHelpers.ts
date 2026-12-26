@@ -2,16 +2,30 @@ import { test, expect, type Page } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
 import { mkdirSync } from "node:fs";
 export function studioServer() {
-  let server: PreviewServer;
-  test.beforeAll(async () => {
-    mkdirSync("output/studio", { recursive: true });
-    server = await preview({
-      preview: { host: "127.0.0.1", port: 4173, strictPort: true },
-    });
+  let server: PreviewServer | undefined;
+  const previewURL = (path = "/") => {
+    const base = server?.resolvedUrls?.local[0];
+    if (!base) throw Error("本机测试站点未就绪");
+    return new URL(path, base).href;
+  };
+  // Let Windows pick a free port outside its reserved ranges. The test
+  // fixture and any new browser profiles must visit the same origin.
+  test.use({
+    baseURL: async ({}, use) => {
+      if (!server) {
+        mkdirSync("output/studio", { recursive: true });
+        server = await preview({
+          preview: { host: "127.0.0.1", port: 0, strictPort: true },
+        });
+      }
+      await use(previewURL());
+    },
   });
   test.afterAll(async () => {
     await server?.close();
+    server = undefined;
   });
+  return previewURL;
 }
 export const btn = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });

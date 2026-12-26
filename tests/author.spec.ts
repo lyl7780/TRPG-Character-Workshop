@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { loadMod } from "../src/loader";
+import { compile } from "../src/studio/project";
+import { practiceURL } from "./practicePage";
 import {
   btn,
   panel,
@@ -15,6 +17,7 @@ studioServer();
 const oldFile = "output/studio/journey-author-1.0.0.trpgmod";
 const updatedFile = "output/studio/journey-author-1.0.1.trpgmod";
 const backup = "output/studio/journey-author.trpgproject";
+const oldCharacter = "output/studio/journey-author.trpgchar";
 const revised = "灵感达到 8 且调查投入至少 2 点时，调查加 2。";
 async function chooseProfile(p: Page, name: string) {
   await p.getByLabel("姓名").fill(name);
@@ -35,8 +38,28 @@ test("An author can start with no presets, build a new module entirely in Studio
   page: p,
   browser,
 }) => {
+  test.setTimeout(95000);
   const errors: string[] = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  const exercise = await browser.newPage({
+    viewport: { width: 1360, height: 960 },
+  });
+  exercise.on("pageerror", (e) => errors.push(e.message));
+  await exercise.context().setOffline(true);
+  await exercise.goto(practiceURL() + "#rules");
+  await exercise.getByRole("button", { name: /准备三张表/ }).click();
+  const records = await exercise.locator(".records").allTextContents();
+  expect(records).toHaveLength(3);
+  await exercise.screenshot({
+    path: "output/studio/practice-rules.png",
+    fullPage: true,
+  });
+  await exercise.locator(".records").first().click();
+  expect(await exercise.evaluate(() => getSelection()?.toString())).toBe(
+    records[0],
+  );
+  await exercise.getByRole("button", { name: /设置条件加值/ }).click();
+  await expect(exercise.locator("#cases tr")).toHaveCount(5);
   await p.route("**/catalog.json", (route) => route.fulfill({ json: [] }));
   await p.route("**/*.trpgmod", (route) => route.abort());
   await p.goto("/#/studio");
@@ -57,17 +80,11 @@ test("An author can start with no presets, build a new module entirely in Studio
   await p.getByLabel("页面标题").fill("核对手记");
   await panel(p, "规则数据");
   await table(p, "出发地");
-  await paste(
-    p,
-    "雾港\t清早的潮水送来一封没有署名的信。\n松林镇\t猎户发现了旧驿道的路标。\n石桥村\t桥下的河床露出半块星盘。",
-  );
+  await paste(p, records[0]);
   await table(p, "同行分工");
-  await paste(
-    p,
-    "观星员\t根据星图辨认旧路。\n抄录员\t负责誊写路标与沿途见闻。",
-  );
+  await paste(p, records[1]);
   await table(p, "研习项目", true);
-  await paste(p, "调查\t2\t追踪线索，辨认足迹。\n记录\t1\t整理旅途中的见闻。");
+  await paste(p, records[2]);
   await panel(p, "页面布局");
   await click("旅人档案");
   await click("新建文本字段");
@@ -200,6 +217,8 @@ test("An author can start with no presets, build a new module entirely in Studio
   await install(player, updatedFile);
   await expect(btn(player, "开始车卡")).toHaveCount(2);
   await btn(player, "角色仓库").click();
+  await btn(player, "备份角色").click();
+  await download(player, "完整备份（含规则包）", oldCharacter);
   await player.getByRole("button", { name: /阿宁.*v1\.0\.0/ }).click();
   await expect(player.locator(".characterPage")).toContainText("规则 v1.0.0");
   expect(await player.locator(".characterPage").innerText()).toBe(original);
@@ -211,5 +230,34 @@ test("An author can start with no presets, build a new module entirely in Studio
     revised,
   );
   await player.close();
+  await exercise.locator("#review").click();
+  const input = (name: string) => exercise.getByLabel(name, { exact: true });
+  const wrongThreshold = structuredClone(before);
+  wrongThreshold.rules.modifiers![0].when = "roll >= 9 and spent >= 2";
+  const badPackage = async (m: typeof before) => ({
+    name: "exercise.trpgmod",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(
+      (await compile({ def: m, layout: {}, template: m.template })).bytes,
+    ),
+  });
+  await input("首版 MOD").setInputFiles(await badPackage(wrongThreshold));
+  await expect(exercise.locator("#slots")).toContainText(
+    "灵感 8、投入调查 2 点时，应得调查 6",
+  );
+  await input("首版 MOD").setInputFiles(oldFile);
+  await expect(exercise.locator("#slots")).toContainText("五组条件加值");
+  const unrelated = structuredClone(after);
+  unrelated.manifest.description = "额外修改";
+  await input("新版 MOD").setInputFiles(await badPackage(unrelated));
+  await expect(exercise.locator("#slots")).toContainText("请检查其他改动");
+  await input("新版 MOD").setInputFiles(updatedFile);
+  await input("试跑 PDF").setInputFiles("output/studio/journey-author.pdf");
+  await input("旧角色完整备份").setInputFiles(oldCharacter);
+  await input("新版工程备份").setInputFiles(backup);
+  await expect(exercise.locator("#summary")).toContainText(
+    "五份练习文件均通过",
+  );
+  await exercise.close();
   expect(errors).toEqual([]);
 });

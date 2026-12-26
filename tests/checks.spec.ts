@@ -7,7 +7,7 @@ import { selection } from "../src/data";
 import { newTable } from "../src/studio/records";
 import { btn, panel, download, start, studioServer } from "./studioHelpers";
 
-studioServer();
+const previewURL = studioServer();
 
 test("A checklist locates duplicate names by ID and lets the author fix a draft across panels", async ({
   page: p,
@@ -154,7 +154,7 @@ test("Reimported backups share version reservations, suggest the next free numbe
   expect(c.lock.version).toBe("1.0.2");
   expect(c.manifest.description).toBe("修订后的说明。");
   const user = await browser.newPage();
-  await user.goto("http://127.0.0.1:4173/#/rules");
+  await user.goto(previewURL("/#/rules"));
   await expect(btn(user, "导入规则包")).toBeEnabled();
   for (const path of [old, update]) {
     await user.getByLabel("规则包文件").setInputFiles(path);

@@ -7,7 +7,7 @@ import { PDFDocument } from "pdf-lib";
 import { unzipSync } from "fflate";
 import { studioServer, btn, start, panel, download } from "./studioHelpers";
 
-studioServer();
+const previewURL = studioServer();
 test("Studio flow, data, playtest, backup and install published version in a clean workspace", async ({
   page: p,
   browser,
@@ -127,7 +127,7 @@ test("Studio flow, data, playtest, backup and install published version in a cle
   await btn(p, "返回工坊").click();
   await expect(p.getByText(/还没有角色/)).toBeVisible();
   const fresh = await browser.newPage();
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh.getByLabel("规则包文件").setInputFiles(pkg);
   await btn(fresh, "确认安装").click();
@@ -284,7 +284,7 @@ test("Studio authors conditional bonuses, moves inputs across pages and previews
   await expect(p.locator(".skill").first()).not.toContainText("专注");
 
   const fresh = await browser.newPage();
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh
     .getByLabel("规则包文件")
@@ -357,7 +357,7 @@ test("Studio page navigation and full-row fields survive export, mobile and real
   await btn(p, "试跑").click();
   await expect(btn(p, "选择我的身份")).toBeVisible();
   const fresh = await browser.newPage();
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh
     .getByLabel("规则包文件")
@@ -456,7 +456,7 @@ test("Blank canvas supports independent nodes, free wiring and a text-only playe
     Object.keys(unzipSync(readFileSync(file))).some((x) => x.endsWith(".pdf")),
   ).toBe(false);
   const fresh = await browser.newPage();
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh.getByLabel("规则包文件").setInputFiles(file);
   await btn(fresh, "确认安装").click();
@@ -690,7 +690,7 @@ test("Blank Studio configures points in place, builds multiple roll and pool car
       },
     });
   });
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh.getByLabel("规则包文件").setInputFiles(file);
   await btn(fresh, "确认安装").click();

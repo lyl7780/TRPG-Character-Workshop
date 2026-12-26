@@ -166,6 +166,8 @@ export function sheetFromPages(d: Definition): CardLayout {
     add("其余项目 · 2", tail.slice(500));
   }
   if (!sections.length) sections.push(blankSection("section.1"));
+  const groups = sections.filter((s) => s.layout !== "spotlight");
+  if (groups.length === 1) groups[0].wide = true;
   return { columns: 2, sections };
 }
 export function sectionKeys(idx: SourceIndex, items: CardItem[]) {

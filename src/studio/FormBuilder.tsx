@@ -75,6 +75,8 @@ export function FormBuilder({ p, info, pageId, choose, change, close }: Props) {
   );
   const order = new Map(items.map((r, i) => [r.field, i]));
   const pending = new Set(order.keys());
+  const reused = items.find((r) => r.kind === "name");
+  const pointed = spot && order.get(spot.field.name);
   const checks = items.filter((r) => r.kind === "option").length;
   const text = items.length - checks;
   const term = query.trim().toLowerCase();
@@ -220,6 +222,16 @@ export function FormBuilder({ p, info, pageId, choose, change, close }: Props) {
       change.label !== undefined ? items[i].field : "",
     );
   }
+  function chooseName(field: string) {
+    // The selector always works across the entire batch, including filtered
+    // rows. A reassignment and the restoration of the old input undo together.
+    const index = order.get(field || reused?.field || "");
+    if (index === undefined || !role || paste !== undefined) return;
+    if (items[index].kind === "input" || items[index].kind === "name") {
+      patch(index, { kind: field ? "name" : "input" });
+      report("");
+    }
+  }
   function setTypes(kind: "input" | "roll") {
     set(
       items.map((r) =>
@@ -301,6 +313,8 @@ export function FormBuilder({ p, info, pageId, choose, change, close }: Props) {
             config={config}
             edit={configure}
             plan={plan}
+            role={role?.label}
+            chooseName={paste === undefined ? chooseName : undefined}
           />
         ) : (
           <MappingPaper
@@ -478,11 +492,16 @@ export function FormBuilder({ p, info, pageId, choose, change, close }: Props) {
           )}
           {!review && role && (
             <small className="fbRoleHint">
-              {items.some((item) => item.kind === "name") ? (
-                <b>已复用角色名，不会创建重复输入框。</b>
+              {pointed !== undefined && items[pointed].kind === "input" ? (
+                <button onClick={() => chooseName(items[pointed].field)}>
+                  {reused ? "改用此格写入角色名" : "用此格写入角色名"}
+                  <b>{items[pointed].field}</b>
+                </button>
+              ) : reused ? (
+                <b>已复用角色名 · {reused.field}</b>
               ) : (
                 <>
-                  选中姓名格后，可将「文本输入」改为<b>「复用角色名」</b>。
+                  选中姓名格可<b>复用角色名</b>，也可在下一步指定。
                 </>
               )}
             </small>

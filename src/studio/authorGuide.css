@@ -1,0 +1,201 @@
+.editor .studioRail .openGuide {
+  color: #aed5fc;
+  background: #1f2b3c;
+  border-color: #354b64;
+}
+.editor .studioRail .openGuide:hover {
+  color: #d9ecff;
+  background: #263a51;
+}
+.editor .authorGuide {
+  width: min(94vw, 774px);
+  padding: 0;
+  max-height: 90dvh;
+  background: var(--studioPanel);
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.guideHead,
+.guideSteps .guideRow,
+.guideActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.guideHead {
+  z-index: 1;
+  position: sticky;
+  top: 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--studioLine);
+  background: var(--studioPanel);
+}
+.guideHead h2 {
+  flex: none;
+  margin: 0;
+  font-size: 19px;
+}
+.guideHead > svg {
+  flex: none;
+  color: var(--gold);
+}
+.guideHead small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.guideHead button {
+  margin-left: auto;
+  padding: 6px;
+}
+.guideSteps {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  background: #131a24;
+}
+.guideItem {
+  display: contents;
+}
+.guideSteps .guideRow {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 16px;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #c7d5e4;
+}
+.guideSteps .guideRow:not(:disabled):hover {
+  background: #202b39;
+}
+.guideSteps .guideRow[aria-expanded="true"] {
+  background: #243040;
+  box-shadow: inset 3px 0 var(--gold);
+  color: #fff;
+}
+.guideRow small {
+  display: block;
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+.guideRow > svg {
+  flex: none;
+  width: 15px;
+  margin-left: auto;
+  color: var(--dim);
+}
+.guideRow[aria-expanded="true"] > svg {
+  color: var(--gold);
+}
+.guideMark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #29394d;
+  color: #bedafb;
+  font-size: 13px;
+}
+.guideMark svg {
+  width: 16px;
+  height: 16px;
+}
+.guideRow[data-status="done"] .guideMark {
+  color: #90ddc1;
+  background: #1d3c39;
+}
+.guideRow[data-status="issue"] .guideMark {
+  color: #ffc597;
+  background: #49342d;
+}
+.guideDetail {
+  grid-column: 2;
+  grid-row: 1 / span 5;
+  padding: 29px 30px;
+  border-left: 1px solid var(--studioLine);
+  background: var(--studioPanel);
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.guideDetail > small {
+  color: var(--gold);
+  font-size: 13px;
+}
+.guideDetail h3 {
+  margin: 9px 0 18px;
+  font-size: 21px;
+  line-height: 1.45;
+}
+.guideDetail p {
+  color: #bdcce0;
+  line-height: 1.75;
+  margin: 12px 0;
+}
+.guideDetail .guideIssue {
+  color: #ffc597;
+}
+.guideRow:focus-visible,
+.guideDetail button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -3px;
+}
+.guideActions {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+@media (max-width: 720px) {
+  .guideSteps {
+    display: block;
+  }
+  .editor .guideSteps .guideRow {
+    gap: 10px;
+    padding: 10px 15px;
+    font-size: 14px;
+  }
+  .guideRow > span:nth-child(2) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1px 10px;
+    min-width: 0;
+  }
+  .guideRow small {
+    margin: 0;
+  }
+  .guideRow[aria-expanded="true"] > svg {
+    transform: rotate(90deg);
+  }
+  .guideMark {
+    flex: none;
+  }
+  .guideHead {
+    gap: 8px;
+    padding: 8px 13px;
+  }
+  .guideHead h2 {
+    font-size: 16px;
+  }
+  .guideDetail {
+    font-size: 14px;
+    padding: 14px 18px;
+    border: none;
+  }
+  .guideDetail > small {
+    display: none;
+  }
+  .guideDetail h3 {
+    font-size: 17px;
+    margin: 0 0 10px;
+  }
+  .guideDetail p {
+    line-height: 1.6;
+    margin: 9px 0;
+  }
+  .guideActions {
+    margin-top: 12px;
+  }
+}

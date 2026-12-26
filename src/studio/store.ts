@@ -9,6 +9,9 @@ export type Entry = {
   updated: number;
   revision: number;
   published: Record<string, string>;
+  // Only for the local project list. Never copied into the authored manifest
+  // or either archive.
+  sourcePdf?: string;
 };
 const db = new Dexie("tcw-studio");
 db.version(1).stores({ entries: "id,updated", drafts: "", templates: "" });
@@ -45,7 +48,7 @@ export function saveProject(state: Entry, p: Project, writeTemplate: boolean) {
     return entry;
   });
 }
-export function newProject(p: Project) {
+export function newProject(p: Project, sourcePdf?: string) {
   return saveProject(
     {
       id: crypto.randomUUID(),
@@ -54,6 +57,7 @@ export function newProject(p: Project) {
       version: "",
       updated: 0,
       published: {},
+      ...(sourcePdf ? { sourcePdf } : {}),
     },
     p,
     true,

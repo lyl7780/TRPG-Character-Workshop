@@ -1,5 +1,6 @@
 import type { Definition } from "../contracts";
-import { arrange, uid, type Project } from "./project";
+import { arrange, insertFormPage, uid, type Project } from "./project";
+import { createControl } from "./components";
 import { decodeRules, decodeTables } from "../wire";
 import { pricingAllowed } from "../pricing";
 import { referencesAllowed } from "../derivation";
@@ -16,11 +17,26 @@ import { parse } from "../contracts";
 import definitions from "../../templates/studio.json" with { type: "json" };
 
 export const starters = Object.values(definitions);
+export const initialInfo = {
+  name: "新规则",
+  description: "角色创建规则",
+  license: "未指定",
+};
+export function canStartPage(d: Definition) {
+  return !d.flows.nodes.length && !d.pages.length && !d.model.fields.length;
+}
+// Deliberately opt-in. A completely blank project stays blank until the
+// author chooses to add these three items as one undoable edit.
+export function startPage(p: Project) {
+  if (!canStartPage(p.def)) throw Error("工程已有页面、节点或字段");
+  const page = insertFormPage(p, "角色信息");
+  page.components.push(createControl(p.def, "input"));
+  return page;
+}
 export async function startWithForm(template: Uint8Array): Promise<Project> {
   const bytes = await (await import("../pdf")).importTemplate(template);
   const p = starterProject(definitions.profile);
-  p.def.manifest.name = "新规则";
-  p.def.manifest.description = "角色创建规则";
+  Object.assign(p.def.manifest, initialInfo);
   p.def.pdf.mode = "editable";
   p.template = bytes;
   return p;
@@ -29,13 +45,11 @@ export function blankProject(): Project {
   const def: Definition = {
     manifest: {
       id: uid("local.mod"),
-      name: "新规则",
+      ...initialInfo,
       version: "1.0.0",
       specVersion: "0.2.4",
       kind: "base",
       defaultLocale: "zh-CN",
-      license: "未指定",
-      description: "角色创建规则",
       requires: [],
       entries: [{ id: "create", type: "create", flow: "create" }],
       files: {

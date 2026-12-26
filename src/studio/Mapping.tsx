@@ -22,6 +22,8 @@ type Props = {
   pageId: string;
   choose: (page: string) => void;
   sheet: ReturnType<typeof useTemplate>;
+  building: boolean;
+  build: (value: boolean) => void;
 };
 
 function replacementMessage(
@@ -55,7 +57,7 @@ function replacementMessage(
   return lines.join("\n");
 }
 
-export function Mapping({ sheet, ...props }: Props) {
+export function Mapping({ sheet, building, build, ...props }: Props) {
   const { p, change } = props;
   const { info, review } = sheet;
   const [keep, setKeep] = useState(false);
@@ -63,7 +65,6 @@ export function Mapping({ sheet, ...props }: Props) {
   const [error, warn] = useState("");
   const [list, setList] = useState(false);
   const [batch, openBatch] = useState(false);
-  const [building, build] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const latest = useRef<Project | null>(p);
   useEffect(() => {
@@ -76,7 +77,6 @@ export function Mapping({ sheet, ...props }: Props) {
     setKeep(false);
     setList(false);
     openBatch(false);
-    build(false);
     warn("");
   }, [p.template]);
   const hasFile = !!p.template.length;

@@ -6,7 +6,7 @@ import { unpackProject } from "../src/studio/project";
 import { studioServer, btn, panel, download } from "./studioHelpers";
 import { formFixture } from "./formFixture";
 
-studioServer();
+const previewURL = studioServer();
 const upload = async (count = 0) => ({
   name: "fields.pdf",
   mimeType: "application/pdf",
@@ -198,7 +198,7 @@ test("previews pasted labels and rolls, publishes mixed fields, hides blanks on 
     viewport: { width: 390, height: 860 },
   });
   fresh.on("pageerror", (e) => errors.push(e.message));
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   const click = (name: string) => btn(fresh, name).click();
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh.getByLabel("规则包文件").setInputFiles(file);

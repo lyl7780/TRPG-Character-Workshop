@@ -115,6 +115,27 @@
   width: 26px;
   height: 26px;
 }
+.studioEntryRow .projectOpen > span:first-of-type {
+  min-width: 0;
+}
+.projectOpen .projectSource {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0 2px;
+  color: #a9c6e3;
+}
+.projectSource bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.studioEntryRow .projectOpen .projectSource svg:first-child {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
 :where(.editor) button {
   white-space: nowrap;
 }
@@ -810,6 +831,28 @@
   }
   .studioIntro br {
     display: none;
+  }
+  .studioEntryRow {
+    padding: 9px;
+    gap: 6px;
+  }
+  .studioEntryRow .projectOpen {
+    padding: 6px 4px;
+    font-size: 15px;
+    gap: 7px;
+  }
+  .studioEntryRow .projectOpen > span:first-of-type {
+    width: 100%;
+  }
+  .projectOpen > span:first-of-type > small {
+    font-size: 12px;
+  }
+  .studioEntryRow .projectOpen > :is(svg, .space) {
+    display: none;
+  }
+  .studioEntryRow > button:not(.projectOpen) {
+    padding: 8px;
+    flex: none;
   }
   .formCard {
     padding: 14px;

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'unsafe-eval'; base-uri 'none'; form-action 'none';"
+    />
+    <title>远行手记 · Studio 作者试用</title>
+    <style>
+      %%STYLE%%
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <b
+          ><img src="data:image/png;base64,%%LOGO%%" alt="" />车卡工坊
+          <span>Studio</span></b
+        >
+        <button id="report">导出试用记录</button>
+      </div>
+    </header>
+    <main>
+      <div class="sky">
+        <div>作者试用　 /　<span id="version">%%VERSION%%</span></div>
+        <h1>远行手记</h1>
+        <p>
+          <span id="intro"
+            >入门 · 用一张空白表单制作 MOD，再换浏览器安装和车卡。</span
+          ><br />先按目标自己尝试，遇到困难再展开提示。
+        </p>
+        <button class="gold" id="sheet">下载空白练习表</button>
+        <a id="switch" href="#rules" target="_blank" rel="noopener"
+          >另开进阶练习 · 从零建模 ↗</a
+        >
+      </div>
+      <noscript>请用开启 JavaScript 的桌面 Chrome 或 Edge 打开此页。</noscript>
+      <div class="columns">
+        <aside>
+          <div class="label">试用进度 <span id="progress"></span></div>
+          <progress value="0" max="5" aria-label="已完成步骤"></progress>
+          <nav aria-label="试用步骤"></nav>
+          <button id="review">
+            本机核对文件 <span id="score">0 / 5</span>
+          </button>
+        </aside>
+        <article>
+          <section data-step="准备工程" data-track="form" hidden>
+            <h2 tabindex="-1">从一张空白表单开始</h2>
+            <p>
+              打开正在使用的车卡工坊，进入
+              Studio。下载本页的空白练习表，用它新建一个工程。后续都在这个工程中修改。
+            </p>
+            <p>
+              起一个自己喜欢的规则包名称，填写一句简介，版本保持
+              <code>1.0.0</code>。本练习素材为原创，可使用
+              <code>Apache-2.0</code>。请勿使用真实角色或私人文件。
+            </p>
+            <div class="target">
+              找到一张包含六个可填字段的表单。先不要填写 PDF 原件。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                便携版完整解压后双击「车卡工坊.exe」，也可以使用已在本机运行的工坊。此页单独打开，不会读取工坊中的工程。
+              </p>
+              <p>
+                在「我的工程」选「用可填 PDF
+                新建」，选择刚下载的表单。打开「工程信息」编辑名称、简介和许可，保持自动分配的包标识。
+              </p>
+              <p>
+                也可从「新建空白工程」进入「制作清单」，创建起始页，再去「PDF
+                映射」添加模板。
+              </p>
+            </details>
+          </section>
+          <section data-step="制作六个字段" data-track="form" hidden>
+            <h2 tabindex="-1">让六个格子各有用途</h2>
+            <p>
+              只做六个角色字段。填写姓名一次，掷出灵感，勾选观星员，手动填写调查、记录和故乡。请用下表中的中文名称，按车卡页面生成成卡展示。
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>表单字段</th>
+                  <th>目标</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Hero.Name</td>
+                  <td>复用角色名</td>
+                </tr>
+                <tr>
+                  <td>Hero.Inspiration</td>
+                  <td>灵感 · 2d6，可重掷一次，保留较高结果</td>
+                </tr>
+                <tr>
+                  <td>Hero.Observer</td>
+                  <td>观星员 · 可勾选</td>
+                </tr>
+                <tr>
+                  <td>Skill.Observe</td>
+                  <td>调查 · 文本输入</td>
+                </tr>
+                <tr>
+                  <td>Skill.Note</td>
+                  <td>记录 · 文本输入</td>
+                </tr>
+                <tr>
+                  <td>Hero.Story</td>
+                  <td>故乡 · 文本输入</td>
+                </tr>
+              </tbody>
+            </table>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「制作清单」点「PDF
+                映射」和「从字段批量新建」，全选六项。在「核对与放置」上方选
+                Hero.Name 写入角色名。将 Hero.Inspiration
+                类型改为掷骰，设置公式、重掷次数和「保留最高结果」。
+              </p>
+              <p>
+                逐项改成表中对应的中文显示名称。放到已有的角色信息页，应用六个绑定。最后到「成卡展示」点「按车卡页面生成」。
+              </p>
+            </details>
+          </section>
+          <section data-step="试跑与导出" data-track="form" hidden>
+            <h2 tabindex="-1">试跑一次，检查 PDF</h2>
+            <p>
+              试跑时使用固定骰面
+              <code>5 4 1 2</code
+              >。填入角色名「陆桥」，掷骰后再重掷一次，勾选观星员。调查填
+              7，记录填 3，故乡填「雾港」。
+            </p>
+            <div class="target">
+              第一次掷出 9，第二次掷出 3。成卡与 PDF 都应保留 9。请留存这份 PDF
+              和首版 MOD。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                点击「试跑」，把「试跑骰点」设为「固定序列」，输完四颗骰面再点掷骰、重掷和确认。完成试跑后，先「测试导出
+                PDF → 下载 PDF」，再点「导出 MOD」。
+              </p>
+              <p>
+                下载文件夹里，.trpgmod 是发给玩家的规则包。.trpgproject
+                用于继续编辑。
+              </p>
+            </details>
+          </section>
+          <section data-step="搭建流程" data-track="rules" hidden>
+            <h2 tabindex="-1">从空白工程搭出三页流程</h2>
+            <p>
+              在车卡工坊的 Studio
+              里新建空白工程，自己连好下列页面。请按练习中的名称创建页面、字段和表，方便核对。两个练习分别使用独立工程。
+            </p>
+            <div class="target">旅人档案 → 旅途研习 → 核对手记 → 创建完成</div>
+            <p>
+              自定规则包名称和简介，保留版本
+              <code>1.0.0</code>。练习使用原创素材，可填
+              <code>Apache-2.0</code
+              >。先下载空白练习表，在第五步再用它。请勿使用私人文件或真实角色。
+            </p>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                完整解压便携版，运行「车卡工坊.exe」，或打开本机工坊。点「Studio
+                →
+                新建空白工程」，在「车卡流程」中添加「展示页面」，填写页面标题。
+              </p>
+              <p>
+                通过页面的「连接确认」接到下一页，再连到「创建完成」。把第二、三页的返回目标设为上一页。也可以先连接前两页和创建完成，再在第二页后插入「核对手记」。到「工程信息」改名称、简介与许可。
+              </p>
+            </details>
+          </section>
+          <section data-step="准备三张表" data-track="rules" hidden>
+            <h2 tabindex="-1">把可选项和数值分开维护</h2>
+            <p>
+              按下面的名称新建三张数据表。点选每段内容，复制到对应表。每行是一条记录，列之间用制表符分隔。
+            </p>
+            <h3>出发地 · 选项</h3>
+            <pre class="records" tabindex="0">
+雾港&#9;清早的潮水送来一封没有署名的信。
+松林镇&#9;猎户发现了旧驿道的路标。
+石桥村&#9;桥下的河床露出半块星盘。</pre>
+            <h3>同行分工 · 选项</h3>
+            <pre class="records" tabindex="0">
+观星员&#9;根据星图辨认旧路。
+抄录员&#9;负责誊写路标与沿途见闻。</pre>
+            <h3>研习项目 · 数值</h3>
+            <pre class="records" tabindex="0">
+调查&#9;2&#9;追踪线索，辨认足迹。
+记录&#9;1&#9;整理旅途中的见闻。</pre>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「规则数据」点「新建数据表」。前两张表沿用默认类型，第三张选「数值表」。分别点「批量添加」粘贴，确认添加。检查「调查」基础值为
+                2，「记录」为 1。
+              </p>
+            </details>
+          </section>
+          <section data-step="字段与点数" data-track="rules" hidden>
+            <h2 tabindex="-1">让玩家填档案、掷骰和分配点数</h2>
+            <p>
+              「旅人档案」需要四个必填项。「姓名」是角色名。「故乡」从出发地选一项。「随行职务」从同行分工选一项。「灵感」掷
+              <code>2d6</code>，可重掷一次，保留较高结果。
+            </p>
+            <p>
+              「旅途研习」放一个名为「研习点」的点数池。玩家必须把 4
+              点分给研习项目，每点增加 1。「核对手记」展示角色摘要。
+            </p>
+            <div class="target">
+              不计加值时，把 3 点给调查、1 点给记录，应得到调查 5、记录 2。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「页面布局」依次选择三页。第一页新建文本字段，添加两个「选项列表」，分别选来源数据表。添加「掷骰」后改骰点公式、重掷次数和重掷取值。
+              </p>
+              <p>
+                在第二页添加「点数分配」，设置可分配点数、分配来源和必须用完。第三页已有「角色摘要」就保留，没有就添加一个。在「工程信息」检查角色名称来源为姓名。
+              </p>
+            </details>
+          </section>
+          <section data-step="设置条件加值" data-track="rules" hidden>
+            <h2 tabindex="-1">让星图校读只在满足条件时生效</h2>
+            <p>
+              只有观星员同时满足「灵感至少 8」和「给调查投入至少 2
+              点」时，调查才额外加 2。这里用实际投入判断。把剩余点数都给记录。
+            </p>
+            <table class="cases">
+              <thead>
+                <tr>
+                  <th>随行职务</th>
+                  <th>骰面</th>
+                  <th>投入调查</th>
+                  <th>调查</th>
+                  <th>记录</th>
+                </tr>
+              </thead>
+              <tbody id="cases"></tbody>
+            </table>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「计算与条件」点「添加条件加值」，命名为「星图校读」，目标选「调查」，适用选项选「随行职务
+                · 观星员」。
+              </p>
+              <p>
+                点「配置条件」，设置灵感至少 8，添加第二个条件，选择投入点数至少
+                2。两项全部满足时固定加
+                2，应用配置。可以在试跑里对照上表，用「重新开始」切换输入。
+              </p>
+            </details>
+          </section>
+          <section data-step="绑定与试跑" data-track="rules" hidden>
+            <h2 tabindex="-1">把计算结果写进可填表单</h2>
+            <p>
+              添加原始空白练习表，将这六个格子绑定到已有数据，保持可编辑。用固定骰面
+              <code>5 4</code> 试跑一次。把 3 点给调查，1 点给记录。
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>表单字段</th>
+                  <th>来源</th>
+                  <th>试跑结果</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Hero.Name</td>
+                  <td>姓名</td>
+                  <td>陆桥</td>
+                </tr>
+                <tr>
+                  <td>Hero.Inspiration</td>
+                  <td>灵感</td>
+                  <td>9</td>
+                </tr>
+                <tr>
+                  <td>Hero.Observer</td>
+                  <td>随行职务 · 观星员</td>
+                  <td>勾选</td>
+                </tr>
+                <tr>
+                  <td>Skill.Observe</td>
+                  <td>调查</td>
+                  <td>7</td>
+                </tr>
+                <tr>
+                  <td>Skill.Note</td>
+                  <td>记录</td>
+                  <td>2</td>
+                </tr>
+                <tr>
+                  <td>Hero.Story</td>
+                  <td>故乡</td>
+                  <td>雾港</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="target">
+              完成试跑，保存试跑 PDF 和首版 MOD。只需保存上表这一组结果。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「PDF
+                映射」添加模板，为六个格子逐个选择来源。先用「工程检查」定位遗漏，再点「试跑」选固定序列，按上表填写和掷骰，无需重掷。
+              </p>
+              <p>
+                走到「试跑完成」后，先点「测试导出 PDF → 下载 PDF」，再「导出
+                MOD」。本页可先核对首版 MOD，会在本机重放五组条件。
+              </p>
+            </details>
+          </section>
+          <section data-step="独立安装" hidden>
+            <h2 tabindex="-1">换一个浏览器，创建正式角色</h2>
+            <p>
+              在另一款浏览器或空白浏览器配置中打开同一个工坊地址。安装刚才的首版
+              MOD。确认没有带入试跑姓名和骰点，再完成一个新的练习角色。
+            </p>
+            <div class="target">
+              保存正式角色，下载一份含规则包的完整角色备份。这里使用真实随机骰点，无需掷出
+              9。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                例如用 Chrome 创作，复制工坊的地址，在 Edge 进入「规则库 →
+                导入规则包」。选择首版
+                .trpgmod，确认安装并开始车卡。请保持原作者窗口打开。
+              </p>
+              <p>
+                填写虚构姓名并完成车卡。到「角色仓库」点「备份角色 →
+                完整备份（含规则包）」。请保存 .trpgchar 文件。
+              </p>
+            </details>
+          </section>
+          <section data-step="改版与复查" data-track="form" hidden>
+            <h2 tabindex="-1">改一句简介，保留先前的角色</h2>
+            <p>
+              回到原工程，只改规则包简介，保留原包标识，将版本升为
+              <code>1.0.1</code>。复测试跑，导出新版 MOD，并备份新版工程。
+            </p>
+            <div class="target">
+              在玩家浏览器安装新版。确认两个版本均可用，旧角色仍显示「规则
+              v1.0.0」，再打开新版查看新简介。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「工程信息」改动简介。如「制作清单」显示版本号已占用，可点「改用
+                v1.0.1」。也可手动点一次「递增版本」。用「复测上次试跑」核对原输入。若已刷新工程，请用相同数据重新试跑。
+              </p>
+              <p>
+                导出 MOD
+                后返回编辑器，点「备份工程」。到玩家浏览器的「规则库」导入新版，再到「角色仓库」打开之前的角色。
+              </p>
+            </details>
+          </section>
+          <section data-step="改版与复查" data-track="rules" hidden>
+            <h2 tabindex="-1">只改一条记录说明，再发新版</h2>
+            <p>
+              回到原工程，给「同行分工」里的「观星员」换一条说明。其他内容保持原样，保留原包标识，版本升至
+              <code>1.0.1</code>。再试跑，导出新版 MOD 和新版工程备份。
+            </p>
+            <div class="target">
+              在玩家浏览器安装新版。打开旧角色检查「规则
+              v1.0.0」和原来的骰点。用新版开始车卡，确认能看到新说明。
+            </div>
+            <details>
+              <summary>查看操作提示</summary>
+              <p>
+                在「规则数据」选表和记录，仅编辑「记录说明」。到「制作清单」点「改用
+                v1.0.1」，或在「工程信息」递增版本。「复测上次试跑」核对原输入。若已刷新工程，请按第五步重新试跑。
+              </p>
+              <p>
+                导出 MOD
+                后返回编辑器，点「备份工程」。在玩家的「规则库」导入新版，通过「角色仓库」重开旧角色。回到「规则库」，搜索
+                1.0.1 并开始车卡。
+              </p>
+            </details>
+          </section>
+          <section id="checks" hidden>
+            <h2 tabindex="-1">在本机核对练习文件</h2>
+            <p>
+              可逐份选择，仅核对本次练习。文件留在当前页面内存中，刷新后需重新选择。不会上传、安装或修改原件。
+            </p>
+            <div id="slots"></div>
+            <div class="target" id="summary" role="status"></div>
+            <p>
+              文件内容不能证明另一浏览器中的实际操作，请按体验如实记录。导出的文字记录不包含文件名和角色内容，手填的备注会原样保留。
+            </p>
+            <div class="actions">
+              <button id="back">返回试用</button
+              ><button id="finish" class="gold">导出文字记录</button>
+            </div>
+          </section>
+          <div id="response">
+            <label
+              >这一步做得怎样？<select id="answer">
+                <option>未尝试</option>
+                <option>独立完成</option>
+                <option>看提示后完成</option>
+                <option>卡住了</option>
+                <option>暂时跳过</option>
+              </select></label
+            >
+            <label
+              >试用备注（可选）<textarea
+                placeholder="例如，在哪个页面找不到需要的操作。请勿填写个人信息。"
+                maxlength="800"
+                rows="2"
+              ></textarea>
+            </label>
+            <div class="actions">
+              <button id="prev">上一步</button
+              ><button id="next" class="gold">下一步</button>
+            </div>
+          </div>
+        </article>
+      </div>
+      <div class="foot">
+        <span id="status" role="status"></span
+        ><button id="clear">清空本页记录</button>
+      </div>
+      <details class="license">
+        <summary>练习素材和开源许可</summary>
+        <pre>%%LICENSE%%</pre>
+      </details>
+    </main>
+    <script id="blank" type="application/octet-stream">
+      %%PDF%%
+    </script>
+    <script>
+      %%PROGRAM%%
+    </script>
+  </body>
+</html>

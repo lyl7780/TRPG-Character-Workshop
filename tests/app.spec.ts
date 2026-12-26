@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { preview, type PreviewServer } from "vite";
+import { studioServer } from "./studioHelpers";
 import { mkdirSync, readFileSync } from "node:fs";
 import { loadMod } from "../src/loader";
 import { packCharacter, unpackCharacter } from "../src/backup";
@@ -7,15 +7,9 @@ import { project } from "../src/engine";
 import { PDFDocument } from "pdf-lib";
 import { complete } from "./scenario";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-let server: PreviewServer;
-test.beforeAll(async () => {
+const previewURL = studioServer();
+test.beforeAll(() => {
   mkdirSync("output/pdf", { recursive: true });
-  server = await preview({
-    preview: { host: "127.0.0.1", port: 4173, strictPort: true },
-  });
-});
-test.afterAll(async () => {
-  await server?.close();
 });
 function button(p: Page, name: string) {
   return p.getByRole("button", { name });
@@ -299,7 +293,7 @@ test("backup restores into clean profiles and preserves rolls with or without bu
     const fresh = await browser.newPage({
       viewport: { width: 390, height: 844 },
     });
-    await fresh.goto("http://127.0.0.1:4173/");
+    await fresh.goto(previewURL());
     await button(fresh, "导入角色").waitFor();
     await expect(button(fresh, "导入角色")).toBeEnabled();
     await fresh.getByLabel("角色档文件").setInputFiles(file);
@@ -404,7 +398,7 @@ test("SAVE-01 edited V2 and restored V3 preserve V1 rolls, source breakdown and 
   const fresh = await browser.newPage({
     viewport: { width: 390, height: 844 },
   });
-  await fresh.goto("http://127.0.0.1:4173/");
+  await fresh.goto(previewURL());
   await expect(button(fresh, "导入角色")).toBeEnabled();
   await fresh.getByLabel("角色档文件").setInputFiles(path);
   await button(fresh, "确认导入副本").click();

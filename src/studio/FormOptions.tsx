@@ -1,4 +1,4 @@
-import { FilePlus2, SquareCheck, Dices, Layers } from "lucide-react";
+import { FilePlus2, SquareCheck, Dices, Layers, UserRound } from "lucide-react";
 import type { Definition } from "../contracts";
 import {
   insertionPoints,
@@ -14,15 +14,53 @@ type Props = {
   config: FormSettings;
   edit: (settings: FormSettings) => void;
   plan?: FormPlan;
+  role?: string;
+  chooseName?: (field: string) => void;
 };
-export function FormOptions({ d, items, config, edit, plan }: Props) {
+export function FormOptions({
+  d,
+  items,
+  config,
+  edit,
+  plan,
+  role,
+  chooseName,
+}: Props) {
   const patch = (value: Partial<FormSettings>) => edit({ ...config, ...value });
   const checks = items.filter((i) => i.kind === "option").length;
   const rolls = items.filter((i) => i.kind === "roll").length;
   const needsPage = items.some((i) => i.kind !== "name");
   const points = insertionPoints(d);
+  const inputs = items.filter((i) => i.kind === "input" || i.kind === "name");
+  const name = inputs.find((i) => i.kind === "name");
   return (
     <div className="fbSetup" role="region" aria-label="新组件设置">
+      {role && inputs.length > 0 && (
+        <div className="fbSet fbName">
+          <h3>
+            <UserRound />
+            角色名
+          </h3>
+          <select
+            aria-label="角色名写入的 PDF 字段"
+            disabled={!chooseName}
+            value={name?.field ?? ""}
+            onChange={(e) => chooseName?.(e.target.value)}
+          >
+            <option value="">本批不写入角色名</option>
+            {inputs.map((i) => (
+              <option key={i.field} value={i.field}>
+                {i.field}
+              </option>
+            ))}
+          </select>
+          <small>
+            {name
+              ? "沿用已有的「" + role + "」，玩家只需填一次。"
+              : "表单里有姓名格吗？在这里选中它，避免让玩家重复填写。"}
+          </small>
+        </div>
+      )}
       {needsPage && (
         <div className="fbSet">
           <h3>

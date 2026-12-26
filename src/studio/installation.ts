@@ -15,7 +15,9 @@ export function prepareDownload(entry: Entry, lock: Lock) {
   });
 }
 
-async function checkInstall(entry: Entry, lock: Lock) {
+// Also used by the optional checklist. This reads the same version history
+// as confirmation, without installing a package or recording an export.
+export async function checkPublication(entry: Entry, lock: Lock) {
   const { entries, warnings } = await packageIndex(lock.id);
   const history = await projects();
   currentProject(entry, history);
@@ -23,7 +25,7 @@ async function checkInstall(entry: Entry, lock: Lock) {
   return { entries, warnings, status };
 }
 export async function reviewInstall(entry: Entry, lock: Lock) {
-  const { entries, warnings, status } = await checkInstall(entry, lock);
+  const { entries, warnings, status } = await checkPublication(entry, lock);
   // The index may outlive a damaged or missing package. Allow an exact copy
   // from this project to repair it, without mistaking a broken entry for a usable mod.
   const damaged =
@@ -53,7 +55,7 @@ export type InstallReview = Awaited<ReturnType<typeof reviewInstall>>;
 // so a failed install does not occupy the version in either database.
 export function acceptInstall(entry: Entry, compiled: Compiled) {
   return publishLocally(async () => {
-    const { status } = await checkInstall(entry, compiled.mod.lock);
+    const { status } = await checkPublication(entry, compiled.mod.lock);
     if (status.conflict) throw status.conflict;
     await install(compiled.bytes);
   });

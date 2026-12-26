@@ -26,10 +26,12 @@ import {
   Copy,
   FileDown,
   ClipboardCheck,
+  Compass,
   Plus,
   Check,
 } from "lucide-react";
 import { saveFile } from "../Workshop";
+import { filePart } from "../fileName";
 import type { Workspace } from "../storage";
 import { InstallDialog } from "./InstallDialog";
 import {
@@ -64,7 +66,8 @@ import { Playtest } from "./Playtest";
 import { SheetEditor } from "./SheetEditor";
 import { CheckList, useReveal } from "./Checks";
 import type { Sample } from "./trial";
-import { blankProject } from "./start";
+import { blankProject, startPage } from "./start";
+import { AuthorGuide } from "./AuthorGuide";
 import { explainImport, prepareFile } from "./fileImport";
 import { FileNotice, type ImportNotice } from "./FileNotice";
 import "./studio.css";
@@ -97,11 +100,11 @@ function Library() {
       .then(setList)
       .catch((e) => setError(message(e)));
   }, []);
-  async function saveCopy(project: Project) {
+  async function saveCopy(project: Project, sourcePdf?: string) {
     setBusy(true);
     setError("");
     try {
-      to((await newProject(project)).id);
+      to((await newProject(project, sourcePdf)).id);
     } catch (e) {
       setError("工程未能保存，请检查浏览器存储空间。" + message(e));
       setBusy(false);
@@ -127,7 +130,12 @@ function Library() {
         p.def.manifest.id = uid("local.mod");
         p.def.manifest.name = (p.def.manifest.name + " · 副本").slice(0, 100);
       }
-      await saveCopy(p);
+      await saveCopy(
+        p,
+        source instanceof File && /\.pdf$/i.test(source.name)
+          ? source.name.split(/[\\/]/).at(-1)
+          : undefined,
+      );
     } catch (e) {
       if (source instanceof File)
         report({ name: source.name, problem: explainImport(e, source.name) });
@@ -155,7 +163,7 @@ function Library() {
           <p>
             从空白画布开始，也可以选择样例、自备表单或导入已有规则。
             <br />
-            工程自动保存到当前浏览器，试跑不会写入角色仓库。
+            工程自动保存在当前浏览器。打开工程后，可从侧栏「制作清单」查看下一步。
           </p>
           <div className="row">
             <button
@@ -236,6 +244,15 @@ function Library() {
               <FolderOpen />
               <span>
                 {item.name || "未命名工程"}
+                {item.sourcePdf && (
+                  <small
+                    className="projectSource"
+                    title="创建时使用的表单，仅保存在本机列表"
+                  >
+                    <FileText />
+                    <bdi>{item.sourcePdf}</bdi>
+                  </small>
+                )}
                 <small>
                   v{item.version} ·{" "}
                   {new Date(item.updated).toLocaleString("zh-CN")}
@@ -313,6 +330,8 @@ function Editor({
   const [selected, select] = useState(p.def.flows.start);
   const [page, choose] = useState(p.def.pages[0]?.id ?? "");
   const [checking, check] = useState(false);
+  const [guiding, guide] = useState(false);
+  const [building, build] = useState(false);
   const [target, reveal] = useState<Destination>();
   const [jump, markJump] = useState(0);
   useReveal(target);
@@ -416,14 +435,37 @@ function Editor({
     (back ? session.redo : session.undo).push(p);
     update(from.pop()!);
   }
-  function changeVersion(version: string) {
-    if (review?.trial) keep(review.trial);
+  function start() {
+    let page = "";
+    change((project) => {
+      page = startPage(project).id;
+    });
+    select(session.current.def.flows.start);
+    locate({ panel: "页面布局", page });
+    setNotice("已建立角色信息页并连到创建完成，可继续添加组件。");
+  }
+  function changeVersion(version: string, trial = review?.trial) {
+    if (trial) keep(trial);
     run(undefined);
     reviewing(undefined);
     change((p) => {
       p.def.manifest.version = version;
     });
     locate({ panel: "工程信息", anchor: "info:version" });
+  }
+  const fileTitle =
+    (filePart(m.name) || "未命名工程") + "-v" + (filePart(m.version) || "草稿");
+  function backup() {
+    try {
+      saveFile(
+        packProject(p),
+        "Studio-" + fileTitle + "-" + initial.entry.id.slice(0, 8),
+        ".trpgproject",
+      );
+      setNotice("已生成工程备份");
+    } catch (e) {
+      setError(message(e));
+    }
   }
   async function output(
     action: "trial" | "install" | "download",
@@ -439,6 +481,8 @@ function Editor({
       const compiled = test ?? (await compile(p));
       const { mod, bytes } = compiled;
       if (action === "trial") {
+        if (session.current !== p)
+          throw Error("工程内容已变化，请保存后重试。");
         run(compiled);
         return;
       }
@@ -451,14 +495,13 @@ function Editor({
         reviewing({ compiled, initial, trial });
         return;
       }
-      const key = m.id + "@" + m.version;
       const { saved, unchecked } = await prepareDownload(entry, mod.lock);
       session.entry = saved;
-      saveFile(bytes, m.id + "-" + m.version, ".trpgmod");
+      saveFile(bytes, fileTitle, ".trpgmod");
       setNotice(
         "已生成 " +
-          key +
-          " · " +
+          fileTitle +
+          ".trpgmod · " +
           mod.lock.digest.slice(0, 12) +
           (unchecked ? " · 本机规则库未能完整核对" : ""),
       );
@@ -487,10 +530,14 @@ function Editor({
         <Playtest
           mod={test.mod}
           previous={sample}
-          install={
-            blocked ? undefined : (trial) => void output("install", trial)
+          publish={
+            blocked ? undefined : (action, trial) => void output(action, trial)
           }
-          installIssue={failure || issue || error}
+          publishIssue={failure || error || issue}
+          published={notice}
+          suggestion={suggestion}
+          changeVersion={changeVersion}
+          busy={busy}
           save={keep}
           close={(target) => {
             if (target)
@@ -514,6 +561,28 @@ function Editor({
   return (
     <div className="editor">
       {installDialog}
+      {guiding && (
+        <AuthorGuide
+          p={p}
+          sheet={sheet}
+          entry={session.entry}
+          issues={issues}
+          sample={sample}
+          saving={saving}
+          failure={failure}
+          close={() => guide(false)}
+          go={locate}
+          start={start}
+          batch={() => {
+            locate({ panel: "PDF 映射" });
+            build(true);
+          }}
+          check={() => check(true)}
+          backup={backup}
+          output={output}
+          version={changeVersion}
+        />
+      )}
       {checking && (
         <CheckList
           def={p.def}
@@ -566,21 +635,7 @@ function Editor({
           <Redo2 />
         </button>
         <div className="studioActions">
-          <button
-            className="studioAction"
-            onClick={() => {
-              try {
-                saveFile(
-                  packProject(p),
-                  "Studio-" + initial.entry.id.slice(0, 8),
-                  ".trpgproject",
-                );
-                setNotice("已生成工程备份");
-              } catch (e) {
-                setError(message(e));
-              }
-            }}
-          >
+          <button className="studioAction" onClick={backup}>
             <FileDown />
             备份工程
           </button>
@@ -612,6 +667,17 @@ function Editor({
       </div>
       <div className="studioWork">
         <div className="studioRail">
+          <button
+            className="openGuide"
+            title="制作清单"
+            aria-label="制作清单"
+            aria-haspopup="dialog"
+            disabled={busy}
+            onClick={() => guide(true)}
+          >
+            <Compass />
+            <span>制作清单</span>
+          </button>
           <h4>工程资源</h4>
           {panels.map(([t, Icon]) => (
             <button
@@ -722,6 +788,8 @@ function Editor({
                 <Mapping
                   {...props}
                   sheet={sheet}
+                  building={building}
+                  build={build}
                   pageId={page}
                   choose={choose}
                 />

@@ -82,6 +82,10 @@ author = Path('output/studio/journey-author.pdf')
 if author.exists():
     verify(author,'陆桥','雾港',inspiration='9',observe='7',note='2')
 
+form = Path('output/studio/journey-form.pdf')
+if form.exists():
+    verify(form,'陆桥','雾港',inspiration='9',observe='7',note='3')
+
 graded = Path('output/studio/graded.pdf')
 if graded.exists():
     verify(graded,'青槐','望山镇',inspiration='9',observe='7',note='3')

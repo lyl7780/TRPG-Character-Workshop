@@ -13,7 +13,7 @@ import { loadMod } from "../src/loader";
 import { unpackProject } from "../src/studio/project";
 import { optionsFor } from "../src/data";
 
-studioServer();
+const previewURL = studioServer();
 
 async function choose(p: Page, source: string) {
   await btn(p, "从模板新建").click();
@@ -341,7 +341,7 @@ test("A MOD author can build linked tables, use a shared source twice, change di
   expect(mod.pdf.bindings).toHaveLength(5);
   const fresh = await browser.newPage();
   fresh.on("pageerror", (e) => mistakes.push(e.message));
-  await fresh.goto("http://127.0.0.1:4173/#/rules");
+  await fresh.goto(previewURL("/#/rules"));
   await expect(btn(fresh, "导入规则包")).toBeEnabled();
   await fresh.getByLabel("规则包文件").setInputFiles(pkg);
   await btn(fresh, "确认安装").click();

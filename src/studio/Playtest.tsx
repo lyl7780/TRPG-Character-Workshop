@@ -40,8 +40,12 @@ type Props = {
   mod: Mod;
   previous?: Sample;
   save: (sample?: Sample) => void;
-  install?: (sample: Sample) => void;
-  installIssue?: string;
+  publish?: (action: "download" | "install", sample: Sample) => void;
+  publishIssue?: string;
+  published: string;
+  suggestion: string;
+  changeVersion: (version: string, sample: Sample) => void;
+  busy: boolean;
   close: (location?: { node: string; page?: string; sheet?: boolean }) => void;
 };
 export function Playtest({
@@ -49,8 +53,12 @@ export function Playtest({
   previous,
   save,
   close,
-  install,
-  installIssue,
+  publish,
+  publishIssue,
+  published,
+  suggestion,
+  changeVersion,
+  busy,
 }: Props) {
   const [trial, set] = useState(() => newTrial(mod));
   const [error, setError] = useState("");
@@ -104,7 +112,7 @@ export function Playtest({
     report(undefined);
   }
   return (
-    <main className="playtest">
+    <main className="playtest" inert={busy}>
       <div className="trialHead">
         <div className="top">
           <button onClick={() => leave()}>
@@ -289,15 +297,51 @@ export function Playtest({
                   编辑成卡展示
                 </button>
                 <button
-                  disabled={!install}
-                  onClick={() => install?.(remember(mod, trial))}
+                  disabled={!publish}
+                  onClick={() => publish?.("install", remember(mod, trial))}
                 >
                   <HardDriveDownload />
                   安装到本机
                 </button>
+                <button
+                  className="primary"
+                  disabled={!publish}
+                  onClick={() => publish?.("download", remember(mod, trial))}
+                >
+                  <Download />
+                  导出 MOD
+                </button>
               </div>
-              {installIssue && (
-                <small role="alert">安装前请检查工程。{installIssue}</small>
+              {publishIssue ? (
+                <div className="trialRelease" role="alert">
+                  {publishIssue}
+                  {suggestion && (
+                    <button
+                      onClick={() =>
+                        changeVersion(suggestion, remember(mod, trial))
+                      }
+                    >
+                      改用 v{suggestion}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="trialRelease" role="status">
+                  {published ? (
+                    <>
+                      <b>{published}</b>
+                      <span>
+                        在另一浏览器的「规则库」中选择「导入规则包」，打开刚生成的
+                        .trpgmod 文件。
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      安装到本机可以正式车卡。导出 MOD
+                      可交给其他玩家，包内不含本次试跑的角色。
+                    </span>
+                  )}
+                </div>
               )}
               {sheet && sections.length > 0 ? (
                 <div className="trialCard">

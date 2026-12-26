@@ -8,6 +8,7 @@ import {
 } from "./data";
 import type { Definition, Mod } from "./contracts";
 import type { TemplateField } from "./pdf";
+import { filePart } from "./fileName";
 import type { Draft } from "./engine";
 import { fieldsOnEveryRoute } from "./routes";
 import { visibleChoices } from "./choiceGroups";
@@ -146,24 +147,14 @@ export function pdfFilename(
     (r) => r.source === source?.id && r.type === "text",
   );
   const shared = share || rows.some((r) => !r.skipped && !r.included);
-  const clean = (value: string) =>
-    Array.from(
-      value
-        .replace(
-          /[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g,
-          "_",
-        )
-        .trim()
-        .replace(/^[. ]+|[. ]+$/g, ""),
-    )
-      .slice(0, 36)
-      .join("");
   const person = mapped.find((r) => r.included);
   const fallback =
     !shared && !mapped.length && source?.type === "text"
       ? draft.snapshot.values[source.id]
       : "";
-  const name = clean(String(person?.value ?? fallback ?? ""));
-  const title = shared ? "角色卡-分享" : clean(mod.manifest.name) || "角色卡";
+  const name = filePart(String(person?.value ?? fallback ?? ""));
+  const title = shared
+    ? "角色卡-分享"
+    : filePart(mod.manifest.name) || "角色卡";
   return [name, title, "V" + version].filter(Boolean).join("-") + ".pdf";
 }
