@@ -22,6 +22,8 @@ import { visibleSections } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
 import { ExportDialog } from "../ExportDialog";
 import { title } from "./project";
+import type { Entry } from "./store";
+import { CaseBook } from "./CaseBook";
 import {
   act,
   fixedFaces,
@@ -32,11 +34,13 @@ import {
   trialError,
   type Difference,
   type Sample,
+  type Replay,
   type TestMode,
 } from "./trial";
 import "./trial.css";
 
 type Props = {
+  entry: Entry;
   mod: Mod;
   previous?: Sample;
   save: (sample?: Sample) => void;
@@ -49,6 +53,7 @@ type Props = {
   close: (location?: { node: string; page?: string; sheet?: boolean }) => void;
 };
 export function Playtest({
+  entry,
   mod,
   previous,
   save,
@@ -101,7 +106,9 @@ export function Playtest({
   }
   function repeat() {
     if (!previous) return;
-    const result = replay(mod, previous);
+    load(replay(mod, previous));
+  }
+  function load(result: Replay) {
     set(result.trial);
     setPartial(!!result.issue);
     setError(result.issue);
@@ -174,6 +181,17 @@ export function Playtest({
               )}
             </small>
             <span className="space" />
+            <CaseBook
+              entry={entry}
+              mod={mod}
+              trial={trial}
+              partial={partial}
+              apply={load}
+              locate={(node) => {
+                if (steps.length && !partial) save(remember(mod, trial));
+                close({ node });
+              }}
+            />
             <button title={title(mod, node)} onClick={() => leave("node")}>
               <LocateFixed />
               定位节点
@@ -281,14 +299,15 @@ export function Playtest({
           )}
         </div>
         <small className="trialNote">
-          返回编辑器会暂存本次有效操作和{decks ? "随机结果" : "骰面"}
-          。刷新或关闭工程后清除，测试内容不会写入角色仓库和 MOD。
+          返回编辑器会暂存有效操作和{decks ? "随机结果" : "骰面"}
+          。刷新后仅保留主动保存的试跑案例。测试内容不会写入角色仓库和 MOD。
         </small>
       </div>
       <div className={"trialViewport" + (phone ? " phone" : "")}>
         <div className="trialInner">
           {node.type === "end" ? (
             <section>
+              {error && <div role="alert">{error}</div>}
               <div className="row trialDone">
                 <CheckCircle2 />
                 <h2>试跑完成</h2>

@@ -147,10 +147,11 @@ export function saveFile(
   bytes: Uint8Array,
   name: string,
   extension = ".trpgchar",
+  mime = "application/zip",
 ) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([new Uint8Array(bytes)], { type: "application/zip" }),
+    new Blob([new Uint8Array(bytes)], { type: mime }),
   );
   a.download = name + extension;
   a.click();

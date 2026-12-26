@@ -286,7 +286,8 @@ export function AuthorGuide({
             <p>
               {sample
                 ? "可在试跑中选择「复测上次试跑」，比较修改前后的结果。"
-                : "试跑记录仅保留到关闭或刷新工程，不会写入角色仓库。"}
+                : "普通试跑记录在关闭或刷新工程后清除。"}
+              要长期保留多条路线，可在「试跑案例」中保存，修改后一起复测。
             </p>
             <div className="guideActions">
               <button

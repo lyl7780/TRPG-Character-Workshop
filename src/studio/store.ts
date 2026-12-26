@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type { Project } from "./project";
 import { localVersion } from "./publication";
 import type { Lock } from "../contracts";
+import { checkBook, type CaseBookData, type TrialCase } from "./trialCases";
 export type Entry = {
   id: string;
   name: string;
@@ -15,9 +16,30 @@ export type Entry = {
 };
 const db = new Dexie("tcw-studio");
 db.version(1).stores({ entries: "id,updated", drafts: "", templates: "" });
+db.version(2).stores({ cases: "" });
 const entries = db.table<Entry, string>("entries");
 const drafts: Table<Omit<Project, "template">, string> = db.table("drafts");
 const templates: Table<Uint8Array, string> = db.table("templates");
+const cases: Table<CaseBookData, string> = db.table("cases");
+export async function readCases(id: string): Promise<CaseBookData> {
+  return (await cases.get(id)) ?? { revision: 0, items: [] };
+}
+// Cases have their own revision. Saving a trial should never change the MOD,
+// pollute undo history or cause a concurrent project edit to fail.
+export function writeCases(entry: Entry, revision: number, items: TrialCase[]) {
+  checkBook(items);
+  return db.transaction("rw", entries, cases, async () => {
+    const current = await entries.get(entry.id);
+    if (!current || current.revision !== entry.revision)
+      throw Error("工程已在其他窗口修改或删除，请重新打开工程。");
+    const book = await readCases(entry.id);
+    if (book.revision !== revision)
+      throw Error("其他窗口已修改案例。请刷新案例列表后重试。");
+    const next = { revision: revision + 1, items };
+    await cases.put(next, entry.id);
+    return next;
+  });
+}
 export const projects = () => entries.orderBy("updated").reverse().toArray();
 export function readProject(id: string) {
   return db.transaction("r", entries, drafts, templates, async () => {
@@ -91,11 +113,12 @@ export function recordExport(state: Entry, lock: Lock, installed: Lock[]) {
   });
 }
 export function removeProject(state: Entry) {
-  return db.transaction("rw", entries, drafts, templates, async () => {
+  return db.transaction("rw", entries, drafts, templates, cases, async () => {
     if ((await entries.get(state.id))?.revision !== state.revision)
       throw Error("工程已更新，请刷新后再操作。");
     await entries.delete(state.id);
     await drafts.delete(state.id);
     await templates.delete(state.id);
+    await cases.delete(state.id);
   });
 }

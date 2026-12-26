@@ -276,7 +276,9 @@ function Library() {
               onClick={async () => {
                 if (
                   !window.confirm(
-                    "永久删除本机工程「" + item.name + "」？请先导出工程备份。",
+                    "永久删除本机工程「" +
+                      item.name +
+                      "」及其试跑案例？如需保留，请分别备份工程和案例。",
                   )
                 )
                   return;
@@ -528,6 +530,7 @@ function Editor({
     return (
       <>
         <Playtest
+          entry={session.entry}
           mod={test.mod}
           previous={sample}
           publish={

@@ -249,6 +249,14 @@ export async function checkCharacterCard(p) {
   await press("下一步");
   await press("完成试跑");
   await expect(p.locator(".characterCard")).toContainText(/发现值\s*8/);
+  await press("试跑案例");
+  await p.getByLabel("案例名称", { exact: true }).fill("原路拾遗");
+  await press("保存为案例");
+  await expect(p.locator(".caseList")).toContainText("原路拾遗");
+  await press("全部复测");
+  await expect(p.locator(".caseCounts")).toContainText("一致 1");
+  await press("关闭试跑案例");
+  await expect(p.locator(".characterCard")).toContainText(/发现值\s*8/);
   await press("编辑成卡展示");
   await press("返回工程列表");
   await press("从模板新建");

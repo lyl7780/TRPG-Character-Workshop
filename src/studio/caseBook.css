@@ -1,0 +1,397 @@
+dialog.trialCases {
+  width: min(950px, 95vw);
+  max-width: 95vw;
+  max-height: 92dvh;
+  background: #161e29;
+  color: inherit;
+  border: 1px solid #46566c;
+  border-radius: 16px;
+  box-shadow: 0 18px 72px #0006;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.trialCases[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.trialCases::backdrop {
+  background: #030711b8;
+  backdrop-filter: blur(4px);
+}
+.trialCases :is(h2, h3, p, form, label, ol, dl, dd) {
+  margin: 0;
+}
+.trialCases
+  :is(
+    header,
+    footer,
+    form,
+    .caseTools,
+    .caseCounts,
+    .caseActions,
+    .caseHeading,
+    .caseFilter label
+  ) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trialCases :is(header, footer) {
+  padding: 13px 20px;
+  flex: none;
+  background: #1b2330;
+}
+.trialCases footer {
+  margin: 0;
+  border-top: 1px solid var(--edge);
+  justify-content: flex-start;
+}
+.trialCases :is(header, .caseHeading) {
+  flex-wrap: nowrap;
+}
+.trialCases h2 {
+  font-size: 19px;
+}
+.trialCases h3 {
+  font-size: 17px;
+  flex: 1;
+  min-width: 0;
+}
+.trialCases small {
+  display: block;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+.trialCases button {
+  font-size: 14px;
+  min-height: 37px;
+  padding: 6px 12px;
+  gap: 6px;
+}
+.trialCases button svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.trialCases :is(header, .caseHeading) button {
+  background: none;
+  padding: 6px;
+  min-width: 35px;
+  border-color: transparent;
+}
+.trialCases header > svg,
+.caseEmpty svg {
+  color: var(--gold);
+}
+.trialCases header small {
+  max-width: 25%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trialCases .caseScroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 18px;
+}
+.trialCases .caseIntro {
+  background: #1e2b3b;
+  border: 1px solid #354c66;
+  border-radius: 10px;
+  padding: 12px 15px;
+}
+.trialCases p {
+  color: var(--dim);
+  line-height: 1.7;
+}
+.trialCases form {
+  margin-top: 10px;
+}
+.trialCases form label {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1;
+  font-weight: 500;
+  min-width: 0;
+}
+.trialCases input:not([hidden]) {
+  font-size: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  height: 38px;
+  flex: 1 1 130px;
+}
+.trialCases .caseIntro small {
+  margin-top: 5px;
+}
+.trialCases .caseWarn {
+  color: #ffb78e;
+  flex-basis: 100%;
+}
+.trialCases .caseNotice {
+  color: #95dec6;
+}
+.trialCases .caseScroll > p {
+  margin-bottom: 12px;
+}
+.trialCases .caseTools {
+  margin: 15px 0;
+  gap: 16px;
+}
+.trialCases .caseCounts {
+  gap: 8px 16px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.trialCases .caseCounts b {
+  color: #f1f5fc;
+}
+.trialCases [data-state="一致"] {
+  color: #8de2c5;
+}
+.trialCases [data-state="变化"] {
+  color: #efc377;
+}
+.trialCases [data-state="中断"] {
+  color: #ffac93;
+}
+.trialCases [data-state="未复测"] {
+  color: var(--dim);
+}
+.trialCases .caseColumns {
+  display: grid;
+  grid-template-columns: minmax(260px, 35%) minmax(0, 1fr);
+  gap: 12px;
+  min-height: min(335px, 40vh);
+}
+.trialCases :is(aside, article) {
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: #101720;
+  padding: 13px;
+}
+.trialCases article {
+  background: #192230;
+  padding: 15px 18px;
+  overflow: auto;
+  max-height: 50vh;
+}
+.trialCases aside {
+  display: flex;
+  flex-direction: column;
+  max-height: 50vh;
+}
+.trialCases .caseFilter {
+  flex: none;
+}
+.trialCases .caseFilter label {
+  margin: 8px 3px;
+  font-size: 13px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.trialCases .caseFilter input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--gold);
+}
+.trialCases .caseList {
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+  padding: 3px;
+}
+.trialCases .caseList button {
+  display: grid;
+  text-align: left;
+  width: 100%;
+  padding: 10px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  background: #1c2634;
+  border: 1px solid transparent;
+}
+.trialCases .caseList button[aria-pressed="true"] {
+  background: #2e2b28;
+  border-color: #bb9654;
+}
+.trialCases .caseList button:hover {
+  border-color: var(--gold);
+}
+.trialCases .caseList span {
+  font-size: 12px;
+}
+.trialCases .caseList small {
+  grid-column: 1/-1;
+  font-weight: 400;
+}
+.trialCases .caseActions {
+  margin: 12px 0;
+  gap: 6px;
+}
+.trialCases .caseActions button:first-child {
+  color: var(--gold);
+}
+.trialCases .caseReview {
+  margin: 14px 0;
+  border-radius: 8px;
+  background: #101925;
+  padding: 10px 12px;
+  border-left: 3px solid currentColor;
+}
+.trialCases .caseReview table {
+  width: 100%;
+  table-layout: fixed;
+  color: #eef2f8;
+  font-size: 14px;
+  text-align: left;
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+.trialCases .caseReview :is(th, td) {
+  vertical-align: top;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--edge);
+  white-space: pre-wrap;
+}
+.trialCases .caseReview :is(th, td:nth-child(2)) {
+  color: var(--dim);
+  font-weight: 400;
+}
+.trialCases .caseReview td:last-child {
+  color: var(--gold);
+}
+.trialCases details {
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.trialCases summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.trialCases ol {
+  padding: 8px 0 0 25px;
+}
+.trialCases li {
+  margin-bottom: 6px;
+}
+.trialCases li svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  color: var(--dim);
+  margin: 0 7px;
+}
+.trialCases dl > div {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+}
+.trialCases dd {
+  white-space: pre-wrap;
+  text-align: right;
+}
+.caseEmpty {
+  text-align: center;
+  max-width: 450px;
+  margin: 35px auto;
+}
+.caseEmpty h3 {
+  margin: 8px 0;
+}
+.caseEmpty svg {
+  width: 34px;
+  height: 34px;
+}
+.trialCases .caseReturn {
+  display: none;
+}
+@media (max-width: 730px) {
+  .trialCases .caseReturn {
+    display: flex;
+    padding: 0 4px;
+    color: var(--dim);
+    border: 0;
+    background: none;
+  }
+  .trialCases :is(header, footer) {
+    padding: 9px 12px;
+    gap: 4px;
+  }
+  .trialCases .caseScroll {
+    padding: 10px;
+  }
+  .trialCases .caseIntro {
+    padding: 10px;
+  }
+  .trialCases .caseIntro form label {
+    flex-basis: 100%;
+    gap: 5px;
+  }
+  .trialCases .caseIntro form input {
+    flex-basis: 100%;
+  }
+  .trialCases .caseTools {
+    gap: 9px;
+  }
+  .trialCases .caseCounts {
+    font-size: 13px;
+    gap: 6px 10px;
+  }
+  .trialCases .caseColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trialCases aside {
+    max-height: 265px;
+  }
+  .trialCases article {
+    overflow: visible;
+    max-height: none;
+    padding: 11px;
+  }
+  .trialCases button {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .trialCases footer .space {
+    display: none;
+  }
+  .trialCases footer button {
+    flex: 1;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 465px) {
+  .trialCases footer button svg,
+  .trialCases header small {
+    display: none;
+  }
+}
+@media (max-height: 520px) {
+  .trialCases[open] {
+    overflow: auto;
+  }
+  .trialCases .caseScroll {
+    overflow: visible;
+  }
+  .trialCases article,
+  .trialCases aside {
+    max-height: none;
+  }
+  .trialCases .caseList {
+    max-height: 235px;
+  }
+}

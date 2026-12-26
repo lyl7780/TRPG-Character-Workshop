@@ -24,7 +24,7 @@ type Step = {
     id: string;
     target: string;
     record?: string;
-    pair?: (string | undefined)[];
+    pair?: (string | undefined | null)[];
     count: number;
   }[];
   mode: TestMode;
@@ -38,8 +38,13 @@ export type Trial = {
 export type Sample = {
   trial: Trial;
   cardData?: string;
-  labels: Map<string, string>;
-  costs: ReturnType<typeof costs>;
+  recording: Recording;
+};
+type Reading = { key: string; label: string; value: string | number };
+export type Recording = Pick<Trial, "steps" | "mode" | "pending"> & {
+  node: string;
+  finished: boolean;
+  expected: Reading[];
 };
 export type Difference = {
   label: string;
@@ -192,11 +197,25 @@ function apply(
     ...(weighted ? { weighted: true as const } : {}),
   };
   if (repeat) {
-    if (JSON.stringify(repeat.hand) !== JSON.stringify(hand))
+    if (
+      repeat.hand?.weighted !== hand?.weighted ||
+      repeat.hand?.round !== hand?.round ||
+      JSON.stringify(repeat.hand?.rows) !== JSON.stringify(hand?.rows)
+    )
       throw Error("抽牌轮次或对应记录已变化，请重新抽取");
     if (
       repeat.draws.length !== draws.length ||
-      JSON.stringify(groups) !== JSON.stringify(repeat.groups)
+      groups.length !== repeat.groups.length ||
+      groups.some((g, i) => {
+        const old = repeat.groups[i];
+        return (
+          g.id !== old.id ||
+          g.target !== old.target ||
+          g.record !== old.record ||
+          g.count !== old.count ||
+          JSON.stringify(g.pair) !== JSON.stringify(old.pair)
+        );
+      })
     )
       throw Error("掷骰项、顺序或骰子数量已变化");
     if (JSON.stringify(path) !== JSON.stringify(repeat.path))
@@ -290,35 +309,51 @@ export function previewDraft(d: Definition, sample?: Sample) {
     : undefined;
 }
 export function remember(mod: Mod, trial: Trial): Sample {
-  const complete = mod.flows.nodes.some(
-    (n) => n.type === "end" && n.id === trial.draft.node,
-  );
+  const recording = recordTrial(mod, trial);
   return {
     trial,
-    labels: labels(mod, trial),
-    costs: costs(mod, trial),
-    ...(complete ? { cardData: cardData(mod) } : {}),
+    recording,
+    ...(recording.finished ? { cardData: cardData(mod) } : {}),
   };
 }
-function compare(mod: Mod, sample: Sample, trial: Trial) {
-  const current = labels(mod, trial);
-  const before = sample.trial.draft.snapshot.values;
-  const after = trial.draft.snapshot.values;
-  const differences: Difference[] = [];
-  for (const id of new Set([...sample.labels.keys(), ...current.keys()])) {
-    const a = Object.hasOwn(before, id) ? before[id] : undefined;
-    const b = Object.hasOwn(after, id) ? after[id] : undefined;
-    if (a !== b)
-      differences.push({
-        label: current.get(id) ?? sample.labels.get(id)!,
-        before: a,
-        after: b,
-      });
+// A saved case is a recipe plus observations. It never contains a reusable
+// draft, the test character's action receipts, MOD files or a PDF.
+function readings(mod: Mod, trial: Trial) {
+  const items: Reading[] = [];
+  const { values } = trial.draft.snapshot;
+  for (const [id, label] of labels(mod, trial)) {
+    if (Object.hasOwn(values, id))
+      items.push({ key: "value:" + id, label, value: values[id] });
   }
-  const amounts = costs(mod, trial);
-  for (const key of new Set([...sample.costs.keys(), ...amounts.keys()])) {
-    const a = sample.costs.get(key),
-      b = amounts.get(key);
+  for (const [id, amount] of costs(mod, trial))
+    items.push({ key: "pool:" + id, ...amount });
+  return items;
+}
+const finished = (mod: Mod, node: string) =>
+  mod.flows.nodes.some((n) => n.id === node && n.type === "end");
+export function recordTrial(mod: Mod, trial: Trial): Recording {
+  const {
+    steps,
+    mode,
+    pending,
+    draft: { node },
+  } = trial;
+  return {
+    steps,
+    mode,
+    pending,
+    node,
+    finished: finished(mod, node),
+    expected: readings(mod, trial),
+  };
+}
+function compare(mod: Mod, recording: Recording, trial: Trial) {
+  const before = new Map(recording.expected.map((r) => [r.key, r]));
+  const after = new Map(readings(mod, trial).map((r) => [r.key, r]));
+  const differences: Difference[] = [];
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    const a = before.get(key),
+      b = after.get(key);
     if (a?.value !== b?.value)
       differences.push({
         label: b?.label ?? a!.label,
@@ -332,8 +367,11 @@ export type Replay = { trial: Trial; issue: string; differences: Difference[] };
 
 // Rebuild under the edited rules. Never copy a character snapshot or inject
 // the recorded total. Use each real die again and recalculate every effect.
-export function replay(mod: Mod, sample: Sample): Replay {
-  const { steps, mode, pending } = sample.trial;
+export function* replaySteps(
+  mod: Mod,
+  recording: Recording,
+): Generator<void, Replay> {
+  const { steps, mode, pending } = recording;
   let trial: Trial = { ...newTrial(mod), mode, pending };
   for (const [i, step] of steps.entries()) {
     try {
@@ -346,6 +384,7 @@ export function replay(mod: Mod, sample: Sample): Replay {
         },
         step,
       );
+      yield;
     } catch (e) {
       return {
         trial: { ...trial, pending: rewind(steps.slice(i), pending) },
@@ -354,5 +393,16 @@ export function replay(mod: Mod, sample: Sample): Replay {
       };
     }
   }
-  return { trial, issue: "", differences: compare(mod, sample, trial) };
+  if (
+    trial.draft.node !== recording.node ||
+    finished(mod, trial.draft.node) !== recording.finished
+  )
+    return { trial, issue: "复测终点已变化，请核对流程。", differences: [] };
+  return { trial, issue: "", differences: compare(mod, recording, trial) };
+}
+export function replay(mod: Mod, sample: Sample): Replay {
+  const sequence = replaySteps(mod, sample.recording);
+  let cursor = sequence.next();
+  while (!cursor.done) cursor = sequence.next();
+  return cursor.value;
 }

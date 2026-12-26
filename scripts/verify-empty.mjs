@@ -136,7 +136,7 @@ try {
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, character card, final checks, branching, spotlight, dice lookup, multi-source budgets, joint purchases, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial, version comparison, export and blank project",
+    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, character card, final checks, branching, spotlight, dice lookup, multi-source budgets, joint purchases, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial, version comparison, export and blank project",
   );
 } finally {
   await browser?.close();

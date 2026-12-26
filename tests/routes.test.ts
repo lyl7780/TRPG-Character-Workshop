@@ -146,7 +146,11 @@ it("switches, rejoins and returns to the active arm, retains locked rolls and su
   expect(switched.draft.snapshot.values).not.toHaveProperty("channel");
   expect(switched.draft.rolls).toEqual(onRiver.draft.rolls);
   expect(switched.draft.ledger).toEqual({ rowBoat: 2 });
-  expect(remember(mod, switched).costs.size).toBe(0);
+  expect(
+    remember(mod, switched).recording.expected.filter((r) =>
+      r.key.startsWith("pool:"),
+    ),
+  ).toEqual([]);
   expect(switched.pending).toBe("");
   verifyCharacter(mod, switched.draft, true);
   const restored = unpackCharacter(packCharacter(switched.draft, true, bytes));

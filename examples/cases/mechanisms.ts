@@ -1,0 +1,348 @@
+import type { Mod } from "../../src/contracts";
+import { selection } from "../../src/data";
+import type { Action } from "../../src/engine";
+import { verifyCharacter } from "../../src/backup";
+import { starterProject, starters } from "../../src/studio/start";
+import { compile, type Project, requireSpec } from "../../src/studio/project";
+import { act, newTrial, type Trial } from "../../src/studio/trial";
+import {
+  capture,
+  classify,
+  playSuite,
+  type TrialCase,
+  type Verdict,
+} from "../../src/studio/trialCases";
+
+const starter = (name: string) =>
+  starterProject(starters.find((s) => s.name === name)!);
+const next: Action = { action: "exit", payload: { port: "confirm" } };
+const back: Action = { action: "exit", payload: { port: "back" } };
+const text = (target: string, value: string): Action => ({
+  action: "input.set",
+  payload: { target, value },
+});
+const pick = (target: string, value: string): Action => ({
+  action: "choice.set",
+  payload: { target, value },
+});
+const pay = (target: string, amount: number, pool = "study"): Action => ({
+  action: "allocation.set",
+  payload: { target, amount, pool },
+});
+const roll: Action = { action: "roll.page", payload: {} };
+const deal = (target: string, again = false): Action => ({
+  action: again ? "deck.redraw" : "deck.draw",
+  payload: { target },
+});
+const reroll: Action = { action: "reroll", payload: { target: "pairTotal" } };
+type Route = {
+  name: string;
+  input: string;
+  actions: Action[];
+  expect: Record<string, number | string | undefined>;
+  after: "一致" | "变化" | "中断";
+};
+type Exercise = {
+  key: string;
+  name: string;
+  change: string;
+  project: Project;
+  routes: Route[];
+  revise: (project: Project) => void;
+};
+function paths(): Exercise {
+  const project = starter("条件分支");
+  project.def.rules.roll.expression = "1d100";
+  const mountain = [
+    pick("path", "hill"),
+    next,
+    text("hillNote", "松径"),
+    pick("tools", "rope"),
+    roll,
+  ];
+  const water = [
+    pick("path", "river"),
+    next,
+    text("channel", "浅渡"),
+    roll,
+    pay("rowBoat", 2, "riverPool"),
+  ];
+  return {
+    key: "paths",
+    name: "百分骰与换路",
+    project,
+    change:
+      "山路的百分骰改为二十面骰。含山路掷骰的案例应停在掷骰前，纯水路仍一致。",
+    routes: [
+      {
+        name: "山路 · 百分骰",
+        input: "76",
+        actions: [...mountain, next, next],
+        expect: { hillDie: 76, climb: 79 },
+        after: "中断",
+      },
+      {
+        name: "水路 · 用完训练点",
+        input: "6",
+        actions: [...water, next, next],
+        expect: { waterDie: 6, rowBoat: 9 },
+        after: "一致",
+      },
+      {
+        name: "先涉水再转山路",
+        input: "6 76",
+        actions: [...water, back, ...mountain, next, next],
+        expect: { hillDie: 76, climb: 79, waterDie: undefined, rowBoat: 1 },
+        after: "中断",
+      },
+    ],
+    revise: (p) => {
+      p.def.rules.roll.expression = "1d20";
+    },
+  };
+}
+function buying(): Exercise {
+  const project = starter("分段购点");
+  project.def.rules.roll.expression = "(2d6+6)*5";
+  const start = [pick("role", "reader"), roll, next, pay("search", 4)];
+  return {
+    key: "purchase",
+    name: "分段购点与退款",
+    project,
+    change:
+      "调查花费满 6 点的专精加值由 1 改为 2。达到门槛的路线改变，退款后低于门槛的路线不受影响。",
+    routes: [
+      {
+        name: "保留专精",
+        input: "4 3",
+        actions: [...start, pay("note", 2), next],
+        expect: { inspiration: 65, search: 7, note: 3 },
+        after: "变化",
+      },
+      {
+        name: "跨档退款再投入",
+        input: "4 3",
+        actions: [...start, pay("search", 2), pay("note", 4), next],
+        expect: { inspiration: 65, search: 4, note: 5 },
+        after: "一致",
+      },
+    ],
+    revise: (p) => {
+      p.def.rules.modifiers![0].amount = "2";
+      p.def.tables.collections!.find(
+        (t) => t.id === "studies",
+      )!.rows[0].description = "调查花费满 6 点，额外加 2。";
+    },
+  };
+}
+function learning(): Exercise {
+  const project = starter("前置条件");
+  const start = [pick("basics", "trace"), pick("basics", "rope"), next];
+  const advanced = [pick("advanced", "circle"), pick("advanced", "night")];
+  return {
+    key: "learning",
+    name: "前置条件与重选",
+    project,
+    change:
+      "合围改为需要寻迹和听风。旧的合围路线中断，未选合围的路线仍可完成。",
+    routes: [
+      {
+        name: "两项前置同时满足",
+        input: "",
+        actions: [...start, ...advanced, next, next],
+        expect: { move: 3, sense: 2 },
+        after: "中断",
+      },
+      {
+        name: "撤回基础后重选",
+        input: "",
+        actions: [
+          ...start,
+          pick("advanced", "climb"),
+          pick("advanced", "night"),
+          back,
+          pick("basics", "rope"),
+          pick("basics", "wind"),
+          next,
+          {
+            action: "choice.clear",
+            payload: { target: "advanced", pausedOnly: true },
+          },
+          pick("advanced", "thunder"),
+          next,
+          next,
+        ],
+        expect: { move: 1, sense: 4 },
+        after: "一致",
+      },
+    ],
+    revise: (p) => {
+      selection(p.def, "advanced")!.prerequisites![0].options = [
+        "trace",
+        "wind",
+      ];
+    },
+  };
+}
+function pairs(): Exercise {
+  const project = starter("标签双骰"),
+    d = project.def,
+    beach = starter("加权抽取").def;
+  d.tables.collections!.push(...beach.tables.collections!);
+  d.model.fields.push(...beach.model.fields.filter((f) => f.id !== "name"));
+  d.rules.effects.push(...beach.rules.effects);
+  d.pages[0].components.push(
+    { type: "choice", bind: "first" },
+    { type: "choice", bind: "second" },
+  );
+  d.model.sheet!.sections.push(
+    ...beach.model.sheet!.sections.filter((s) => s.id !== "title"),
+  );
+  requireSpec(d, "0.2.18");
+  return {
+    key: "tides",
+    name: "标签双骰与加权抽牌",
+    project,
+    change: "两枚骰相等时的专注加值提高 1 点。比较结果和抽牌序列保持不变。",
+    routes: [
+      {
+        name: "同点 · 拾完最后一张",
+        input: "7 7 6 6",
+        actions: [roll, deal("first"), deal("second"), next, next],
+        expect: { pairTotal: 14, dawn: 7, dusk: 7, focus: 3, points: 8 },
+        after: "变化",
+      },
+      {
+        name: "重掷后弃置整手",
+        input: "2 4 10 5 6 6",
+        actions: [
+          roll,
+          reroll,
+          deal("first"),
+          deal("first", true),
+          deal("second"),
+          next,
+          next,
+        ],
+        expect: {
+          pairTotal: 15,
+          dawn: 10,
+          dusk: 5,
+          focus: 2,
+          points: 1,
+          second: undefined,
+        },
+        after: "一致",
+      },
+    ],
+    revise: (p) => {
+      p.def.rules.effects.find((e) => e.source === "balance")!.add = 3;
+    },
+  };
+}
+function empty(): Exercise {
+  const project = starter("无放回抽取");
+  const tail = [next, deal("cache"), next, next, next];
+  return {
+    key: "restock",
+    name: "空堆与补给分支",
+    project,
+    change:
+      "驿站若遇到空堆就洗回。原空堆路线需要额外随机位置，复测必须中断。其余路线仍一致。",
+    routes: [
+      {
+        name: "驿站仍有余牌",
+        input: "1 1 1",
+        actions: [deal("kit"), ...tail],
+        expect: { load: 10 },
+        after: "一致",
+      },
+      {
+        name: "重抽后驿站为空",
+        input: "1 1 1",
+        actions: [deal("kit"), deal("kit", true), ...tail],
+        expect: { load: 7, cache: undefined },
+        after: "中断",
+      },
+    ],
+    revise: (p) => {
+      selection(p.def, "cache")!.deck!.empty = "shuffle";
+    },
+  };
+}
+export const exercises = [paths, buying, learning, pairs, empty];
+
+function record(mod: Mod, route: Route) {
+  let trial: Trial = { ...newTrial(mod), mode: "fixed", pending: route.input };
+  for (const action of [text("name", "青屿"), ...route.actions])
+    trial = act(mod, trial, action, () => {
+      throw Error("练习不应额外取随机数");
+    });
+  verifyCharacter(mod, trial.draft, true);
+  if (trial.pending) throw Error(route.name + " · 还有未使用的固定输入");
+  for (const [key, value] of Object.entries(route.expect)) {
+    if (trial.draft.snapshot.values[key] !== value)
+      throw Error(
+        route.name +
+          " · " +
+          key +
+          " 实际得到 " +
+          trial.draft.snapshot.values[key] +
+          "，预期 " +
+          value,
+      );
+  }
+  return capture(mod, trial, route.name);
+}
+export async function checkExercise(
+  mod: Mod,
+  items: TrialCase[],
+  expected: string[],
+) {
+  const reports: Verdict[] = [];
+  await playSuite(mod, items, new AbortController().signal, (_case, value) =>
+    reports.push(value),
+  );
+  if (reports.length !== expected.length) throw Error("案例数量不符");
+  for (const [i, r] of reports.entries()) {
+    if (classify(r) !== expected[i])
+      throw Error(
+        items[i].name +
+          " · 预期" +
+          expected[i] +
+          "，实际" +
+          classify(r) +
+          " " +
+          r.issue,
+      );
+  }
+  return reports;
+}
+export async function makeExercise(create: (typeof exercises)[number]) {
+  const { key, name, change, project, routes, revise } = create();
+  Object.assign(project.def.manifest, {
+    name: "练习 · " + name,
+    id: "tcw.exercises." + key,
+    license: "Apache-2.0",
+    description: "原创机制复测练习 · " + name,
+  });
+  const base = (await compile(project)).mod;
+  const items = routes.map((r) => record(base, r));
+  const revised = structuredClone(project);
+  revised.def.manifest.version = "1.0.1";
+  revised.def.manifest.name += " · 修订";
+  revised.def.manifest.description = change;
+  revise(revised);
+  const revisedMod = (await compile(revised)).mod;
+  const before = await checkExercise(
+    base,
+    items,
+    routes.map(() => "一致"),
+  );
+  const after = await checkExercise(
+    revisedMod,
+    items,
+    routes.map((r) => r.after),
+  );
+  return { key, name, change, project, revised, items, before, after };
+}
