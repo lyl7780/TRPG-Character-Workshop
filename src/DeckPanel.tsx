@@ -1,47 +1,69 @@
 import { useState } from "react";
-import { Layers, RotateCcw } from "lucide-react";
+import { ArrowLeftRight, Layers, RotateCcw } from "lucide-react";
 import { deckFields, deckStatus } from "./deck";
 import { cellText, sourceTable, type Selection, type Table } from "./data";
 import type { Action } from "./engine";
-import type { CardDraw } from "./contracts";
+import type { DeckRule } from "./contracts";
 import type { Workspace } from "./storage";
 import "./deck.css";
 
-function HandHistory({
-  attempts,
-  table,
-}: {
-  attempts: CardDraw[];
-  table: Table;
-}) {
+type Status = ReturnType<typeof deckStatus>;
+function HandHistory({ status, table }: { status: Status; table: Table }) {
+  const { attempts, automatic } = status;
   if (!attempts.length) return null;
   const names = new Map(table.rows.map((row) => [row.id, row.name]));
   return (
     <details className="handHistory">
       <summary>查看抽牌明细 · {attempts.length} 次</summary>
-      {attempts.map((item, i) => (
-        <div key={item.revision}>
-          <small>
-            第 {item.round} 轮 · {i ? "重抽 " + i : "首次抽取"} ·{" "}
-            {i !== attempts.length - 1
-              ? "已弃置"
-              : item.rows.length
-                ? "采用"
-                : "空堆"}
-          </small>
-          <div>
-            {item.rows.map((id) => names.get(id)).join("、") || "未抽到记录"}
-          </div>
-          {item.tickets && item.rows.length > 0 && (
+      {attempts.map((item, i) => {
+        const slot = item.replaced
+          ? (attempts[i - 1]?.rows.indexOf(item.replaced) ?? -1)
+          : -1;
+        const following = attempts[i + 1];
+        const result = following
+          ? following.replaced
+            ? "换牌前"
+            : "已弃置"
+          : item.rows.length
+            ? "采用"
+            : "空堆";
+        return (
+          <div key={item.revision}>
             <small>
-              权重位置 ·{" "}
-              {item.rows
-                .map((_, index) => item.tickets![index] ?? "自动")
-                .join("、")}
+              第 {item.round} 轮 ·{" "}
+              {item.replaced ? "单张换牌" : i ? "重抽 " + i : "首次抽取"} ·{" "}
+              {result}
             </small>
-          )}
-        </div>
-      ))}
+            {item.replaced && slot >= 0 && (
+              <small>
+                第 {slot + 1} 张 · {names.get(item.replaced)} →{" "}
+                {names.get(item.rows[slot])}
+              </small>
+            )}
+            <div>
+              {item.rows.map((id) => names.get(id)).join("、") || "未抽到记录"}
+            </div>
+            {item.replaced ? (
+              <small>
+                {item.tickets ? "补牌权重位置" : "补牌位置"} ·{" "}
+                {automatic.has(item.revision)
+                  ? "自动"
+                  : (item.tickets ?? item.positions)[0]}
+              </small>
+            ) : (
+              item.tickets &&
+              item.rows.length > 0 && (
+                <small>
+                  权重位置 ·{" "}
+                  {item.rows
+                    .map((_, index) => item.tickets![index] ?? "自动")
+                    .join("、")}
+                </small>
+              )
+            )}
+          </div>
+        );
+      })}
     </details>
   );
 }
@@ -67,11 +89,51 @@ export function DeckOverview({ ws }: { ws: Workspace }) {
               {status.round} 轮剩 {status.remaining} 张
               {!status.current && " · 未抽取"}
             </small>
-            <HandHistory attempts={status.attempts} table={table} />
+            <HandHistory status={status} table={table} />
           </div>
         );
       })}
     </div>
+  );
+}
+
+function startHint(deck: DeckRule, status: Status, editing: boolean) {
+  const { next, available } = status;
+  if (!next.size) return "本项不会获得任何牌。确认后可继续。";
+  const shuffle = next.shuffle ? "上一轮的牌可能再次出现。" : "";
+  if (editing) return shuffle + "正式角色编辑中，抽取后锁定。";
+  if (!deck.redraws) return shuffle + "抽取后锁定，本项不能重抽。";
+  if (!available) return shuffle + "本次会取完余牌，抽空后不能重抽。";
+  if (deck.redrawMode === "single")
+    return shuffle + "可从本轮余牌中单张换牌，最多 " + available + " 次。";
+  if (deck.redrawMode && next.stock.remaining.length === next.size)
+    return shuffle + "本次取完余牌，只能整手重抽，最多 " + available + " 次。";
+  if (deck.redrawMode === "either")
+    return (
+      shuffle +
+      "单张换牌和整手重抽共用机会，最多 " +
+      available +
+      " 次。单张换牌须有本轮余牌。"
+    );
+  return shuffle + "最多可整手重抽 " + available + " 次，原手牌将弃置。";
+}
+function retryHint(deck: DeckRule, status: Status, editing: boolean) {
+  const { retries, available, swapIssue, next } = status;
+  if (editing) return "正式角色的抽牌结果已锁定";
+  if (!retries) return deck.redraws ? "重抽次数已用完" : "本项已锁定";
+  if (!available) return deck.redrawMode ? swapIssue : "牌堆已空，保留当前手牌";
+  if (deck.redrawMode && !swapIssue) {
+    const label =
+      deck.redrawMode === "single" ? "还可单张换牌 " : "换牌或重抽还可用 ";
+    return label + available + " 次";
+  }
+  const reason = deck.redrawMode ? swapIssue + " · " : "";
+  return (
+    reason +
+    "还可重抽 " +
+    available +
+    " 次" +
+    (next.shuffle ? " · 重抽会洗回全部牌" : "")
   );
 }
 
@@ -87,23 +149,37 @@ export function DeckPanel({
   locked: boolean;
 }) {
   const { draft, mod } = ws;
-  const [asked, request] = useState<number>();
-  const confirming = asked === draft.revision;
-  const { attempts, current, remaining, round, retries, next, capacity, log } =
-    deckStatus(mod, field, draft);
+  const [asked, request] = useState<{
+    draftId: string;
+    revision: number;
+    row?: string;
+  }>();
+  const confirming =
+    asked?.draftId === draft.draftId && asked.revision === draft.revision
+      ? asked
+      : undefined;
+  const confirm = (row?: string) =>
+    request({ draftId: draft.draftId, revision: draft.revision, row });
+  const status = deckStatus(mod, field, draft);
+  const {
+    attempts,
+    current,
+    remaining,
+    round,
+    available,
+    next,
+    capacity,
+    log,
+    swapIssue,
+  } = status;
   const table = sourceTable(mod, field.id)!,
     deck = field.deck!;
   const active = new Map(table.rows.map((row) => [row.id, row]));
   const count = field.maxSelections ?? 1;
-  const possibleRetries = ws.editToken
-    ? 0
-    : Math.min(
-        current ? retries : (deck.redraws ?? 0),
-        deck.empty === "shuffle"
-          ? Infinity
-          : Math.max(0, Math.ceil(remaining / count) - (current ? 0 : 1)),
-      );
-  const redrawing = !!current && possibleRetries > 0;
+  const editing = !!ws.editToken;
+  const canRetry = !editing && !!current && available > 0;
+  const redrawing = canRetry && deck.redrawMode !== "single";
+  const canSwap = canRetry && !swapIssue;
   const draw = (again = false) => {
     request(undefined);
     send({
@@ -117,7 +193,17 @@ export function DeckPanel({
       ? "抽取 " + next.size + " 张"
       : "确认空堆";
   return (
-    <section className="deckPanel" role="group" aria-label={field.label}>
+    <section
+      className="deckPanel"
+      role="group"
+      aria-label={field.label}
+      onKeyDown={(e) => {
+        if (confirming && e.key === "Escape") {
+          e.stopPropagation();
+          request(undefined);
+        }
+      }}
+    >
       <div className="deckHeading">
         <div className="deckTitle">
           <Layers size={18} />
@@ -155,20 +241,7 @@ export function DeckPanel({
                     ? "余牌不足 " + count + " 张，将取完余牌"
                     : "每次抽取 " + count + " 张"}
             </b>
-            <small>
-              {!next.size
-                ? "本项不会获得任何牌。确认后可继续。"
-                : (next.shuffle ? "上一轮的牌可能再次出现。" : "") +
-                  (possibleRetries
-                    ? "最多可整手重抽 " +
-                      possibleRetries +
-                      " 次，原手牌将弃置。"
-                    : ws.editToken
-                      ? "正式角色编辑中，抽取后锁定。"
-                      : deck.redraws
-                        ? "本次会取完余牌，抽空后不能重抽。"
-                        : "抽取后锁定，本项不能重抽。")}
-            </small>
+            <small>{startHint(deck, status, editing)}</small>
           </div>
           <button className="primary" disabled={locked} onClick={() => draw()}>
             {target}
@@ -202,6 +275,44 @@ export function DeckPanel({
                         ))}
                       </dl>
                     )}
+                    {canSwap &&
+                      (confirming?.row === id ? (
+                        <div
+                          className="deckConfirm swapConfirm"
+                          role="group"
+                          aria-label={"确认换掉第 " + (i + 1) + " 张"}
+                        >
+                          <p>用 1 次机会换掉「{row.name}」，其余牌不动。</p>
+                          <button autoFocus onClick={() => request(undefined)}>
+                            保留这张
+                          </button>
+                          <button
+                            className="primary"
+                            disabled={locked}
+                            onClick={() => {
+                              request(undefined);
+                              send({
+                                action: "deck.swap",
+                                payload: { target: field.id, row: id },
+                              });
+                            }}
+                          >
+                            确认换牌
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          className="swapCard"
+                          disabled={locked || !!confirming}
+                          aria-label={
+                            "换掉这张 · 第 " + (i + 1) + " 张 · " + row.name
+                          }
+                          onClick={() => confirm(id)}
+                        >
+                          <ArrowLeftRight size={15} />
+                          换掉这张
+                        </button>
+                      ))}
                   </article>
                 );
               })}
@@ -211,32 +322,16 @@ export function DeckPanel({
           )}
           {!!current.rows.length && (
             <div className="deckFoot">
-              <small>
-                {ws.editToken
-                  ? "正式角色的抽牌结果已锁定"
-                  : retries > 0
-                    ? next.size
-                      ? "还可重抽 " +
-                        possibleRetries +
-                        " 次" +
-                        (next.shuffle ? " · 重抽会洗回全部牌" : "")
-                      : "牌堆已空，保留当前手牌"
-                    : deck.redraws
-                      ? "重抽次数已用完"
-                      : "本项已锁定"}
-              </small>
+              <small>{retryHint(deck, status, editing)}</small>
               {redrawing && !confirming && (
-                <button
-                  disabled={locked}
-                  onClick={() => request(draft.revision)}
-                >
+                <button disabled={locked} onClick={() => confirm()}>
                   <RotateCcw size={15} />
-                  重抽
+                  {deck.redrawMode ? "整手重抽" : "重抽"}
                 </button>
               )}
             </div>
           )}
-          {redrawing && confirming && (
+          {redrawing && confirming && !confirming.row && (
             <div
               className="deckConfirm"
               role="group"
@@ -248,7 +343,9 @@ export function DeckPanel({
                 张。原手牌的效果将撤销。
                 {next.shuffle && "可能再次抽到上一轮的牌。"}
               </p>
-              <button onClick={() => request(undefined)}>保留手牌</button>
+              <button autoFocus onClick={() => request(undefined)}>
+                保留手牌
+              </button>
               <button
                 className="primary"
                 disabled={locked}
@@ -265,7 +362,7 @@ export function DeckPanel({
           其他步骤也用过此牌堆，返回上一步不会退还已抽的牌。
         </small>
       )}
-      <HandHistory attempts={attempts} table={table} />
+      <HandHistory status={status} table={table} />
     </section>
   );
 }

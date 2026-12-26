@@ -81,6 +81,9 @@ function DeckEditor({
   );
   const [count, size] = useState(String(field?.maxSelections ?? 1));
   const [redraws, allow] = useState(String(field?.deck?.redraws ?? 0));
+  const [mode, setMode] = useState<DeckRule["redrawMode"]>(
+    field?.deck?.redrawMode,
+  );
   const [required, requireField] = useState(field?.required ?? true);
   const [scope, share] = useState<DeckRule["scope"]>(
     field?.deck?.scope ?? "table",
@@ -126,6 +129,7 @@ function DeckEditor({
     required,
     count: Number(count),
     redraws: redraws === "" ? NaN : Number(redraws),
+    redrawMode: mode,
   };
   const issue = deckSetupIssue(d, config);
   function apply() {
@@ -263,7 +267,11 @@ function DeckEditor({
             />
           </label>
           <label>
-            允许整手重抽次数
+            {mode === "either"
+              ? "共用重抽次数"
+              : mode === "single"
+                ? "允许单张换牌次数"
+                : "允许整手重抽次数"}
             <input
               type="number"
               value={redraws}
@@ -273,9 +281,25 @@ function DeckEditor({
             />
           </label>
         </div>
+        <label>
+          重抽方式
+          <select
+            value={mode ?? "hand"}
+            onChange={(e) => {
+              const v = e.target.value;
+              setMode(v === "single" || v === "either" ? v : undefined);
+            }}
+          >
+            <option value="hand">整手重抽</option>
+            <option value="single">只换一张</option>
+            <option value="either">单张和整手都允许</option>
+          </select>
+        </label>
         <small>
-          重抽会弃置整手，撤销旧手牌的效果。0
-          表示不允许重抽。取牌时余量不足就只取剩余的牌。
+          {mode
+            ? "换一张时，玩家选择要换掉的牌，从本轮余牌中补一张，其他牌保留原位。单张换牌不会触发洗回。"
+            : "重抽会弃置整手，撤销旧手牌的效果。0 表示不允许重抽。取牌时余量不足就只取剩余的牌。"}
+          {mode === "either" && "两种操作共用次数，每次扣 1 次。"}
         </small>
         <div className="formPair">
           <label>
@@ -378,6 +402,11 @@ function DeckEditor({
                 />
                 同步修改另外 {peers.length} 个共用项的筛选列与权重列
               </label>
+            )}
+            {mode && configured && !pool.issue && (
+              <small>
+                试算时按取牌顺序点选初始手牌和补牌。在试跑中选择换掉哪一张。
+              </small>
             )}
             {configured && !pool.issue && (
               <DeckOdds

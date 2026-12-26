@@ -106,7 +106,9 @@ function apply(
 ): Trial {
   const { draft, steps, mode } = t;
   const dealing =
-    action.action === "deck.draw" || action.action === "deck.redraw";
+    action.action === "deck.draw" ||
+    action.action === "deck.redraw" ||
+    action.action === "deck.swap";
   const weighted =
     dealing && !!selection(mod, action.payload.target)?.deck?.weightColumn;
   const draws: Step["draws"] = [];

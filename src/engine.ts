@@ -9,7 +9,7 @@ import {
   type Picks,
 } from "./data";
 import type { Mod, Lock, Purchase, CardDraw } from "./contracts";
-import { deckStatus, drawHand, verifyDraws } from "./deck";
+import { deckStatus, drawHand, verifyDraws, type DeckAction } from "./deck";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
 import { hasSharedLedger } from "./settlement";
@@ -54,7 +54,7 @@ export type Action =
   | { action: "choice.clear"; payload: { target: string; pausedOnly?: true } }
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
-  | { action: "deck.draw" | "deck.redraw"; payload: { target: string } }
+  | DeckAction
   | { action: "edit.jump"; payload: { target: string } }
   | { action: "check.return"; payload: { target: string } }
   | {
@@ -735,10 +735,11 @@ export function dispatch(
       break;
     }
     case "deck.draw":
+    case "deck.swap":
     case "deck.redraw": {
       const { target } = req.payload;
       if (!allows("choice", target)) throw Error("CHOICE_INVALID");
-      drawHand(m, d, target, req.action === "deck.redraw", roll, editing);
+      drawHand(m, d, req, roll, editing);
       break;
     }
     case "roll.page": {

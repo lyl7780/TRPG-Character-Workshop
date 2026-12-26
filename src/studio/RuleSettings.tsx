@@ -211,7 +211,13 @@ export function ChoiceSettings({ p, change, id }: Props) {
                 {f.deck.scope === "table" ? "同表共用牌堆" : "本字段独立牌堆"} ·{" "}
                 {f.deck.empty === "stop" ? "抽空后停止" : "下次抽取时洗回"} ·{" "}
                 {f.deck.redraws
-                  ? "可重抽 " + f.deck.redraws + " 次"
+                  ? (f.deck.redrawMode === "single"
+                      ? "可单张换牌 "
+                      : f.deck.redrawMode === "either"
+                        ? "单张换牌与整手重抽共 "
+                        : "可重抽 ") +
+                    f.deck.redraws +
+                    " 次"
                   : "不能重抽"}
                 {f.deck.includeColumn && " · 已筛选"}
                 {f.deck.weightColumn && " · 按权重抽取"}

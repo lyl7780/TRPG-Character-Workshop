@@ -150,6 +150,38 @@
   margin: 8px 0 0;
   font-size: 13px;
 }
+.deckPanel .deckCard:has(.swapCard, .swapConfirm) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.deckPanel .deckCard:has(.swapConfirm) {
+  border-color: var(--gold);
+}
+.deckPanel .swapCard {
+  align-self: flex-start;
+  margin-top: 12px;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 13px;
+  color: #bce7df;
+  background: #1f3c43;
+  border-color: #426265;
+}
+.deckPanel .deckCard .swapConfirm {
+  padding: 10px;
+  margin: 10px 0 0;
+  gap: 8px;
+}
+.deckPanel .deckCard .swapConfirm button {
+  font-size: 13px;
+  min-width: 0;
+  padding: 6px;
+  flex: 1 1 78px;
+}
+.deckPanel .deckCard .swapConfirm p {
+  font-size: 13px;
+}
 .deckPanel .deckFoot small {
   flex: 1 1 145px;
 }

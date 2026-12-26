@@ -137,6 +137,9 @@ if deck.exists():
 weighted = Path('output/studio/weighted.pdf')
 if weighted.exists():
     verify(weighted, '海青', '海玻璃、琥珀', inspiration='8', observe='8', note='贝壳')
+swap = Path('output/studio/swap.pdf')
+if swap.exists():
+    verify(swap, '玉衡', '黑曜、白玉', inspiration='12', observe='12', note='青金', checked=False)
 
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.
@@ -200,3 +203,44 @@ if batch.exists():
                 normal = normal[value]
             assert normal.get_data(), key
     print(batch, 'batch mapping, mixed fields and shared appearances OK')
+
+# Both distributions of the gem worksheet have one widget per field.
+def verify_gems(path, name='', main='', accent='', shine='', selected=()):
+    pdf = PdfReader(path)
+    assert len(pdf.pages) == 1 and not pdf.attachments
+    fields = pdf.get_fields()
+    expected = {'character_name': name, 'main_gems': main, 'accent_gem': accent, 'shine': shine}
+    for kind in ('pair', 'accent'):
+        for gem in ('violet', 'moon', 'jade', 'lapis', 'obsidian'):
+            key = kind + '_' + gem
+            expected[key] = '/Yes' if key in selected else '/Off'
+    assert set(fields) == set(expected)
+    assert '宝石匣' in pdf.pages[0].extract_text()
+    seen = set()
+    for ref in pdf.pages[0]['/Annots']:
+        widget = ref.get_object()
+        assert widget['/Subtype'] == '/Widget'
+        field = widget.get('/Parent', ref).get_object()
+        key = field['/T']
+        assert key not in seen
+        seen.add(key)
+        value = expected[key]
+        assert (fields[key].get('/V') or '') == value, key
+        assert (widget.get('/V', field.get('/V')) or '') == value, key
+        assert not int(fields[key].get('/Ff', 0)) & 1
+        normal = widget['/AP']['/N']
+        if fields[key]['/FT'] == '/Btn':
+            assert widget['/AS'] == value and set(normal) == {'/Yes', '/Off'}, key
+            normal = normal[value]
+        assert normal.get_data(), key
+    assert seen == set(expected)
+    print(path, len(seen), 'widgets OK', name or 'blank')
+
+
+verify_gems('examples/cases/gems.pdf')
+pair = Path('output/studio/gems-pair.pdf')
+empty = Path('output/studio/gems-empty.pdf')
+if pair.exists() or empty.exists():
+    verify_gems(pair, '青屿', '黑曜、白玉', '青金', '12',
+                ('pair_obsidian', 'pair_jade', 'accent_lapis'))
+    verify_gems(empty, '青屿', '白玉、青金', '', '7', ('pair_jade', 'pair_lapis'))

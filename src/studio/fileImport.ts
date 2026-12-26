@@ -60,6 +60,7 @@ const labels: Record<string, string> = {
   scope: "牌堆范围",
   empty: "牌堆用尽",
   redraws: "重抽次数",
+  redrawMode: "重抽方式",
   includeColumn: "抽牌筛选列",
   weightColumn: "抽牌权重列",
   maxSelections: "数量上限",
@@ -155,6 +156,12 @@ export type ImportProblem = {
 };
 function sourceHelp(pointer: string, isMod: boolean) {
   const action = isMod ? "重新导出 MOD" : "重新备份工程";
+  if (pointer.endsWith("/deck/redrawMode"))
+    return (
+      "请在原工程的「页面布局 → 编辑抽牌」中重新选择重抽方式，再" +
+      action +
+      "。仅允许整手重抽时应省略 redrawMode。"
+    );
   if (pointer.endsWith("/deck/redraws"))
     return (
       "请在原工程的「页面布局 → 编辑抽牌」中设置 0 至 20 次重抽，再" +

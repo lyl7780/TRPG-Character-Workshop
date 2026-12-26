@@ -180,7 +180,7 @@ async function checkGraded(p) {
   await checkCharacterCard(p);
   await checkFormBatch(p);
   record(
-    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, grouped charges, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial and version comparison passed",
+    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, grouped charges, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, single-card exchanges, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial and version comparison passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

@@ -22,10 +22,15 @@ try {
   );
   const { packCases, unpackCases } = await load("src/studio/caseArchive.ts");
   const { classify, mergeCases } = await load("src/studio/trialCases.ts");
+  const { loadMod } = await load("src/loader.ts");
   const files = {};
   const notes = [
     "车卡工坊 · 机制复测练习 · 共 " + exercises.length + " 组",
     "工坊 " + version + " · 原创示例 · Apache-2.0",
+    "",
+    "想先当玩家体验换牌和 PDF 导出，请点「导入规则包」，选择第 07 组的「宝石匣.trpgmod」。",
+    "确认安装后开始车卡。选好主石和配石，保存角色，导出 PDF。正式角色随机抽取，试跑可以输入固定序列。",
+    "第 07 组的工程和 MOD 已内含 14 个绑定，附带的「宝石匣.pdf」可另作空白表单使用。",
     "",
     "完整解压，任选一组。请在本机启动工坊，使用 Studio 的工程列表导入「原工程.trpgproject」。",
     "打开「试跑 → 试跑案例」，点「导入案例」选择同一目录内的「路线.trpgtests」。",
@@ -44,8 +49,17 @@ try {
     files[dir + "原工程.trpgproject"] = packProject(project);
     files[dir + "修改后.trpgproject"] = packProject(revised);
     files[dir + "路线.trpgtests"] = packCases(items, project.def.manifest.id);
+    const sheet =
+      project.def.pdf.mode === "editable"
+        ? project.def.manifest.name
+        : undefined;
+    if (sheet) {
+      files[dir + sheet + ".pdf"] = project.template;
+      files[dir + sheet + ".trpgmod"] = (await compile(project)).bytes;
+    }
     checks.push({
       dir,
+      sheet,
       before: before.map(classify),
       after: after.map(classify),
     });
@@ -77,7 +91,7 @@ try {
   const zip = zipSync(files);
   const check = unzipSync(zip);
   assert.deepEqual(Object.keys(check), Object.keys(files));
-  for (const { dir, before, after } of checks) {
+  for (const { dir, sheet, before, after } of checks) {
     for (const [which, expected] of [
       ["原工程", before],
       ["修改后", after],
@@ -88,12 +102,25 @@ try {
       const cases = unpackCases(check[dir + "路线.trpgtests"], mod.lock.id);
       const { items } = mergeCases([], cases);
       await checkExercise(mod, items, expected);
+      if (sheet && which === "原工程") {
+        const published = await loadMod(check[dir + sheet + ".trpgmod"]);
+        assert.deepEqual(published.lock, mod.lock);
+        assert.deepEqual(published.template, check[dir + sheet + ".pdf"]);
+        await checkExercise(published, items, expected);
+      }
     }
     console.log(dir, before.length + " 条", after.join("、"));
   }
   mkdirSync("output/studio", { recursive: true });
   const out = "output/studio/Studio-机制复测-" + version + ".zip";
   writeFileSync(out, zip);
+  for (const { dir, sheet } of checks) {
+    if (!sheet) continue;
+    const name = sheet + ".trpgmod";
+    const path = "output/studio/" + sheet + "-" + version + ".trpgmod";
+    writeFileSync(path, check[dir + name]);
+    console.log(path, check[dir + name].length, "bytes");
+  }
   console.log(out, zip.length, "bytes");
 } finally {
   await server.close();

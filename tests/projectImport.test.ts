@@ -136,6 +136,12 @@ it("refuses other invalid booleans even when a repairable switch is present", as
 it("reports the correct choice, branch, group or binding variant without dumping record values", async () => {
   const cases: [string, unknown, string, string][] = [
     ["model/fields/1/deck/redraws", 21, "20", "行前装备"],
+    [
+      "model/fields/1/deck/redrawMode",
+      "private-input",
+      "single、either",
+      "重抽方式",
+    ],
     ["model/fields/1/deck/scope", "missing", "table、field", "牌堆范围"],
     ["model/fields/1/deck/empty", undefined, "缺少", "牌堆用尽"],
     ["model/fields/1/type", "xyz", "text、roll、choice", "类型"],
@@ -159,7 +165,7 @@ it("reports the correct choice, branch, group or binding variant without dumping
     expect(issue.detail, key).toBe("project.json#/def/" + key);
     expect(issue.where, key).toContain(label);
     expect(issue.title, key).toContain(reason);
-    if (key.endsWith("/redraws")) expect(issue.help).toContain("编辑抽牌");
+    if (/\/redraw(s|Mode)$/.test(key)) expect(issue.help).toContain("编辑抽牌");
     expect(JSON.stringify(issue)).not.toContain("private-input");
   }
 });
@@ -191,7 +197,7 @@ it("distinguishes missing, unreadable, unrecognized and incompatible project met
   ).toContain("不匹配");
   expect(
     (await failure(patch({ "manifest/specVersion": "0.8.0" }))).help,
-  ).toContain("0.2.19");
+  ).toContain("0.2.20");
   expect((await failure(legacy)).title).toContain("MOD 清单");
 });
 it("keeps project format issues separate from a missing, corrupt or extraneous template", async () => {

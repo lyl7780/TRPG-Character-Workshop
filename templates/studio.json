@@ -2798,6 +2798,265 @@
       ]
     }
   },
+  "swapDeck": {
+    "name": "单张换牌",
+    "description": "两次机会，可换指定的一张或整手重抽。试跑输入 1 1 4 1，依次换掉紫晶和月石，最后的青金留给配石。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 48
+      },
+      {
+        "id": "pair",
+        "type": "choice",
+        "label": "主石",
+        "required": true,
+        "table": "gems",
+        "maxSelections": 2,
+        "deck": {
+          "scope": "table",
+          "empty": "stop",
+          "weightColumn": "chance",
+          "redraws": 2,
+          "redrawMode": "either"
+        }
+      },
+      {
+        "id": "accent",
+        "type": "choice",
+        "label": "配石",
+        "required": true,
+        "table": "gems",
+        "deck": {
+          "scope": "table",
+          "empty": "stop",
+          "weightColumn": "chance"
+        }
+      }
+    ],
+    "tables": [
+      {
+        "id": "gems",
+        "name": "宝石匣",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "chance",
+            "label": "权重",
+            "type": "integer",
+            "shown": false
+          }
+        ],
+        "rows": [
+          {
+            "id": "violet",
+            "name": "紫晶",
+            "description": "浅紫色的六棱晶柱。",
+            "values": {
+              "chance": 4
+            }
+          },
+          {
+            "id": "moon",
+            "name": "月石",
+            "description": "转动时可见一线蓝光。",
+            "values": {
+              "chance": 3
+            }
+          },
+          {
+            "id": "jade",
+            "name": "白玉",
+            "description": "细润的白玉，边缘略透。",
+            "values": {
+              "chance": 2
+            }
+          },
+          {
+            "id": "lapis",
+            "name": "青金",
+            "description": "蓝色石面散落点点金砂。",
+            "values": {
+              "chance": 1
+            }
+          },
+          {
+            "id": "obsidian",
+            "name": "黑曜",
+            "description": "黑亮的断面像一面小镜子。",
+            "values": {
+              "chance": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "result",
+        "name": "饰品",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "shine",
+            "name": "光泽",
+            "base": 0,
+            "description": "只计算最终采用的主石和配石。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        {
+          "field": "pair",
+          "source": "violet",
+          "target": "shine",
+          "add": 1
+        },
+        {
+          "field": "pair",
+          "source": "moon",
+          "target": "shine",
+          "add": 2
+        },
+        {
+          "field": "pair",
+          "source": "jade",
+          "target": "shine",
+          "add": 3
+        },
+        {
+          "field": "pair",
+          "source": "lapis",
+          "target": "shine",
+          "add": 4
+        },
+        {
+          "field": "pair",
+          "source": "obsidian",
+          "target": "shine",
+          "add": 5
+        },
+        {
+          "field": "accent",
+          "source": "violet",
+          "target": "shine",
+          "add": 1
+        },
+        {
+          "field": "accent",
+          "source": "moon",
+          "target": "shine",
+          "add": 2
+        },
+        {
+          "field": "accent",
+          "source": "jade",
+          "target": "shine",
+          "add": 3
+        },
+        {
+          "field": "accent",
+          "source": "lapis",
+          "target": "shine",
+          "add": 4
+        },
+        {
+          "field": "accent",
+          "source": "obsidian",
+          "target": "shine",
+          "add": 5
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "start",
+        "title": "挑选主石",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "pair"
+          }
+        ]
+      },
+      {
+        "id": "finishPiece",
+        "title": "添加配石",
+        "components": [
+          {
+            "type": "choice",
+            "bind": "accent"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对饰品",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "stones",
+          "title": "宝石搭配",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "pair"
+            },
+            {
+              "kind": "field",
+              "source": "accent"
+            }
+          ]
+        },
+        {
+          "id": "quality",
+          "title": "饰品",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "result"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

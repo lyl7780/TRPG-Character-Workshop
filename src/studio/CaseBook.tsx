@@ -60,6 +60,49 @@ function stepName(mod: Mod, id: string) {
   const node = mod.flows.nodes.find((n) => n.id === id);
   return node ? title(mod, node) : "原节点已移除";
 }
+function recordedSteps(mod: Mod, item: TrialCase) {
+  const hands = new Map<string, string[]>();
+  return item.recording.steps.map((step, i) => {
+    const { action, hand, draws } = step;
+    let label: string = actionLabels[action.action];
+    if (action.action === "deck.swap") {
+      const { target, row } = action.payload;
+      const slot = hands.get(target)?.indexOf(row) ?? -1;
+      if (slot >= 0 && hand?.rows[slot]) {
+        const table = mod.tables.collections?.find((t) => t.id === step.table);
+        const name = (id: string) =>
+          table?.rows.find((r) => r.id === id)?.name ?? id;
+        label +=
+          " · 第 " +
+          (slot + 1) +
+          " 张 · " +
+          name(row) +
+          " → " +
+          name(hand.rows[slot]);
+      }
+    }
+    if (
+      hand &&
+      (action.action === "deck.draw" ||
+        action.action === "deck.redraw" ||
+        action.action === "deck.swap")
+    )
+      hands.set(action.payload.target, hand.rows);
+    return (
+      <li key={i}>
+        <b>{stepName(mod, step.node)}</b>
+        <ArrowRight />
+        {label}
+        {draws.length > 0 && (
+          <small>{draws.map((d) => d.face).join("、")}</small>
+        )}
+        {!draws.length && action.action === "deck.swap" && (
+          <small>自动补牌</small>
+        )}
+      </li>
+    );
+  });
+}
 function fileName(mod: Mod) {
   return filePart(mod.manifest.name) + "-v" + filePart(mod.manifest.version);
 }
@@ -667,20 +710,7 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
                         <summary>
                           步骤与随机结果 · {item.recording.steps.length} 步
                         </summary>
-                        <ol>
-                          {item.recording.steps.map((step, i) => (
-                            <li key={i}>
-                              <b>{stepName(mod, step.node)}</b>
-                              <ArrowRight />
-                              {actionLabels[step.action.action]}
-                              {step.draws.length > 0 && (
-                                <small>
-                                  {step.draws.map((d) => d.face).join("、")}
-                                </small>
-                              )}
-                            </li>
-                          ))}
-                        </ol>
+                        <ol>{recordedSteps(mod, item)}</ol>
                       </details>
                     </article>
                   )}
@@ -738,6 +768,7 @@ const actionLabels = {
   "roll.page": "批量掷骰",
   "deck.draw": "抽牌",
   "deck.redraw": "重抽",
+  "deck.swap": "单张换牌",
   "allocation.set": "调整点数",
   exit: "切换步骤",
   "check.return": "返回调整",

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Mod } from "../../src/contracts";
 import { selection } from "../../src/data";
 import type { Action } from "../../src/engine";
@@ -45,6 +46,7 @@ type Route = {
 type Exercise = {
   key: string;
   name: string;
+  modName?: string;
   change: string;
   project: Project;
   routes: Route[];
@@ -306,7 +308,70 @@ function grouped(): Exercise {
     },
   };
 }
-export const exercises = [paths, buying, learning, pairs, empty, grouped];
+export function swapping(): Exercise {
+  const project = starter("单张换牌");
+  project.template = new Uint8Array(readFileSync("examples/cases/gems.pdf"));
+  const { pdf } = project.def;
+  pdf.mode = "editable";
+  pdf.bindings = [
+    { field: "character_name", source: "name", type: "text" },
+    { field: "main_gems", source: "pair", type: "text" },
+    { field: "accent_gem", source: "accent", type: "text" },
+    { field: "shine", source: "shine", type: "integer" },
+  ];
+  const gems = project.def.tables.collections!.find((t) => t.id === "gems")!;
+  for (const { id } of gems.rows) {
+    for (const source of ["pair", "accent"])
+      pdf.bindings.push({
+        field: source + "_" + id,
+        source,
+        type: "checkbox",
+        equals: id,
+      });
+  }
+  const swap = (row: string): Action => ({
+    action: "deck.swap",
+    payload: { target: "pair", row },
+  });
+  const initial = [deal("pair"), swap("violet")];
+  const finish = [next, deal("accent"), next, next];
+  return {
+    key: "swap",
+    name: "单张换牌与整手重抽",
+    modName: "宝石匣",
+    change:
+      "把主石改成只允许单张换牌，两次机会不变。在第二次操作时比较两条路线。",
+    project,
+    routes: [
+      {
+        name: "依次换掉两张主石",
+        input: "1 1 4 1",
+        actions: [...initial, swap("moon"), ...finish],
+        expect: { pair: "黑曜、白玉", accent: "青金", shine: 12 },
+        after: "一致",
+      },
+      {
+        name: "先换一张再整手重抽",
+        input: "1 1 4 1",
+        actions: [...initial, deal("pair", true), ...finish],
+        expect: { pair: "白玉、青金", accent: undefined, shine: 7 },
+        after: "中断",
+      },
+    ],
+    revise: (p) => {
+      selection(p.def, "pair")!.deck!.redrawMode = "single";
+    },
+  };
+}
+export const exercises = [
+  paths,
+  buying,
+  learning,
+  pairs,
+  empty,
+  grouped,
+  swapping,
+];
 
 function record(mod: Mod, route: Route) {
   let trial: Trial = { ...newTrial(mod), mode: "fixed", pending: route.input };
@@ -355,9 +420,9 @@ export async function checkExercise(
   return reports;
 }
 export async function makeExercise(create: (typeof exercises)[number]) {
-  const { key, name, change, project, routes, revise } = create();
+  const { key, name, modName, change, project, routes, revise } = create();
   Object.assign(project.def.manifest, {
-    name: "练习 · " + name,
+    name: modName ?? "练习 · " + name,
     id: "tcw.exercises." + key,
     license: "Apache-2.0",
     description: "原创机制复测练习 · " + name,

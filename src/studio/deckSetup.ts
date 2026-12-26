@@ -1,6 +1,6 @@
 import { fieldRoom, type DeckRule, type Definition } from "../contracts";
 import { selection, type Table } from "../data";
-import { deckFields } from "../deck";
+import { deckFields, minimumDeckSpec, redrawIssue } from "../deck";
 import {
   deckPool,
   deckColumns,
@@ -20,6 +20,7 @@ export type DeckSetup = DeckColumns & {
   field?: string;
   count: number;
   redraws: number;
+  redrawMode?: DeckRule["redrawMode"];
   scope: DeckRule["scope"];
   empty: DeckRule["empty"];
   required: boolean;
@@ -44,6 +45,8 @@ export function deckSetupIssue(d: Definition, c: DeckSetup) {
     return "每次抽取应为 1 至 120 张的整数";
   if (!Number.isInteger(c.redraws) || c.redraws < 0 || c.redraws > 20)
     return "重抽次数应为 0 至 20 的整数";
+  const modeIssue = redrawIssue(c.redrawMode, c.count, c.redraws);
+  if (modeIssue) return modeIssue;
   const pool = deckPool(table, c);
   if (pool.issue) return pool.issue.message;
   const peers = sharedWith(d, c);
@@ -115,12 +118,13 @@ export function setupDeck(p: Project, c: DeckSetup): Destination {
     empty: c.empty,
     ...deckColumns(c),
     ...(c.redraws ? { redraws: c.redraws } : {}),
+    ...(c.redrawMode ? { redrawMode: c.redrawMode } : {}),
   };
   field.required = c.required;
   if (c.count === 1) delete field.maxSelections;
   else field.maxSelections = c.count;
   delete field.minSelections;
-  requireSpec(d, c.weightColumn || c.includeColumn ? "0.2.18" : "0.2.16");
+  requireSpec(d, minimumDeckSpec(d));
   return { panel: "页面布局", page, anchor: "field:" + id };
 }
 export function drawPreview(
@@ -137,6 +141,7 @@ export function drawPreview(
   const stock = reset ? total : remaining;
   if (!stock) return "牌堆已空，确认后跳过本项，不添加任何记录。";
   const needed = Math.min(stock, config.count);
+  const swaps = Math.min(config.redraws, stock - needed);
   return (
     (reset ? "先洗回全部 " + total + " 张牌。" : "") +
     "本次抽 " +
@@ -144,6 +149,11 @@ export function drawPreview(
     " 张，抽后剩 " +
     (stock - needed) +
     " 张。" +
-    (needed < config.count ? "余牌不足，取完即止。" : "")
+    (needed < config.count ? "余牌不足，取完即止。" : "") +
+    (config.redrawMode
+      ? swaps
+        ? "本轮最多可单张换牌 " + swaps + " 次。"
+        : "抽后没有余牌，本轮不能单张换牌。"
+      : "")
   );
 }

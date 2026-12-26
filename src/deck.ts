@@ -20,14 +20,30 @@ import {
   type DeckCard,
 } from "./deckPool";
 export type DeckField = Selection & { deck: DeckRule };
+export type DeckAction =
+  | { action: "deck.draw" | "deck.redraw"; payload: { target: string } }
+  | { action: "deck.swap"; payload: { target: string; row: string } };
 type History = { draws?: CardDraw[] };
 type State = Picks & History & { revision: number };
 export const deckFields = (d: Definition) =>
   d.model.fields.filter((f): f is DeckField => f.type === "choice" && !!f.deck);
-export const minimumDeckSpec = (d: Definition) =>
-  deckFields(d).some((f) => f.deck.includeColumn || f.deck.weightColumn)
+export function minimumDeckSpec(d: Definition) {
+  const fields = deckFields(d);
+  if (fields.some((f) => f.deck.redrawMode)) return "0.2.20";
+  return fields.some((f) => f.deck.includeColumn || f.deck.weightColumn)
     ? "0.2.18"
     : "0.2.16";
+}
+export function redrawIssue(
+  mode: DeckRule["redrawMode"],
+  hand: number,
+  retries: number,
+) {
+  if (!mode) return "";
+  if (hand < 2) return "单张换牌需要每次抽取至少 2 张";
+  if (retries < 1) return "单张换牌需要至少 1 次重抽机会";
+  return "";
+}
 export const decksAllowed = (d: Definition) =>
   !deckFields(d).length || supports(d.manifest.specVersion, minimumDeckSpec(d));
 export function deckIssue(
@@ -38,6 +54,12 @@ export function deckIssue(
   const caption = "无放回抽取「" + f.label + "」";
   const table = sourceTable(d, f.id);
   if (!f.table || !table) return { message: caption + "需要一张来源数据表" };
+  const issue = redrawIssue(
+    f.deck.redrawMode,
+    f.maxSelections ?? 1,
+    f.deck.redraws ?? 0,
+  );
+  if (issue) return { message: caption + issue };
   if (
     f.lookup ||
     f.thresholds ||
@@ -94,6 +116,38 @@ const plan = (d: Definition, f: DeckField, stock: Stock) => {
     size: Math.min(next.remaining.length, f.maxSelections ?? 1),
   };
 };
+// Retained cards must come from this round. Never shuffle just to replace a
+// card: a new round could contain the cards we are keeping.
+function swapProblem(f: DeckField, hand: CardDraw | undefined, stock: Stock) {
+  if (!f.deck.redrawMode) return "本项不允许单张换牌";
+  if (!hand) return "请先抽取手牌";
+  if (hand.round !== stock.round)
+    return "牌堆已进入新一轮，不能更换上一轮的单张牌";
+  if (!stock.remaining.length) return "本轮余牌已空，不能单张换牌";
+  if (hand.rows.length < 2) return "手牌不足两张，不能单张换牌";
+  return "";
+}
+// Maximum usable retries assuming no other component draws in between.
+// If we have moved on to another round we must redraw the entire hand
+// once before we are allowed to spend the rest of the budget on swaps.
+function availableRetries(
+  f: DeckField,
+  current: CardDraw | undefined,
+  next: ReturnType<typeof plan>,
+  retries: number,
+  swapIssue: string,
+) {
+  const budget = current ? retries : (f.deck.redraws ?? 0);
+  if (!budget || !next.size) return 0;
+  const remaining = next.stock.remaining.length - (current ? 0 : next.size);
+  if (f.deck.redrawMode === "single")
+    return current && swapIssue ? 0 : Math.min(budget, remaining);
+  if (f.deck.empty === "shuffle") return budget;
+  if (!f.deck.redrawMode)
+    return Math.min(budget, Math.ceil(remaining / (f.maxSelections ?? 1)));
+  const limit = current && swapIssue ? 1 + remaining - next.size : remaining;
+  return Math.min(budget, limit);
+}
 // Results remain spent even when another branch hides their fields. Only
 // adopted, visible IDs contribute to effects via the ordinary projection.
 export function deckStatus(d: Definition, field: Selection, state: History) {
@@ -108,26 +162,41 @@ export function deckStatus(d: Definition, field: Selection, state: History) {
   const attempts = log.filter((v) => v.field === f.id);
   const current = attempts.at(-1);
   const round = log.at(-1)?.round ?? 1;
-  const used = new Set(
-    log.filter((v) => v.round === round).flatMap((v) => v.rows),
-  );
   const stock = fresh(d, f, round),
     capacity = stock.remaining.length;
+  const used = new Set<string>(),
+    automatic = new Set<number>();
+  let dealtRound = 0;
+  for (const item of log) {
+    if (dealtRound !== item.round) {
+      dealtRound = item.round;
+      used.clear();
+    }
+    // The final unweighted card also has position 1. Track whether it was
+    // forced using the full shared stock, not just this field's attempts.
+    if (item.replaced && used.size === capacity - 1)
+      automatic.add(item.revision);
+    for (const id of item.rows) used.add(id);
+  }
   stock.remaining = stock.remaining.filter((c) => !used.has(c.row.id));
   const next = plan(d, f, stock);
   const retries = current?.rows.length
     ? Math.max(0, (f.deck.redraws ?? 0) + 1 - attempts.length)
     : 0;
+  const swapIssue = swapProblem(f, current, stock);
   return {
     attempts,
     current,
     round,
     used,
+    automatic,
     capacity,
     remaining: stock.remaining.length,
     log,
     ids,
     retries,
+    swapIssue,
+    available: availableRetries(f, current, next, retries, swapIssue),
     next,
   };
 }
@@ -168,31 +237,45 @@ function take(
     ...(tickets ? { tickets } : {}),
   };
 }
+function replaceInHand(card: CardDraw, hand: CardDraw, at: number): CardDraw {
+  const rows = hand.rows.slice();
+  rows[at] = card.rows[0];
+  return { ...card, replaced: hand.rows[at], rows };
+}
 export function drawHand(
   d: Definition,
   state: State,
-  target: string,
-  redraw: boolean,
+  request: DeckAction,
   random: Roller,
   editing = false,
 ) {
+  const { target } = request.payload;
   const f = selection(d, target);
   if (!f?.deck) throw Error("此字段未配置无放回抽取");
-  const { current, next, retries } = deckStatus(d, f, state);
-  if (redraw) {
+  const { current, next, retries, swapIssue } = deckStatus(d, f, state);
+  let slot = -1;
+  if (request.action !== "deck.draw") {
     if (editing) throw Error("正式角色的抽牌结果已锁定");
     if (!current || !retries) throw Error("没有可用的重抽次数");
+    if (request.action === "deck.swap") {
+      if (swapIssue) throw Error(swapIssue);
+      slot = current.rows.indexOf(request.payload.row);
+      if (slot < 0) throw Error("待换的牌不在当前手牌中");
+    } else if (f.deck.redrawMode === "single") {
+      throw Error("本项只允许单张换牌");
+    }
     if (!next.size) throw Error("牌堆已空，保留当前结果");
   } else if (current) throw Error("本项已经抽取");
   // Consume all randomness before publishing the hand. An exhausted stop
   // records an empty resolution so a later shuffle cannot reopen this field.
-  const record = take(
+  const taken = take(
     next.stock,
     target,
     state.revision + 1,
-    next.size,
+    slot < 0 ? next.size : 1,
     random,
   );
+  const record = slot < 0 ? taken : replaceInHand(taken, current!, slot);
   (state.draws ??= []).push(record);
   if (!record.rows.length) return;
   if ((f.maxSelections ?? 1) > 1)
@@ -234,22 +317,32 @@ export function verifyDraws(
     )
       return fail();
     const key = keyOf(f);
-    const next = plan(d, f, stocks.get(key) ?? fresh(d, f));
+    const stock = stocks.get(key) ?? fresh(d, f);
+    const before = latest.get(f.id);
+    let slot = -1;
+    if (item.replaced !== undefined) {
+      if (!before || swapProblem(f, before, stock)) return fail();
+      slot = before.rows.indexOf(item.replaced);
+      if (slot < 0) return fail();
+    } else if (before && f.deck.redrawMode === "single") return fail();
+    const next = plan(d, f, stock);
+    const quantity = slot < 0 ? next.size : 1;
     if (
       item.round !== next.stock.round ||
-      item.positions.length !== next.size ||
-      item.rows.length !== next.size ||
+      item.positions.length !== quantity ||
+      item.rows.length !== (slot < 0 ? next.size : before!.rows.length) ||
       next.stock.weighted !== (item.tickets !== undefined) ||
       (!next.size && count)
     )
       return fail();
     let index = 0;
-    const expected = take(next.stock, f.id, revision, next.size, (size) => {
+    const drawn = take(next.stock, f.id, revision, quantity, (size) => {
       const position = (item.tickets ?? item.positions)[index++];
       if (!Number.isInteger(position) || position < 1 || position > size)
         throw Error("SAVE_DRAW_INVALID");
       return position;
     });
+    const expected = slot < 0 ? drawn : replaceInHand(drawn, before!, slot);
     if (
       !same(expected.rows, item.rows) ||
       (item.tickets && !same(expected.tickets!, item.tickets)) ||
@@ -266,23 +359,26 @@ export function verifyDraws(
   }
 }
 // A straight first pass through the prefix, in component order. Earlier
-// fields may be optional or allow whole-hand retries. Stop at a fork:
+// fields may be optional or allow either type of retry. Stop at a fork:
 // the active route and later visits are checked at play time.
 function drawSizes(f: DeckField, before: Set<number>, capacity: number) {
   const remaining = new Set<number>(),
     sizes = new Set<number>();
-  for (const count of before) {
-    if (!f.required) remaining.add(count);
-    let stock = count;
-    for (let i = 0; i <= (f.deck.redraws ?? 0); i++) {
-      if (!stock && f.deck.empty === "shuffle") stock = capacity;
-      if (!stock && i) break;
-      const size = Math.min(stock, f.maxSelections ?? 1);
+  if (!f.required) for (const count of before) remaining.add(count);
+  let frontier = before;
+  for (let i = 0; i <= (f.deck.redraws ?? 0) && frontier.size; i++) {
+    const next = new Set<number>();
+    for (const stock of frontier) {
+      if (i && f.deck.redrawMode && stock) next.add(stock - 1);
+      if (i && f.deck.redrawMode === "single") continue;
+      const available = !stock && f.deck.empty === "shuffle" ? capacity : stock;
+      if (!available && i) continue;
+      const size = Math.min(available, f.maxSelections ?? 1);
       sizes.add(size);
-      stock -= size;
-      remaining.add(stock);
-      if (!size) break;
+      next.add(available - size);
     }
+    for (const count of next) remaining.add(count);
+    frontier = next;
   }
   return { remaining, sizes };
 }

@@ -81,6 +81,7 @@ export const specVersions = [
   "0.2.17",
   "0.2.18",
   "0.2.19",
+  "0.2.20",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -181,12 +182,12 @@ const poolFunding = {
         pool: id,
         basis: T.Union([T.Literal("rank"), T.Literal("paid")]),
         cost: positive,
-          unit: T.Optional(
-            obj({
-              size: T.Integer({ minimum: 2, maximum: 10000 }),
-              rounding: T.Union([T.Literal("floor"), T.Literal("ceil")]),
-            }),
-          ),
+        unit: T.Optional(
+          obj({
+            size: T.Integer({ minimum: 2, maximum: 10000 }),
+            rounding: T.Union([T.Literal("floor"), T.Literal("ceil")]),
+          }),
+        ),
       }),
       { minItems: 1, maxItems: 119 },
     ),
@@ -237,6 +238,7 @@ const deck = obj({
   scope: T.Union([T.Literal("table"), T.Literal("field")]),
   empty: T.Union([T.Literal("stop"), T.Literal("shuffle")]),
   redraws: T.Optional(T.Integer({ minimum: 1, maximum: 20 })),
+  redrawMode: T.Optional(T.Union([T.Literal("single"), T.Literal("either")])),
   includeColumn: T.Optional(id),
   weightColumn: T.Optional(id),
 });
@@ -557,6 +559,7 @@ export const checkRequest = ajv.compile(
     payload("roll.page", { table: T.Optional(id) }),
     payload("deck.draw", { target: id }),
     payload("deck.redraw", { target: id }),
+    payload("deck.swap", { target: id, row: id }),
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("exit", { port: id }),
     payload("edit.jump", { target: id }),
@@ -584,6 +587,9 @@ const purchase = obj({
 export type Purchase = Static<typeof purchase>;
 const cardDraw = obj({
   field: id,
+  // A swap stores the old record ID and the entire resulting hand. Positions
+  // and tickets only describe the newly drawn card.
+  replaced: T.Optional(id),
   revision: T.Integer({ minimum: 1 }),
   round: T.Integer({ minimum: 1, maximum: 120 * 21 }),
   positions: optionalRows(T.Integer({ minimum: 1, maximum: 500 })),
