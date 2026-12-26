@@ -10,13 +10,14 @@ import {
 } from "./pricing";
 import {
   budgetLinks,
-  hasSharedLedger,
+  minimumBudgetSpec,
   incoming,
   jointProblem,
   paidFrom,
   type PaymentSource,
 } from "./settlement";
 import { budgetRollTotals, evaluateDice, type Roller } from "./dice";
+import { unitTotals } from "./unitTotals";
 
 export type Rules = Definition["rules"];
 export type RollRule = Rules["roll"];
@@ -123,11 +124,11 @@ export function effectiveRoll(rule: RollRule, records: RollRecord[]) {
 export { account } from "./settlement";
 
 export function budgetsAllowed(d: Definition) {
-  if (hasSharedLedger(d.rules))
-    return supports(d.manifest.specVersion, "0.2.10");
   return (
-    supports(d.manifest.specVersion, "0.2.7") ||
-    ![d.rules.pool, ...(d.rules.extraPools ?? [])].some((p) => p.budgetRoll)
+    supports(d.manifest.specVersion, minimumBudgetSpec(d.rules)) ||
+    ![d.rules.pool, ...(d.rules.extraPools ?? [])].some(
+      (p) => p.budgetRoll || p.extraBudgetRolls || p.jointCosts,
+    )
   );
 }
 
@@ -419,11 +420,17 @@ function sharedPoolProblem(def: Definition, pool: Pool) {
       ({ buyer, link }) =>
         budgetRange(rules, buyer).error ||
         pricingProblem(buyer) ||
-        link.cost < 1,
+        link.cost < 1 ||
+        (link.unit && jointProblem(rules, buyer)),
     )
   )
     return "";
   const all = poolRules(rules);
+  const available = numericRows(def);
+  const caps = (p: PoolRule, budget: number) =>
+    available
+      .filter((s) => eligible(def, p, s.id))
+      .map((s) => limitFor(p, s.id, budget));
   const demand = buyers.filter(
     ({ buyer }) =>
       all.find((p) => p.id === buyer.id)?.spendAll &&
@@ -434,18 +441,21 @@ function sharedPoolProblem(def: Definition, pool: Pool) {
       { pool, factor: -1 },
       ...demand.map(({ buyer, link }) => ({
         pool: buyer,
-        factor: link.cost / (link.basis === "rank" ? maxUnit(buyer) : 1),
+        factor:
+          link.cost /
+          (link.unit?.size ?? 1) /
+          (link.basis === "rank" ? maxUnit(buyer) : 1),
       })),
     ]);
-    const needed = demand.reduce(
-      (n, { buyer, link }) =>
-        n +
-        link.cost *
-          (link.basis === "rank"
-            ? requiredRanks(buyer, budget(buyer))
-            : budget(buyer)),
-      0,
-    );
+    const needed = demand.reduce((n, { buyer, link }) => {
+      const amount = budget(buyer);
+      const units =
+        link.basis === "rank" ? requiredRanks(buyer, amount) : amount;
+      const groups = link.unit
+        ? unitTotals(buyer, link, caps(buyer, amount), amount, units).min
+        : units;
+      return n + link.cost * groups;
+    }, 0);
     if (needed > budget(pool))
       return (
         "联合扣费时「" +
@@ -459,30 +469,42 @@ function sharedPoolProblem(def: Definition, pool: Pool) {
   }
   if (!pool.spendAll) return "";
   const max = budgetRange(rules, pool).max;
-  const available = numericRows(def);
-  const caps = (p: PoolRule, budget: number) =>
-    available
-      .filter((s) => eligible(def, p, s.id))
-      .map((s) => limitFor(p, s.id, budget));
   // Include both ordinary allocations and charges. Each source may spend up
   // to its maximum. Final balances are always checked for the actual rolls.
   let mask = reachable(pool, caps(pool, max), max, 0n);
   const limit = (1n << BigInt(max + 1)) - 1n;
   for (const { buyer, link } of buyers) {
-    if (mask === limit) break;
-    const amount = Math.min(
-      budgetRange(rules, buyer).max,
-      Math.floor(max / link.cost),
-    );
-    const amounts = reachable(
-      link.basis === "paid" ? buyer : {},
-      caps(buyer, amount),
-      amount,
-      0n,
-    );
+    const forced =
+      !buyer.budgetRoll && demand.some((v) => v.buyer.id === buyer.id);
+    if (mask === limit && !(link.unit && forced)) continue;
+    const funds = budgetRange(rules, buyer).max;
+    const grouped = link.unit
+      ? unitTotals(
+          buyer,
+          link,
+          caps(buyer, funds),
+          funds,
+          forced
+            ? link.basis === "rank"
+              ? requiredRanks(buyer, funds)
+              : funds
+            : undefined,
+        )
+      : undefined;
+    const amount = Math.min(grouped?.max ?? funds, Math.floor(max / link.cost));
+    const amounts = grouped
+      ? grouped.mask
+      : reachable(
+          link.basis === "paid" ? buyer : {},
+          caps(buyer, amount),
+          amount,
+          0n,
+        );
     const before = mask;
-    for (let i = 1; i <= amount; i++) {
-      if (amounts & (1n << BigInt(i)))
+    // A fixed, mandatory buyer may have no zero-cost route.
+    if (grouped?.min) mask = 0n;
+    for (let i = Math.max(1, grouped?.min ?? 0); i <= amount; i++) {
+      if (amounts === undefined || amounts & (1n << BigInt(i)))
         mask |= (before << BigInt(i * link.cost)) & limit;
       if (mask === limit) break;
     }
@@ -512,14 +534,16 @@ function sharedPoolProblem(def: Definition, pool: Pool) {
       { pool, factor: 1 },
       ...rates.map(({ buyer, link, unit }) => ({
         pool: buyer,
-        factor: -link.cost / unit,
+        factor: -link.cost / unit / (link.unit?.size ?? 1),
       })),
     ]);
-    const capacity = rates.reduce(
-      (n, { buyer, link, unit }) =>
-        n + Math.floor(budget(buyer) / unit) * link.cost,
-      0,
-    );
+    const capacity = rates.reduce((n, { buyer, link, unit }) => {
+      const funds = budget(buyer);
+      const groups = link.unit
+        ? unitTotals(buyer, link, caps(buyer, funds), funds).max
+        : Math.floor(funds / unit);
+      return n + groups * link.cost;
+    }, 0);
     if (capacity < budget(pool))
       return (
         "「" +

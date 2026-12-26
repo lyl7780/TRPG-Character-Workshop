@@ -275,14 +275,20 @@ function costs(mod: Mod, trial: Trial) {
       label: pool.label + " · 余额",
       value: balance(mod.rules, trial.draft, pool),
     });
+    const links = incoming(mod.rules, pool.id);
+    const grouped = links
+      .filter(({ link }) => link.unit)
+      .map(({ buyer }) => account(mod.rules, trial.draft, buyer.id));
     const targets = new Set(
-      [pool, ...incoming(mod.rules, pool.id).map((v) => v.buyer)].flatMap((p) =>
+      [pool, ...links.map((v) => v.buyer)].flatMap((p) =>
         Object.keys(account(mod.rules, trial.draft, p.id)),
       ),
     );
     for (const id of targets) {
       const value = paidFrom(mod.rules, trial.draft, pool, id);
-      if (value)
+      // A purchased rank below the first charge threshold has a measured
+      // cost of zero. Keep that distinct from an absent field or payer.
+      if (value || grouped.some((ledger) => (ledger[id] ?? 0) > 0))
         costs.set(pool.id + ":" + id, {
           label: pool.label + " · " + numericLabel(mod, id) + "花费",
           value,

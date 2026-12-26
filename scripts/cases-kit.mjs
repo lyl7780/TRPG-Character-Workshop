@@ -24,7 +24,7 @@ try {
   const { classify, mergeCases } = await load("src/studio/trialCases.ts");
   const files = {};
   const notes = [
-    "车卡工坊 · 五组机制复测练习",
+    "车卡工坊 · 机制复测练习 · 共 " + exercises.length + " 组",
     "工坊 " + version + " · 原创示例 · Apache-2.0",
     "",
     "完整解压，任选一组。请在本机启动工坊，使用 Studio 的工程列表导入「原工程.trpgproject」。",

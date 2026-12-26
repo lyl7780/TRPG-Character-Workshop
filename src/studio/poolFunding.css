@@ -90,3 +90,44 @@
 .newChargePool [role="alert"] {
   color: #ffb291;
 }
+.feeSettings,
+.chargeUnit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 8px;
+}
+.feeSettings + .feeSettings {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 9px;
+}
+.editor .jointEditor .chargeUnit label {
+  margin: 0;
+  min-width: 0;
+}
+.editor .chargeUnit .studioCheck {
+  justify-self: start;
+}
+.chargeUnit .unitFields {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) minmax(146px, 1.6fr);
+  gap: 8px;
+}
+.editor .chargeUnit .unitFields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.chargeUnit .unitExample {
+  padding: 7px 10px;
+  background: #15282e;
+  color: #bde3d9;
+  border-radius: 7px;
+}
+.chargeUnit [role="alert"] {
+  color: #ffb291;
+}
+@container (max-width: 250px) {
+  .chargeUnit .unitFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -13,6 +13,7 @@ import {
 } from "../mechanics";
 import {
   budgetLinks,
+  chargeGroups,
   incoming,
   type JointCost,
   type PaymentSource,
@@ -125,6 +126,113 @@ export function BudgetSettings({ d, pool, update }: EditProps) {
           ))}
           。只读取已采用的骰点，重掷后重新计算。
         </small>
+      )}
+    </div>
+  );
+}
+function UnitSettings({
+  link,
+  index,
+  write,
+}: {
+  link: JointCost;
+  index: number;
+  write: (v: JointCost) => void;
+}) {
+  const [pending, setPending] = useState<string>();
+  const { unit, ...single } = link;
+  const suffix = " " + (index + 1);
+  const ranks = link.basis === "rank";
+  return (
+    <div className="chargeUnit">
+      <label className="studioCheck">
+        <input
+          type="checkbox"
+          checked={!!unit}
+          aria-label={"按组换算" + suffix}
+          onChange={(e) => {
+            setPending(undefined);
+            write(
+              e.target.checked
+                ? { ...single, unit: { size: 2, rounding: "floor" } }
+                : single,
+            );
+          }}
+        />
+        按组换算
+      </label>
+      {unit && (
+        <>
+          <div className="unitFields">
+            <label>
+              {ranks ? "每组等级" : "每组花费"}
+              <input
+                type="number"
+                inputMode="numeric"
+                min={2}
+                max={10000}
+                aria-label={(ranks ? "每组等级" : "每组花费") + suffix}
+                aria-invalid={pending !== undefined}
+                value={pending ?? unit.size}
+                onFocus={(e) => e.currentTarget.select()}
+                onBlur={() => setPending(undefined)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === "Escape")
+                    e.currentTarget.blur();
+                }}
+                onChange={(e) => {
+                  const value = e.currentTarget.value;
+                  const size = Number(value);
+                  if (!/^\d+$/.test(value) || size < 2 || size > 10000) {
+                    setPending(value);
+                    return;
+                  }
+                  setPending(undefined);
+                  write({ ...link, unit: { ...unit, size } });
+                }}
+              />
+            </label>
+            <label>
+              余数处理
+              <select
+                aria-label={"余数处理" + suffix}
+                value={unit.rounding}
+                onChange={(e) =>
+                  write({
+                    ...link,
+                    unit: {
+                      ...unit,
+                      rounding: e.target.value === "ceil" ? "ceil" : "floor",
+                    },
+                  })
+                }
+              >
+                <option value="floor">满一组才扣</option>
+                <option value="ceil">不足也算一组</option>
+              </select>
+            </label>
+          </div>
+          {pending !== undefined && (
+            <small role="alert">
+              请填 2 至 10000 的整数，当前保留 {unit.size}。
+            </small>
+          )}
+          <small className="unitExample">
+            每项单独累计。{ranks ? "买入" : "本池花费"}{" "}
+            {[unit.size - 1, unit.size, unit.size + 1]
+              .filter((n) => n <= 10000)
+              .map(
+                (n) =>
+                  n +
+                  (ranks ? " 级" : " 点") +
+                  "扣 " +
+                  chargeGroups(link, n) * link.cost +
+                  " 点",
+              )
+              .join("，")}
+            。
+          </small>
+        </>
       )}
     </div>
   );
@@ -248,63 +356,72 @@ export function JointSettings({
         </div>
       )}
       {links.map((link, i) => (
-        <div className="fundingRow feeRow" key={i}>
-          <label>
-            同时扣除
-            <select
-              value={link.pool}
-              aria-label={"联合扣费池 " + (i + 1)}
-              onChange={(e) => edit(i, { ...link, pool: e.target.value })}
-            >
-              {!pools.some((p) => p.id === link.pool) && (
-                <option value={link.pool}>来源已失效，请重新选择</option>
-              )}
-              {pools.map((p) => (
-                <option
-                  key={p.id}
-                  value={p.id}
-                  disabled={links.some((v, k) => k !== i && v.pool === p.id)}
-                >
-                  {p.label}
+        <div className="feeSettings" key={link.pool}>
+          <div className="fundingRow feeRow">
+            <label>
+              同时扣除
+              <select
+                value={link.pool}
+                aria-label={"联合扣费池 " + (i + 1)}
+                onChange={(e) => edit(i, { ...link, pool: e.target.value })}
+              >
+                {!pools.some((p) => p.id === link.pool) && (
+                  <option value={link.pool}>来源已失效，请重新选择</option>
+                )}
+                {pools.map((p) => (
+                  <option
+                    key={p.id}
+                    value={p.id}
+                    disabled={links.some((v, k) => k !== i && v.pool === p.id)}
+                  >
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              计费依据
+              <select
+                value={link.basis}
+                aria-label={"计费依据 " + (i + 1)}
+                onChange={(e) =>
+                  edit(i, {
+                    ...link,
+                    basis: e.target.value as JointCost["basis"],
+                  })
+                }
+              >
+                <option value="rank">
+                  {link.unit ? "已购等级" : "每升 1 级"}
                 </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            计费依据
-            <select
-              value={link.basis}
-              aria-label={"计费依据 " + (i + 1)}
-              onChange={(e) =>
-                edit(i, {
-                  ...link,
-                  basis: e.target.value as JointCost["basis"],
-                })
-              }
+                <option value="paid">
+                  {link.unit ? "本池花费" : "每花 1 点"}
+                </option>
+              </select>
+            </label>
+            <label>
+              {link.unit ? "每组扣点" : "扣除点数"}
+              <input
+                type="number"
+                aria-label={(link.unit ? "每组扣点 " : "扣除点数 ") + (i + 1)}
+                min={1}
+                max={10000}
+                value={link.cost}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) =>
+                  edit(i, { ...link, cost: unit(e.target.value) })
+                }
+              />
+            </label>
+            <button
+              className="icon"
+              aria-label={"移除扣费池 " + (i + 1)}
+              onClick={() => edit(i)}
             >
-              <option value="rank">每升 1 级</option>
-              <option value="paid">每花 1 点</option>
-            </select>
-          </label>
-          <label>
-            扣除点数
-            <input
-              type="number"
-              aria-label={"扣除点数 " + (i + 1)}
-              min={1}
-              max={10000}
-              value={link.cost}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => edit(i, { ...link, cost: unit(e.target.value) })}
-            />
-          </label>
-          <button
-            className="icon"
-            aria-label={"移除扣费池 " + (i + 1)}
-            onClick={() => edit(i)}
-          >
-            <Trash2 size={16} />
-          </button>
+              <Trash2 size={16} />
+            </button>
+          </div>
+          <UnitSettings link={link} index={i} write={(v) => edit(i, v)} />
         </div>
       ))}
       {!!links.length && (

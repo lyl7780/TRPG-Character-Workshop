@@ -90,9 +90,9 @@ it("reopens every example project and separately transported case with the same 
       }
     }
   }
-  expect(totals.filter((v) => v === "一致")).toHaveLength(5);
-  expect(totals.filter((v) => v === "变化")).toHaveLength(2);
-  expect(totals.filter((v) => v === "中断")).toHaveLength(4);
+  expect(totals.filter((v) => v === "一致")).toHaveLength(6);
+  expect(totals.filter((v) => v === "变化")).toHaveLength(3);
+  expect(totals.filter((v) => v === "中断")).toHaveLength(5);
 });
 
 it("retains a mid-route fixed hand, rewinds the queue at a stopped action and leaves temporary replay unchanged", async () => {

@@ -112,6 +112,10 @@ settlement = Path('output/studio/settlement.pdf')
 if settlement.exists():
     verify(settlement, '澄霁', '1', inspiration='2', observe='6', note='1', checked=False)
 
+grouped = Path('output/studio/grouped-purchase.pdf')
+if grouped.exists():
+    verify(grouped, '云石', '3', inspiration='5', observe='5', note='3', checked=False)
+
 groups = Path('output/studio/choice-groups.pdf')
 if groups.exists():
     verify(groups, '晴川', '风灯、绷带、夹板', inspiration='1', observe='2', note='2', checked=False)

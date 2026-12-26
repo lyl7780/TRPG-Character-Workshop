@@ -80,6 +80,7 @@ export const specVersions = [
   "0.2.16",
   "0.2.17",
   "0.2.18",
+  "0.2.19",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -180,6 +181,12 @@ const poolFunding = {
         pool: id,
         basis: T.Union([T.Literal("rank"), T.Literal("paid")]),
         cost: positive,
+          unit: T.Optional(
+            obj({
+              size: T.Integer({ minimum: 2, maximum: 10000 }),
+              rounding: T.Union([T.Literal("floor"), T.Literal("ceil")]),
+            }),
+          ),
       }),
       { minItems: 1, maxItems: 119 },
     ),

@@ -1079,6 +1079,193 @@
       ]
     }
   },
+  "groupedPurchase": {
+    "name": "按组换算",
+    "description": "每项单独累计。每满 3 级扣 2 点材料，每花 4 点研习点扣 1 点工时，不足按一组。把雕刻从 2 级调到 4 级，再退回 2 级。",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 80
+      }
+    ],
+    "nameField": "name",
+    "tables": [
+      {
+        "id": "craft",
+        "name": "工坊技艺",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "carve",
+            "name": "雕刻",
+            "base": 0,
+            "description": "这项技艺累计消耗 2 点材料时，额外加 1。退回材料后重新计算。"
+          },
+          {
+            "id": "inlay",
+            "name": "镶嵌",
+            "base": 0,
+            "description": "用细小的饰片拼成图案。与雕刻分别计算材料和工时。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [
+        {
+          "id": "study",
+          "label": "研习点",
+          "table": "craft",
+          "budget": 14,
+          "pricing": [
+            {
+              "from": 1,
+              "cost": 1
+            },
+            {
+              "from": 3,
+              "cost": 2
+            }
+          ],
+          "jointCosts": [
+            {
+              "pool": "supply",
+              "basis": "rank",
+              "cost": 2,
+              "unit": {
+                "size": 3,
+                "rounding": "floor"
+              }
+            },
+            {
+              "pool": "hours",
+              "basis": "paid",
+              "cost": 1,
+              "unit": {
+                "size": 4,
+                "rounding": "ceil"
+              }
+            }
+          ],
+          "spendAll": false
+        },
+        {
+          "id": "supply",
+          "label": "材料",
+          "budget": 4,
+          "targets": [],
+          "spendAll": false
+        },
+        {
+          "id": "hours",
+          "label": "工时",
+          "budget": 3,
+          "targets": [],
+          "spendAll": false
+        }
+      ],
+      "effects": [],
+      "modifiers": [
+        {
+          "id": "finish",
+          "target": "carve",
+          "label": "精雕细刻",
+          "pool": "supply",
+          "when": "paid >= 2",
+          "amount": "1"
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "workshop",
+        "title": "工坊练习",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "pool",
+            "bind": "study"
+          },
+          {
+            "type": "pool",
+            "bind": "supply"
+          },
+          {
+            "type": "pool",
+            "bind": "hours"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对作品",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "hero",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "skills",
+          "title": "工坊技艺",
+          "layout": "tiles",
+          "wide": true,
+          "items": [
+            {
+              "kind": "table",
+              "source": "craft"
+            }
+          ]
+        },
+        {
+          "id": "resources",
+          "title": "剩余资源",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            {
+              "kind": "pool",
+              "source": "study"
+            },
+            {
+              "kind": "pool",
+              "source": "supply"
+            },
+            {
+              "kind": "pool",
+              "source": "hours"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "linkedChoices": {
     "name": "联动选择",
     "description": "从攀登、照明和救护中选择两类，再从对应清单中选三件装备，每类至少一件。更换类别，观察装备与加值如何暂停和恢复。",

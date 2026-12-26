@@ -16,6 +16,14 @@ export function hasSharedLedger(rules: Rules) {
     (p) => p.extraBudgetRolls || p.jointCosts,
   );
 }
+export function usesUnits(p: PoolRule) {
+  return !!p.jointCosts?.some((c) => c.unit);
+}
+export function minimumBudgetSpec(rules: Rules) {
+  if ([rules.pool, ...(rules.extraPools ?? [])].some(usesUnits))
+    return "0.2.19";
+  return hasSharedLedger(rules) ? "0.2.10" : "0.2.7";
+}
 export function account(
   rules: Rules,
   draft: Accounts,
@@ -25,6 +33,19 @@ export function account(
   return draft.allocations?.[id] ?? {};
 }
 
+// Round the accumulated basis of ONE target. Rounding individual clicks
+// would make a split purchase or a refund change the price of the same rank.
+export function chargeGroups(link: JointCost, basis: number) {
+  const unit = link.unit;
+  if (!unit) return basis;
+  return unit.rounding === "ceil"
+    ? Math.ceil(basis / unit.size)
+    : Math.floor(basis / unit.size);
+}
+export function chargeAt(pool: PoolRule, link: JointCost, rank: number) {
+  const basis = link.basis === "rank" ? rank : costTo(pool, rank);
+  return chargeGroups(link, basis) * link.cost;
+}
 // Only the buyer's own ranks count. A charge on a second account neither
 // grants a rank there nor initiates another set of joint charges.
 export function changeCost(pool: PoolRule, from: number, to: number) {
@@ -33,9 +54,9 @@ export function changeCost(pool: PoolRule, from: number, to: number) {
     delta,
     ...(pool.jointCosts
       ? {
-          charges: pool.jointCosts.map(({ pool, cost, basis }) => ({
-            pool,
-            delta: cost * (basis === "rank" ? to - from : delta),
+          charges: pool.jointCosts.map((link) => ({
+            pool: link.pool,
+            delta: chargeAt(pool, link, to) - chargeAt(pool, link, from),
           })),
         }
       : {}),
@@ -53,12 +74,10 @@ export function shareFor(
   link: JointCost,
   target?: string,
 ) {
-  const priced = link.basis === "paid" ? buyer : {};
-  return (
-    link.cost *
-    (target === undefined
-      ? totalCost(priced, ledger)
-      : costTo(priced, ledger[target] ?? 0))
+  if (target !== undefined) return chargeAt(buyer, link, ledger[target] ?? 0);
+  return Object.values(ledger).reduce(
+    (sum, rank) => sum + chargeAt(buyer, link, rank),
+    0,
   );
 }
 export function paidFrom(
@@ -77,8 +96,8 @@ export function paidFrom(
   return paid;
 }
 
-// Convert each remaining companion balance to either remaining ranks or
-// remaining primary spend. No rounding is applied to the actual charge.
+// The ceiling is absolute, not just a number of extra ranks. Already paid
+// groups can still have unused room even with a zero remaining balance.
 export function buyingLimit(
   pool: PoolRule,
   left: number,
@@ -86,14 +105,19 @@ export function buyingLimit(
   cap: number,
   sources: PaymentSource[],
 ) {
-  let money = left;
+  let money = costTo(pool, current) + left;
   for (const source of sources) {
     if (!source.ready) return current;
-    const units = Math.floor(source.remaining / source.cost);
-    if (source.basis === "rank") cap = Math.min(cap, current + units);
-    else money = Math.min(money, units);
+    const groups = Math.floor(
+      (source.remaining + chargeAt(pool, source, current)) / source.cost,
+    );
+    const size = source.unit?.size ?? 1;
+    const bound =
+      groups * size + (source.unit?.rounding === "floor" ? size - 1 : 0);
+    if (source.basis === "rank") cap = Math.min(cap, bound);
+    else money = Math.min(money, bound);
   }
-  return affordable(pool, costTo(pool, current) + money, cap);
+  return affordable(pool, money, cap);
 }
 export function jointProblem(rules: Rules, pool: PoolRule) {
   const linked = pool.jointCosts;
@@ -107,6 +131,13 @@ export function jointProblem(rules: Rules, pool: PoolRule) {
     if (!pools.some((p) => p.id === c.pool)) return "联合扣费找不到对应点数池";
     if (!Number.isInteger(c.cost) || c.cost < 1 || c.cost > 10000)
       return "联合扣费单价须为 1 至 10000 的整数";
+    if (c.unit) {
+      const { size, rounding } = c.unit;
+      if (!Number.isInteger(size) || size < 2 || size > 10000)
+        return "联合扣费的每组数量须为 2 至 10000 的整数";
+      if (rounding !== "floor" && rounding !== "ceil")
+        return "请选择联合扣费的余数处理方式";
+    }
   }
   return "";
 }

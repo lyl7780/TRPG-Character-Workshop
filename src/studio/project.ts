@@ -794,7 +794,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
     throw Error("跨项引用和表分配设置需要规约 0.2.6");
   if (!budgetsAllowed(def))
     throw Error(
-      "单项骰点预算需要规约 0.2.7，多来源预算与联合扣费需要规约 0.2.10",
+      "单项骰点预算需要规约 0.2.7，多来源预算与联合扣费需要规约 0.2.10，按组换算需要规约 0.2.19",
     );
   if (!cardFeaturesAllowed(def))
     throw Error(

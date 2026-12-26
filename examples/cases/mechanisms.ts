@@ -270,7 +270,43 @@ function empty(): Exercise {
     },
   };
 }
-export const exercises = [paths, buying, learning, pairs, empty];
+function grouped(): Exercise {
+  const project = starter("按组换算");
+  return {
+    key: "grouped",
+    name: "按组换算与退款",
+    project,
+    change:
+      "材料原本每满 3 级扣 2 点，现改为不足也算一组。工时不变。检查退款、整组和材料不足三条路线。",
+    routes: [
+      {
+        name: "雕刻从三级退到两级",
+        input: "",
+        actions: [pay("carve", 3), pay("carve", 2), next, next],
+        expect: { carve: 2, inlay: 0 },
+        after: "变化",
+      },
+      {
+        name: "两项各满一组",
+        input: "",
+        actions: [pay("carve", 3), pay("inlay", 3), next, next],
+        expect: { carve: 4, inlay: 3 },
+        after: "一致",
+      },
+      {
+        name: "先雕刻四级再镶嵌三级",
+        input: "",
+        actions: [pay("carve", 4), pay("inlay", 3), next, next],
+        expect: { carve: 5, inlay: 3 },
+        after: "中断",
+      },
+    ],
+    revise: (p) => {
+      p.def.rules.pool.jointCosts![0].unit!.rounding = "ceil";
+    },
+  };
+}
+export const exercises = [paths, buying, learning, pairs, empty, grouped];
 
 function record(mod: Mod, route: Route) {
   let trial: Trial = { ...newTrial(mod), mode: "fixed", pending: route.input };

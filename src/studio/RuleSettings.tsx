@@ -7,6 +7,7 @@ import {
   buyingLimit,
   incoming,
   shareFor,
+  usesUnits,
   type PaymentSource,
 } from "../settlement";
 import { BudgetSettings, JointSettings, FundingPreview } from "./PoolFunding";
@@ -677,6 +678,7 @@ export function PoolSettings({ p, change, id }: Props) {
       if (pool.pricing) requireSpec(def, "0.2.5");
       if (pool.budgetRoll) requireSpec(def, "0.2.7");
       if (pool.extraBudgetRolls || pool.jointCosts) requireSpec(def, "0.2.10");
+      if (usesUnits(pool)) requireSpec(def, "0.2.19");
     });
   }
   return (
