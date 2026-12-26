@@ -46,7 +46,7 @@ import { prerequisiteProblem } from "../prerequisiteChecks";
 import { thresholdsAllowed } from "../thresholds";
 import { thresholdProblem } from "../thresholdChecks";
 import { pairProblem, pairsAllowed } from "../dicePair";
-import { deckProblem, decksAllowed } from "../deck";
+import { deckIssue, decksAllowed, minimumDeckSpec } from "../deck";
 
 export type Node = Definition["flows"]["nodes"][number];
 export type Point = { x: number; y: number };
@@ -495,8 +495,13 @@ export function inspectProject(d: Definition): ProjectIssue[] {
     });
   for (const field of d.model.fields) {
     if (field.type !== "choice") continue;
+    const deck = deckIssue(d, field);
+    if (deck?.row) {
+      note(deck.message, "规则数据", { table: field.table, row: deck.row });
+      continue;
+    }
     const issue =
-      deckProblem(d, field) ||
+      deck?.message ||
       selectionIssue(d, field) ||
       lookupProblem(d, field) ||
       groupProblem(d, field) ||
@@ -779,7 +784,8 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
   if (!prerequisitesAllowed(def)) throw Error("选择前置条件需要规约 0.2.13");
   if (!thresholdsAllowed(def)) throw Error("数值门槛需要规约 0.2.14");
   if (!pairsAllowed(def)) throw Error("标签双骰需要规约 0.2.15");
-  if (!decksAllowed(def)) throw Error("无放回抽取需要规约 0.2.16");
+  if (!decksAllowed(def))
+    throw Error("无放回抽取需要规约 " + minimumDeckSpec(def));
   const sizeIssue = fieldLimitIssue(def);
   if (sizeIssue) throw Error(sizeIssue);
   if (def.rules.inactiveRoll && def.rules.roll.pair)

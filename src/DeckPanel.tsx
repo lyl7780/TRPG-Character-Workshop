@@ -32,6 +32,14 @@ function HandHistory({
           <div>
             {item.rows.map((id) => names.get(id)).join("、") || "未抽到记录"}
           </div>
+          {item.tickets && item.rows.length > 0 && (
+            <small>
+              权重位置 ·{" "}
+              {item.rows
+                .map((_, index) => item.tickets![index] ?? "自动")
+                .join("、")}
+            </small>
+          )}
         </div>
       ))}
     </details>
@@ -124,6 +132,8 @@ export function DeckPanel({
         {table.name} ·{" "}
         {deck.scope === "table" ? "同表共用牌堆" : "本字段独立牌堆"} ·{" "}
         {deck.empty === "stop" ? "抽空后停止" : "抽空后下次洗回"}
+        {deck.includeColumn && " · 已筛选"}
+        {deck.weightColumn && " · 按权重抽取"}
       </small>
       {!current ? (
         <div className="deckStart">

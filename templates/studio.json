@@ -2339,6 +2339,278 @@
       ]
     }
   },
+  "weightedDeck": {
+    "name": "加权抽取",
+    "description": "从潮滩表筛选本季开放的记录，按权重连续抽取。试跑输入 6 6，先拾到海玻璃和琥珀，再自动取走最后的贝壳。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "type": "text",
+        "label": "角色名",
+        "required": true,
+        "limit": 48
+      },
+      {
+        "id": "first",
+        "type": "choice",
+        "label": "初探",
+        "required": true,
+        "table": "shore",
+        "maxSelections": 2,
+        "deck": {
+          "scope": "table",
+          "empty": "stop",
+          "includeColumn": "open",
+          "weightColumn": "chance",
+          "redraws": 1
+        }
+      },
+      {
+        "id": "second",
+        "type": "choice",
+        "label": "回程",
+        "required": true,
+        "table": "shore",
+        "deck": {
+          "scope": "table",
+          "empty": "stop",
+          "includeColumn": "open",
+          "weightColumn": "chance"
+        }
+      }
+    ],
+    "tables": [
+      {
+        "id": "shore",
+        "name": "潮滩拾遗",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "open",
+            "label": "本季开放",
+            "type": "boolean",
+            "shown": false
+          },
+          {
+            "id": "chance",
+            "label": "出现权重",
+            "type": "integer",
+            "shown": false
+          }
+        ],
+        "rows": [
+          {
+            "id": "shell",
+            "name": "贝壳",
+            "description": "白色螺纹里藏着细沙。",
+            "values": {
+              "open": true,
+              "chance": 5
+            }
+          },
+          {
+            "id": "glass",
+            "name": "海玻璃",
+            "description": "潮水磨圆了青色的碎片。",
+            "values": {
+              "open": true,
+              "chance": 3
+            }
+          },
+          {
+            "id": "amber",
+            "name": "琥珀",
+            "description": "透明的树脂中有一片羽毛。",
+            "values": {
+              "open": true,
+              "chance": 2
+            }
+          },
+          {
+            "id": "coin",
+            "name": "古币",
+            "description": "旧港的铜钱，权重为零时不参与抽取。",
+            "values": {
+              "open": true,
+              "chance": 0
+            }
+          },
+          {
+            "id": "sand",
+            "name": "星砂",
+            "description": "只在其他季节出现。",
+            "values": {
+              "open": false,
+              "chance": 20
+            }
+          }
+        ]
+      },
+      {
+        "id": "score",
+        "name": "拾遗成果",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "points",
+            "name": "发现值",
+            "base": 0,
+            "description": "仅计入目前保留的发现。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        {
+          "field": "first",
+          "source": "shell",
+          "target": "points",
+          "add": 1
+        },
+        {
+          "field": "first",
+          "source": "glass",
+          "target": "points",
+          "add": 2
+        },
+        {
+          "field": "first",
+          "source": "amber",
+          "target": "points",
+          "add": 5
+        },
+        {
+          "field": "first",
+          "source": "coin",
+          "target": "points",
+          "add": 4
+        },
+        {
+          "field": "first",
+          "source": "sand",
+          "target": "points",
+          "add": 6
+        },
+        {
+          "field": "second",
+          "source": "shell",
+          "target": "points",
+          "add": 1
+        },
+        {
+          "field": "second",
+          "source": "glass",
+          "target": "points",
+          "add": 2
+        },
+        {
+          "field": "second",
+          "source": "amber",
+          "target": "points",
+          "add": 5
+        },
+        {
+          "field": "second",
+          "source": "coin",
+          "target": "points",
+          "add": 4
+        },
+        {
+          "field": "second",
+          "source": "sand",
+          "target": "points",
+          "add": 6
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "start",
+        "title": "退潮",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "first"
+          }
+        ]
+      },
+      {
+        "id": "return",
+        "title": "涨潮",
+        "components": [
+          {
+            "type": "choice",
+            "bind": "second"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "清点发现",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "finds",
+          "title": "沿途发现",
+          "layout": "list",
+          "hideEmpty": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "first"
+            },
+            {
+              "kind": "field",
+              "source": "second"
+            }
+          ]
+        },
+        {
+          "id": "total",
+          "title": "拾遗成果",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "score"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "branchJourney": {
     "name": "条件分支",
     "description": "选择山路或水路，经过不同的掷骰、选项与投入页面后汇合。切换路线可比较当前结果。",

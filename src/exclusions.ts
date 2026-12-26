@@ -7,7 +7,8 @@ import {
   type Row,
   type Selection,
 } from "./data";
-import { groupCatalog, choiceStatus } from "./choiceGroups";
+import { groupCatalog, choiceStatus, possibleGroups } from "./choiceGroups";
+import { linearHandSizes } from "./deck";
 
 export type Exclusive = NonNullable<Selection["exclusive"]>[number];
 export const exclusionsAllowed = (d: Definition) =>
@@ -129,7 +130,9 @@ export function exclusiveProblem(d: Definition, f: Selection) {
       prefix + "设置互斥后最多可选 " + capacity + " 项，至少需要 " + min + " 项"
     );
   if (f.groupBy) {
-    const { groups, source } = groupCatalog(d, f, f.groupBy);
+    const catalog = groupCatalog(d, f, f.groupBy);
+    const { source } = catalog;
+    const groups = possibleGroups(catalog);
     const short = groups.find(
       (g) =>
         new Set(g.rows.map((row) => slots.get(row.id) ?? row.id)).size < g.min,
@@ -143,7 +146,12 @@ export function exclusiveProblem(d: Definition, f: Selection) {
         short.min +
         " 项"
       );
-    const fixed = !source || minimumPicks(source) === groups.length;
+    const hands = source?.deck ? linearHandSizes(d, source) : undefined;
+    const fixed =
+      !source ||
+      (source.deck
+        ? hands?.[0] === groups.length
+        : minimumPicks(source) === groups.length);
     if (fixed && !quotaPlan(groups, slots, min, max)([]))
       return prefix + "的互斥组与分类名额无法同时满足，请调整成员或名额";
     if (source && !fixed) {
@@ -158,7 +166,10 @@ export function exclusiveProblem(d: Definition, f: Selection) {
         )([])
       )
         return prefix + "设置互斥组和分类名额后，无法选满 " + min + " 项";
-      if (!source.groupBy && minimumPicks(source) === 1) {
+      if (
+        !source.groupBy &&
+        (source.deck ? hands?.includes(1) : minimumPicks(source) === 1)
+      ) {
         const scarce = groups.find((g) => !quotaPlan([g], slots, min, max)([]));
         if (scarce)
           return (

@@ -60,6 +60,8 @@ const labels: Record<string, string> = {
   scope: "牌堆范围",
   empty: "牌堆用尽",
   redraws: "重抽次数",
+  includeColumn: "抽牌筛选列",
+  weightColumn: "抽牌权重列",
   maxSelections: "数量上限",
   minSelections: "最少选择",
   shown: "显示此列",

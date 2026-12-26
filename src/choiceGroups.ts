@@ -1,6 +1,7 @@
 import { supports, type Definition } from "./contracts";
 import { thresholdStatus } from "./thresholds";
 import { linearHandSizes } from "./deck";
+import { deckPool } from "./deckPool";
 import {
   choiceSources,
   controlSources,
@@ -82,16 +83,25 @@ export function groupCatalog(d: Definition, field: Selection, rule: GroupRule) {
   };
 }
 
+// Inactive cards remain valid references but cannot trigger downstream quotas.
+export function possibleGroups({
+  source,
+  categories,
+  groups,
+}: ReturnType<typeof groupCatalog>) {
+  if (!source?.deck || !categories) return groups;
+  const pool = deckPool(categories, source.deck);
+  const ids = new Set(pool.cards.map((c) => c.row.id));
+  return groups.filter((g) => ids.has(g.id));
+}
+
 export function groupProblem(d: Definition, f: Selection) {
   const rule = f.groupBy;
   if (!rule) return "";
   const label = "「" + f.label + "」";
   if (f.lookup) return label + "掷骰查表不能同时设置分类名额，请改为手动选择";
-  const { column, categories, source, groups, unassigned } = groupCatalog(
-    d,
-    f,
-    rule,
-  );
+  const catalog = groupCatalog(d, f, rule);
+  const { column, categories, source, groups, unassigned } = catalog;
   if (!column || !categories) return label + "请在来源表中选择有效的关联列";
   if (rule.source) {
     if (!source || source.table !== categories.id)
@@ -151,7 +161,8 @@ export function groupProblem(d: Definition, f: Selection) {
         "，且最少不能高于最多"
       );
   }
-  const shortage = groups.find((g) => g.rows.length < g.min);
+  const possible = possibleGroups(catalog);
+  const shortage = possible.find((g) => g.rows.length < g.min);
   if (shortage)
     return (
       label +
@@ -176,16 +187,16 @@ export function groupProblem(d: Definition, f: Selection) {
   );
   const low =
     handSizes?.[0] ??
-    (source && !nested ? minimumPicks(source) : groups.length);
+    (source && !nested ? minimumPicks(source) : possible.length);
   const high =
     handSizes?.at(-1) ??
     (source
       ? Math.min(
-          groups.length,
+          possible.length,
           nested ? minimumPicks(source) : (source.maxSelections ?? 1),
         )
-      : groups.length);
-  const required = groups
+      : possible.length);
+  const required = possible
     .map((g) => g.min)
     .sort((a, b) => (nested ? a - b : b - a))
     .slice(0, high)
@@ -200,7 +211,7 @@ export function groupProblem(d: Definition, f: Selection) {
       " 项，超过总名额 " +
       total
     );
-  const smallest = groups
+  const smallest = possible
     .slice()
     .sort((a, b) => a.limit - b.limit)
     .slice(0, low);

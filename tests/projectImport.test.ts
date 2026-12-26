@@ -191,7 +191,7 @@ it("distinguishes missing, unreadable, unrecognized and incompatible project met
   ).toContain("不匹配");
   expect(
     (await failure(patch({ "manifest/specVersion": "0.8.0" }))).help,
-  ).toContain("0.2.17");
+  ).toContain("0.2.18");
   expect((await failure(legacy)).title).toContain("MOD 清单");
 });
 it("keeps project format issues separate from a missing, corrupt or extraneous template", async () => {

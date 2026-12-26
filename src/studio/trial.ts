@@ -16,7 +16,7 @@ export type TestMode = "random" | "fixed" | "low" | "high";
 type Step = {
   node: string;
   table?: string;
-  hand?: { round: number; rows: string[] };
+  hand?: { round: number; rows: string[]; weighted?: true };
   action: Action;
   path: string[];
   draws: { sides: number; face: number }[];
@@ -102,6 +102,8 @@ function apply(
   const { draft, steps, mode } = t;
   const dealing =
     action.action === "deck.draw" || action.action === "deck.redraw";
+  const weighted =
+    dealing && !!selection(mod, action.payload.target)?.deck?.weightColumn;
   const draws: Step["draws"] = [];
   const queue =
     !repeat &&
@@ -128,14 +130,22 @@ function apply(
     if (repeat) {
       const old = repeat.draws[draws.length];
       if (dealing && (!old || old.sides !== sides))
-        throw Error("牌堆余量或抽取数量已变化");
+        throw Error(
+          weighted
+            ? "牌堆余量、权重总和或抽取数量已变化"
+            : "牌堆余量或抽取数量已变化",
+        );
       if (!old || old.sides !== sides)
         throw Error("第 " + (draws.length + 1) + " 颗骰子的面数或数量已变化");
       face = old.face;
     } else if (mode === "fixed") {
       const raw = queue?.[draws.length];
       const at = dealing
-        ? "本次第 " + (draws.length + 1) + " 张需要 1 至 " + sides + " 的位置"
+        ? "本次第 " +
+          (draws.length + 1) +
+          " 张需要 1 至 " +
+          sides +
+          (weighted ? " 的权重位置" : " 的位置")
         : "本次第 " + (draws.length + 1) + " 颗需要 1 至 " + sides + " 的整数";
       if (!raw) throw Error("固定序列不足。" + at + "，请补充后重试。");
       face = Number(raw);
@@ -176,7 +186,11 @@ function apply(
   });
   const path = next.path.slice(draft.path.length);
   const drawRecord = dealing ? next.draws?.at(-1) : undefined;
-  const hand = drawRecord && { round: drawRecord.round, rows: drawRecord.rows };
+  const hand = drawRecord && {
+    round: drawRecord.round,
+    rows: drawRecord.rows,
+    ...(weighted ? { weighted: true as const } : {}),
+  };
   if (repeat) {
     if (JSON.stringify(repeat.hand) !== JSON.stringify(hand))
       throw Error("抽牌轮次或对应记录已变化，请重新抽取");

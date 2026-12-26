@@ -1,5 +1,12 @@
 import { fieldRoom, type DeckRule, type Definition } from "../contracts";
 import { selection, type Table } from "../data";
+import { deckFields } from "../deck";
+import {
+  deckPool,
+  deckColumns,
+  sameColumns,
+  type DeckColumns,
+} from "../deckPool";
 import { createControl, nextLabel } from "./components";
 import {
   insertFormPage,
@@ -8,7 +15,7 @@ import {
   type Project,
 } from "./project";
 
-export type DeckSetup = {
+export type DeckSetup = DeckColumns & {
   table: string;
   field?: string;
   count: number;
@@ -19,8 +26,17 @@ export type DeckSetup = {
   name: string;
   page: string;
   after?: string;
+  syncPeers?: boolean;
 };
 
+function sharedWith(d: Definition, c: DeckSetup) {
+  return c.scope === "table"
+    ? deckFields(d).filter(
+        (f) =>
+          f.id !== c.field && f.table === c.table && f.deck.scope === "table",
+      )
+    : [];
+}
 export function deckSetupIssue(d: Definition, c: DeckSetup) {
   const table = d.tables.collections?.find((t) => t.id === c.table);
   if (!table) return "请选择来源数据表";
@@ -28,8 +44,17 @@ export function deckSetupIssue(d: Definition, c: DeckSetup) {
     return "每次抽取应为 1 至 120 张的整数";
   if (!Number.isInteger(c.redraws) || c.redraws < 0 || c.redraws > 20)
     return "重抽次数应为 0 至 20 的整数";
-  if (c.empty === "shuffle" && !table.rows.some((row) => !row.archived))
-    return "没有可洗回的牌，请添加记录或改用抽空后停止";
+  const pool = deckPool(table, c);
+  if (pool.issue) return pool.issue.message;
+  const peers = sharedWith(d, c);
+  if (
+    !pool.cards.length &&
+    (c.empty === "shuffle" ||
+      peers.some((f) => f.deck.empty === "shuffle" && !sameColumns(c, f.deck)))
+  )
+    return "没有可洗回的牌，请添加可用记录或将共用项都改为抽空后停止";
+  if (!c.syncPeers && peers.some((f) => !sameColumns(c, f.deck)))
+    return "请确认同步共用牌堆的筛选与权重，或改用本字段独立牌堆";
   if (c.field) {
     const f = selection(d, c.field);
     if (!f || f.table !== table.id) return "字段或来源表已更换";
@@ -78,16 +103,24 @@ export function setupDeck(p: Project, c: DeckSetup): Destination {
     page = dest.id;
   }
   const field = selection(d, id)!;
+  if (c.syncPeers) {
+    for (const peer of sharedWith(d, c)) {
+      delete peer.deck.weightColumn;
+      delete peer.deck.includeColumn;
+      Object.assign(peer.deck, deckColumns(c));
+    }
+  }
   field.deck = {
     scope: c.scope,
     empty: c.empty,
+    ...deckColumns(c),
     ...(c.redraws ? { redraws: c.redraws } : {}),
   };
   field.required = c.required;
   if (c.count === 1) delete field.maxSelections;
   else field.maxSelections = c.count;
   delete field.minSelections;
-  requireSpec(d, "0.2.16");
+  requireSpec(d, c.weightColumn || c.includeColumn ? "0.2.18" : "0.2.16");
   return { panel: "页面布局", page, anchor: "field:" + id };
 }
 export function drawPreview(
@@ -95,7 +128,9 @@ export function drawPreview(
   config: DeckSetup,
   remaining: number,
 ) {
-  const total = table.rows.filter((r) => !r.archived).length;
+  const pool = deckPool(table, config);
+  if (pool.issue) return pool.issue.message;
+  const total = pool.cards.length;
   if (!Number.isInteger(remaining) || remaining < 0 || remaining > total)
     return "请输入 0 至 " + total + " 的整数";
   const reset = remaining === 0 && config.empty === "shuffle" && total > 0;

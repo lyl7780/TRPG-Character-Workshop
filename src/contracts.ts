@@ -79,6 +79,7 @@ export const specVersions = [
   "0.2.15",
   "0.2.16",
   "0.2.17",
+  "0.2.18",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -229,6 +230,8 @@ const deck = obj({
   scope: T.Union([T.Literal("table"), T.Literal("field")]),
   empty: T.Union([T.Literal("stop"), T.Literal("shuffle")]),
   redraws: T.Optional(T.Integer({ minimum: 1, maximum: 20 })),
+  includeColumn: T.Optional(id),
+  weightColumn: T.Optional(id),
 });
 export type DeckRule = Static<typeof deck>;
 const collection = obj({
@@ -577,6 +580,11 @@ const cardDraw = obj({
   revision: T.Integer({ minimum: 1 }),
   round: T.Integer({ minimum: 1, maximum: 120 * 21 }),
   positions: optionalRows(T.Integer({ minimum: 1, maximum: 500 })),
+  // Weighted hands keep both the selected card's index and the actual
+  // random value. A single remaining card consumes no random value.
+  tickets: T.Optional(
+    optionalRows(T.Integer({ minimum: 1, maximum: 500_000_000 })),
+  ),
   rows: optionalRows(id),
 });
 export type CardDraw = Static<typeof cardDraw>;

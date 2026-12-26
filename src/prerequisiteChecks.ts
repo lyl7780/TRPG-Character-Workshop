@@ -20,6 +20,7 @@ import { possibleTotals } from "./dice";
 import { results } from "./dicePair";
 import { rollRules } from "./mechanics";
 import { linearHandSizes } from "./deck";
+import { deckPool } from "./deckPool";
 
 // Reject contradictions local to a row. When the source itself has a
 // dynamic filter, remaining capacity is checked against the live selection.
@@ -189,7 +190,7 @@ function singleSourceProblem(d: Definition, f: Selection) {
   if (source.deck) {
     const sizes = linearHandSizes(d, source);
     if (!sizes) return "";
-    const choices = optionsFor(d, source.id);
+    const choices = deckPool(table, source.deck).cards.map((c) => c.row);
     // Membership constraints ignore the order of records in a hand.
     // Limit the work on large tables without rejecting untested hands.
     let budget = 512;

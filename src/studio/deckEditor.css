@@ -28,6 +28,126 @@
 .editor .deckEditor .deckRequired {
   margin: 14px 0 10px;
 }
+.deckOdds {
+  margin: 12px 0 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  background: #182435;
+  border: 1px solid #344962;
+  border-radius: 10px;
+}
+.deckOdds summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.deckOdds summary small {
+  display: block;
+  margin: 3px 0 0 17px;
+}
+.deckOdds[open] summary {
+  margin-bottom: 8px;
+}
+.editor .deckEditor .deckOdds label,
+.oddsResult {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 10px 0 0;
+}
+.editor .deckEditor .deckOdds input {
+  width: 120px;
+  margin: 0;
+  padding: 5px 8px;
+  min-height: 32px;
+}
+.deckOdds label span {
+  color: var(--dim);
+  font-size: 13px;
+}
+.oddsResult > div {
+  flex: 1;
+  min-width: 0;
+  color: #90dfc5;
+}
+.oddsResult small {
+  display: block;
+}
+.editor .deckEditor .oddsSequence input {
+  flex: 1 1 120px;
+  font-variant-numeric: tabular-nums;
+}
+.oddsSequence small {
+  width: 100%;
+}
+.oddsResult button {
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 13px;
+}
+.oddsList {
+  max-height: 188px;
+  overflow: auto;
+  margin-top: 10px;
+  border-radius: 7px;
+}
+.oddsList table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: #101924;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.oddsList th,
+.oddsList td {
+  padding: 7px 9px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.oddsList th {
+  position: sticky;
+  top: 0;
+  color: var(--dim);
+  background: #243348;
+}
+.oddsList :is(th, td):first-child {
+  text-align: left;
+  width: 42%;
+}
+.oddsList :is(th, td):last-child {
+  width: 24%;
+}
+.editor .deckEditor .oddsList button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.oddsList td:has(button) {
+  padding-block: 2px;
+}
+.editor .deckEditor .oddsList button:hover {
+  color: var(--gold);
+}
+.oddsList [data-hit="true"] {
+  color: #9be5c7;
+  background: #1b383a;
+}
+.deckEditor footer [role="alert"] {
+  max-height: 18vh;
+  overflow: auto;
+}
 .deckEditor .deckPreview {
   padding: 12px;
   border: 1px solid #31445e;
@@ -93,6 +213,19 @@
   text-overflow: ellipsis;
 }
 @media (max-width: 550px) {
+  .oddsResult > div {
+    flex-basis: 100%;
+  }
+  .oddsList th,
+  .oddsList td {
+    padding: 6px 4px;
+  }
+  .oddsList :is(th, td):first-child {
+    width: 36%;
+  }
+  .oddsList :is(th, td):last-child {
+    width: 31%;
+  }
   .editor .deckEditor .batchActions {
     grid-template-columns: 1fr 1.65fr;
   }

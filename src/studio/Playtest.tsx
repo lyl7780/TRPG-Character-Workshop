@@ -70,7 +70,9 @@ export function Playtest({
   const { node, page } = current(mod, draft);
   const ws = { mod, draft, version: 1 };
   const rolls = rollRules(mod.rules);
-  const decks = deckFields(mod).length > 0;
+  const deckItems = deckFields(mod);
+  const decks = deckItems.length > 0;
+  const weighted = deckItems.some((f) => f.deck.weightColumn);
   const random = !!rolls.length || decks;
   const used = fixedFaces(steps);
   const sheet = node.type === "end" ? mod.model.sheet : undefined;
@@ -212,11 +214,10 @@ export function Playtest({
                 {decks ? (
                   <>
                     {rolls.length ? "骰点与抽牌按操作顺序共用序列。" : ""}
-                    每次按剩余记录的表内顺序从 1
-                    开始计数。只剩一张时自动抽取，不消耗序列。已用 {
-                      used.length
-                    }{" "}
-                    个数。
+                    {weighted
+                      ? "按表内顺序从 1 开始。加权抽牌时，每条记录占用等同于权重的连续位置，抽走后重新排列。"
+                      : "每次按剩余记录的表内顺序从 1 开始计数。"}
+                    只剩一张时自动抽取，不消耗序列。已用 {used.length} 个数。
                   </>
                 ) : (
                   <>

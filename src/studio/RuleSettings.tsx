@@ -51,6 +51,7 @@ import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
 import { LookupButton } from "./LookupEditor";
 import { DeckButton } from "./DeckEditor";
+import { deckPool } from "../deckPool";
 import { GroupButton } from "./GroupEditor";
 import { PrerequisiteButton } from "./PrerequisiteEditor";
 import { ThresholdButton } from "./ThresholdEditor";
@@ -106,7 +107,8 @@ export function ChoiceSettings({ p, change, id }: Props) {
   const tables = d.tables.collections ?? [];
   const f = selection(d, id)!;
   const conditionRefs = cardUses(d, { kind: "choice", id });
-  const list = optionsFor(d, id);
+  const pool = table && f.deck ? deckPool(table, f.deck) : undefined;
+  const list = pool ? pool.cards.map((c) => c.row) : optionsFor(d, id);
   const [adding, show] = useState(false);
   const [title, rename] = useState("");
   const max = f.maxSelections ?? 1;
@@ -210,6 +212,8 @@ export function ChoiceSettings({ p, change, id }: Props) {
                 {f.deck.redraws
                   ? "可重抽 " + f.deck.redraws + " 次"
                   : "不能重抽"}
+                {f.deck.includeColumn && " · 已筛选"}
+                {f.deck.weightColumn && " · 按权重抽取"}
               </small>
             </>
           ) : (
@@ -395,8 +399,10 @@ export function ChoiceSettings({ p, change, id }: Props) {
         </div>
       )}
       <b>
-        {f.deck ? "牌堆记录" : f.lookup ? "查表记录" : "可选项"} · {list.length}
+        {f.deck ? "牌堆记录" : f.lookup ? "查表记录" : "可选项"} ·{" "}
+        {pool?.issue ? "需检查数据" : list.length}
       </b>
+      {pool?.issue && <small>{pool.issue.message}</small>}
       <div className="optionList">
         {list.slice(0, 12).map((c) => (
           <span key={c.id}>{c.name}</span>
@@ -417,9 +423,11 @@ export function ChoiceSettings({ p, change, id }: Props) {
           ? "在“规则数据”维护「" +
             table.name +
             "」。" +
-            (useCount > 1
-              ? "此表由 " + useCount + " 个字段共用，新增记录会同步生效。"
-              : "")
+            (f.deck?.includeColumn || f.deck?.weightColumn
+              ? "新增记录后，请在表内填写抽牌所需的列。"
+              : useCount > 1
+                ? "此表由 " + useCount + " 个字段共用，新增记录会同步生效。"
+                : "")
           : "直接添加首个选项会创建同名数据表。"}
       </small>
     </div>

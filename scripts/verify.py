@@ -130,6 +130,9 @@ if tagged.exists():
 deck = Path('output/studio/deck.pdf')
 if deck.exists():
     verify(deck, '夏林', '水壶、毯子', inspiration='7', observe='水壶、毯子', note='', checked=False)
+weighted = Path('output/studio/weighted.pdf')
+if weighted.exists():
+    verify(weighted, '海青', '海玻璃、琥珀', inspiration='8', observe='8', note='贝壳')
 
 # PDF-lib also produces hierarchical field names. The name is shared across
 # two pages and the second one has a nonzero crop origin and a 90° rotation.

@@ -32,6 +32,7 @@ import { poolRules } from "../mechanics";
 import { RollBatch } from "./RollBatch";
 import { LookupButton } from "./LookupEditor";
 import { DeckButton } from "./DeckEditor";
+import { deckFields } from "../deck";
 import { lookupFields, readsColumn } from "../lookup";
 import { groupedFields } from "../choiceGroups";
 import {
@@ -246,6 +247,11 @@ function Columns({ table, p, change }: TableProps) {
         const lookups = lookupFields(p.def).filter(
           (f) => f.table === table.id && readsColumn(f.lookup, c.id),
         );
+        const decks = deckFields(p.def).filter(
+          (f) =>
+            f.table === table.id &&
+            (f.deck.includeColumn === c.id || f.deck.weightColumn === c.id),
+        );
         return (
           <div className="columnRow" key={c.id} data-anchor={"column:" + c.id}>
             <label>
@@ -281,7 +287,12 @@ function Columns({ table, p, change }: TableProps) {
             </label>
             <button
               aria-label={"删除列" + c.label}
-              disabled={!!uses.length || !!lookups.length || !!grouped.length}
+              disabled={
+                !!uses.length ||
+                !!lookups.length ||
+                !!grouped.length ||
+                !!decks.length
+              }
               onClick={() => {
                 if (
                   !window.confirm(
@@ -306,6 +317,12 @@ function Columns({ table, p, change }: TableProps) {
             {!!lookups.length && (
               <small>
                 删除前先解除掷骰查表 · {lookups.map((f) => f.label).join("、")}
+              </small>
+            )}
+            {!!decks.length && (
+              <small>
+                删除前先解除抽牌{c.type === "boolean" ? "筛选" : "权重"} ·{" "}
+                {decks.map((f) => f.label).join("、")}
               </small>
             )}
             {!!grouped.length && (

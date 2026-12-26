@@ -5,7 +5,6 @@ import {
   type CardDraw,
 } from "./contracts";
 import {
-  optionsFor,
   selection,
   sourceTable,
   selectedIds,
@@ -13,17 +12,32 @@ import {
   type Picks,
 } from "./data";
 import type { Roller } from "./dice";
+import {
+  cardIndex,
+  deckPool,
+  sameColumns,
+  totalWeight,
+  type DeckCard,
+} from "./deckPool";
 export type DeckField = Selection & { deck: DeckRule };
 type History = { draws?: CardDraw[] };
 type State = Picks & History & { revision: number };
 export const deckFields = (d: Definition) =>
   d.model.fields.filter((f): f is DeckField => f.type === "choice" && !!f.deck);
+export const minimumDeckSpec = (d: Definition) =>
+  deckFields(d).some((f) => f.deck.includeColumn || f.deck.weightColumn)
+    ? "0.2.18"
+    : "0.2.16";
 export const decksAllowed = (d: Definition) =>
-  supports(d.manifest.specVersion, "0.2.16") || !deckFields(d).length;
-export function deckProblem(d: Definition, f: Selection) {
-  if (!f.deck) return "";
+  !deckFields(d).length || supports(d.manifest.specVersion, minimumDeckSpec(d));
+export function deckIssue(
+  d: Definition,
+  f: Selection,
+): { message: string; row?: string } | undefined {
+  if (!f.deck) return;
   const caption = "无放回抽取「" + f.label + "」";
-  if (!f.table || !sourceTable(d, f.id)) return caption + "需要一张来源数据表";
+  const table = sourceTable(d, f.id);
+  if (!f.table || !table) return { message: caption + "需要一张来源数据表" };
   if (
     f.lookup ||
     f.thresholds ||
@@ -32,18 +46,45 @@ export function deckProblem(d: Definition, f: Selection) {
     f.exclusive ||
     f.minSelections !== undefined
   )
-    return caption + "不能同时设置手动选择条件、名额、最少选择或掷骰查表";
-  if (!optionsFor(d, f.id).length && f.deck.empty === "shuffle")
-    return caption + "没有可洗回的牌，请添加记录或改用抽空后停止";
-  return "";
+    return {
+      message: caption + "不能同时设置手动选择条件、名额、最少选择或掷骰查表",
+    };
+  const pool = deckPool(table, f.deck);
+  if (pool.issue)
+    return {
+      message: caption + " · " + pool.issue.message,
+      row: pool.issue.row,
+    };
+  if (
+    f.deck.scope === "table" &&
+    deckFields(d).some(
+      (peer) =>
+        peer.table === f.table &&
+        peer.deck.scope === "table" &&
+        !sameColumns(f.deck!, peer.deck),
+    )
+  )
+    return {
+      message:
+        caption +
+        "与同表共用牌堆的筛选列或权重列不一致，请统一设置或选择独立牌堆",
+    };
+  if (!pool.cards.length && f.deck.empty === "shuffle")
+    return {
+      message: caption + "没有可洗回的牌，请添加可用记录或改用抽空后停止",
+    };
+}
+export function deckProblem(d: Definition, f: Selection) {
+  return deckIssue(d, f)?.message ?? "";
 }
 const keyOf = (f: DeckField) =>
   f.deck.scope === "field" ? "field:" + f.id : "table:" + f.table;
-type Stock = { round: number; remaining: string[] };
-const fresh = (d: Definition, f: DeckField, round = 1): Stock => ({
-  round,
-  remaining: optionsFor(d, f.id).map((v) => v.id),
-});
+type Stock = { round: number; remaining: DeckCard[]; weighted: boolean };
+function fresh(d: Definition, f: DeckField, round = 1): Stock {
+  const pool = deckPool(sourceTable(d, f.id)!, f.deck);
+  if (pool.issue) throw Error(pool.issue.message);
+  return { round, remaining: pool.cards, weighted: !!f.deck.weightColumn };
+}
 const plan = (d: Definition, f: DeckField, stock: Stock) => {
   const shuffle = !stock.remaining.length && f.deck.empty === "shuffle";
   const next = shuffle ? fresh(d, f, stock.round + 1) : stock;
@@ -72,7 +113,7 @@ export function deckStatus(d: Definition, field: Selection, state: History) {
   );
   const stock = fresh(d, f, round),
     capacity = stock.remaining.length;
-  stock.remaining = stock.remaining.filter((id) => !used.has(id));
+  stock.remaining = stock.remaining.filter((c) => !used.has(c.row.id));
   const next = plan(d, f, stock);
   const retries = current?.rows.length
     ? Math.max(0, (f.deck.redraws ?? 0) + 1 - attempts.length)
@@ -99,16 +140,33 @@ function take(
 ): CardDraw {
   const rows: string[] = [],
     positions: number[] = [];
+  const tickets = stock.weighted ? ([] as number[]) : undefined;
   for (let i = 0; i < count; i++) {
-    const size = stock.remaining.length;
+    const cards = stock.remaining;
+    const size = cards.length;
     // The last card is deterministic and does not consume a random value.
-    const pos = size === 1 ? 1 : draw(size);
-    if (!Number.isInteger(pos) || pos < 1 || pos > size)
-      throw Error("抽牌位置必须在 1 至 " + size + " 之间");
-    positions.push(pos);
-    rows.push(stock.remaining.splice(pos - 1, 1)[0]);
+    let index = 0;
+    if (size > 1) {
+      const range = stock.weighted ? totalWeight(cards) : size;
+      const value = draw(range);
+      if (!Number.isInteger(value) || value < 1 || value > range)
+        throw Error("抽牌位置必须在 1 至 " + range + " 之间");
+      if (tickets) {
+        tickets.push(value);
+        index = cardIndex(cards, value);
+      } else index = value - 1;
+    }
+    positions.push(index + 1);
+    rows.push(cards.splice(index, 1)[0].row.id);
   }
-  return { field, revision, round: stock.round, rows, positions };
+  return {
+    field,
+    revision,
+    round: stock.round,
+    rows,
+    positions,
+    ...(tickets ? { tickets } : {}),
+  };
 }
 export function drawHand(
   d: Definition,
@@ -181,17 +239,20 @@ export function verifyDraws(
       item.round !== next.stock.round ||
       item.positions.length !== next.size ||
       item.rows.length !== next.size ||
+      next.stock.weighted !== (item.tickets !== undefined) ||
       (!next.size && count)
     )
       return fail();
     let index = 0;
     const expected = take(next.stock, f.id, revision, next.size, (size) => {
-      const position = item.positions[index++];
-      if (position < 1 || position > size) throw Error("SAVE_DRAW_INVALID");
+      const position = (item.tickets ?? item.positions)[index++];
+      if (!Number.isInteger(position) || position < 1 || position > size)
+        throw Error("SAVE_DRAW_INVALID");
       return position;
     });
     if (
       !same(expected.rows, item.rows) ||
+      (item.tickets && !same(expected.tickets!, item.tickets)) ||
       !same(expected.positions, item.positions)
     )
       return fail();
@@ -226,16 +287,22 @@ function drawSizes(f: DeckField, before: Set<number>, capacity: number) {
   return { remaining, sizes };
 }
 type Destination = { field?: string; page?: string; after?: string };
-export function firstStocks(d: Definition, table: string, at: Destination) {
-  const capacity =
-    d.tables.collections
-      ?.find((t) => t.id === table)
-      ?.rows.filter((r) => !r.archived).length ?? 0;
+export function firstStocks(
+  d: Definition,
+  table: string,
+  at: Destination,
+  previewCapacity?: number,
+) {
   const peers = new Map(
     deckFields(d)
       .filter((f) => f.deck.scope === "table" && f.table === table)
       .map((f) => [f.id, f]),
   );
+  const source = d.tables.collections?.find((t) => t.id === table);
+  const columns = peers.values().next().value?.deck;
+  const capacity =
+    previewCapacity ??
+    (source ? deckPool(source, columns ?? {}).cards.length : 0);
   const nodes = new Map(d.flows.nodes.map((n) => [n.id, n]));
   let node = nodes.get(d.flows.start),
     available = new Set([capacity]);
@@ -268,10 +335,12 @@ export function linearHandSizes(d: Definition, field: Selection) {
     d.flows.nodes.some((n) => n.type === "branch")
   )
     return;
-  const capacity = optionsFor(d, field.id).length;
+  const table = sourceTable(d, field.id);
+  if (!table) return;
+  const capacity = deckPool(table, field.deck).cards.length;
   const before =
     field.deck.scope === "table"
-      ? firstStocks(d, field.table, { field: field.id })
+      ? firstStocks(d, field.table, { field: field.id }, capacity)
       : [capacity];
   if (!before) return;
   const { sizes } = drawSizes(field as DeckField, new Set(before), capacity);

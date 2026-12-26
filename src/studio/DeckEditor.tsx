@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Layers, X, ArrowRight } from "lucide-react";
 import { deckFields, firstStocks } from "../deck";
+import {
+  deckColumns,
+  deckPool,
+  sameColumns,
+  type DeckColumns,
+} from "../deckPool";
+import { DeckOdds } from "./DeckOdds";
 import type { DeckRule } from "../contracts";
 import type { Selection, Table } from "../data";
 import { nextLabel } from "./components";
@@ -81,17 +88,34 @@ function DeckEditor({
   const [empty, reset] = useState<DeckRule["empty"]>(
     field?.deck?.empty ?? "stop",
   );
-  const rows = table.rows.filter((r) => !r.archived);
+  const [columns, setColumns] = useState<DeckColumns>(() =>
+    deckColumns(field?.deck ?? peers[0]?.deck),
+  );
+  const [syncPeers, confirmSync] = useState(false);
+  const changedPeers =
+    scope === "table" && peers.some((f) => !sameColumns(f.deck, columns));
+  const pool = useMemo(() => deckPool(table, columns), [table, columns]);
+  const capacity = pool.cards.length;
+  const switches = table.columns.filter((c) => c.type === "boolean");
+  const integers = table.columns.filter((c) => c.type === "integer");
+  const configured = !!(columns.includeColumn || columns.weightColumn);
   const [override, remaining] = useState<string>();
+  function pickColumns(value: DeckColumns) {
+    setColumns(deckColumns(value));
+    remaining(undefined);
+    confirmSync(false);
+  }
   const stocks = useMemo(
     () =>
       scope === "table" && peers.length
-        ? firstStocks(d, table.id, { field: field?.id, page, after })
+        ? firstStocks(d, table.id, { field: field?.id, page, after }, capacity)
         : undefined,
-    [d, table.id, field?.id, scope, peers.length, page, after],
+    [d, table.id, field?.id, scope, peers.length, page, after, capacity],
   );
-  const left = override ?? String(stocks?.at(-1) ?? rows.length);
+  const left = override ?? String(stocks?.at(-1) ?? capacity);
   const config: DeckSetup = {
+    ...columns,
+    syncPeers: changedPeers && syncPeers,
     table: table.id,
     field: field?.id,
     page,
@@ -132,7 +156,8 @@ function DeckEditor({
         <div className="rollSetHeading">
           <b>{table.name}</b>
           <small>
-            {rows.length} 张可用 · {table.rows.length - rows.length} 条已归档
+            {pool.issue ? "需检查数据" : capacity + " 张可用"} ·{" "}
+            {table.rows.filter((r) => r.archived).length} 条已归档
           </small>
         </div>
         <small>
@@ -259,7 +284,11 @@ function DeckEditor({
               value={scope}
               onChange={(e) => {
                 share(e.target.value as DeckRule["scope"]);
-                remaining(undefined);
+                pickColumns(
+                  e.target.value === "table" && peers.length
+                    ? peers[0].deck
+                    : columns,
+                );
               }}
             >
               <option value="table">同表共用牌堆</option>
@@ -287,6 +316,82 @@ function DeckEditor({
             ? "本项遇到空堆时洗回所有牌，旧手牌可能再次出现。"
             : "遇到空堆时不取牌。可用「已填写」分支区分有牌和空堆。"}
         </small>
+        {switches.length || integers.length || configured ? (
+          <>
+            <div className="formPair">
+              <label>
+                抽牌筛选列
+                <select
+                  value={columns.includeColumn ?? ""}
+                  onChange={(e) =>
+                    pickColumns({ ...columns, includeColumn: e.target.value })
+                  }
+                >
+                  <option value="">全部未归档记录</option>
+                  {columns.includeColumn &&
+                    !switches.some((c) => c.id === columns.includeColumn) && (
+                      <option value={columns.includeColumn} disabled>
+                        原筛选列已失效
+                      </option>
+                    )}
+                  {switches.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label} 为是
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                抽牌权重列
+                <select
+                  value={columns.weightColumn ?? ""}
+                  onChange={(e) =>
+                    pickColumns({ ...columns, weightColumn: e.target.value })
+                  }
+                >
+                  <option value="">等概率</option>
+                  {columns.weightColumn &&
+                    !integers.some((c) => c.id === columns.weightColumn) && (
+                      <option value={columns.weightColumn} disabled>
+                        原权重列已失效
+                      </option>
+                    )}
+                  {integers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <small>
+              开关选「是」才参与。整数权重越高越容易抽到，0 表示不参与。
+              {(!switches.length || !integers.length) &&
+                "缺少的列可在「规则数据 → 自定义列」添加。"}
+            </small>
+            {changedPeers && (
+              <label className="studioCheck deckRequired">
+                <input
+                  type="checkbox"
+                  checked={syncPeers}
+                  onChange={(e) => confirmSync(e.target.checked)}
+                />
+                同步修改另外 {peers.length} 个共用项的筛选列与权重列
+              </label>
+            )}
+            {configured && !pool.issue && (
+              <DeckOdds
+                key={JSON.stringify(columns)}
+                pool={pool}
+                weighted={!!columns.weightColumn}
+              />
+            )}
+          </>
+        ) : (
+          <small>
+            需要筛选或加权时，可在「规则数据 → 自定义列」添加开关列或整数列。
+          </small>
+        )}
         <label className="studioCheck deckRequired">
           <input
             type="checkbox"
@@ -296,7 +401,7 @@ function DeckEditor({
           必须抽取或确认空堆
         </label>
         <div className="deckPreview">
-          {stocks && stocks[0] < rows.length && (
+          {stocks && stocks[0] < capacity && (
             <div
               className="deckArrivals"
               role="group"
@@ -339,15 +444,13 @@ function DeckEditor({
             <input
               type="number"
               min={0}
-              max={rows.length}
+              max={capacity}
               value={left}
               onChange={(e) => remaining(e.target.value)}
             />
           </label>
           <button onClick={() => remaining("0")}>查看空堆</button>
-          <button onClick={() => remaining(String(rows.length))}>
-            恢复满堆
-          </button>
+          <button onClick={() => remaining(String(capacity))}>恢复满堆</button>
           <small role="status">
             {issue
               ? "请先完成设置"
