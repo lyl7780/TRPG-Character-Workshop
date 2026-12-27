@@ -124,9 +124,18 @@ export function BudgetSettings({ d, pool, update }: EditProps) {
               × {v.multiplier}
             </span>
           ))}
-          。只读取已采用的骰点，重掷后重新计算。
+          。重掷后按采用的骰点重新计算。基础值、选项和条件加值都不计入预算。
         </small>
       )}
+      {links.length > 0 &&
+        links.some((v) =>
+          rolls.some((r) => r.target === v.target && r.skill),
+        ) && (
+          <small className="fundingInputsNote">
+            要用增强后的数值计算派生项，请在「条件加值」选择「引用数值项」，公式使用{" "}
+            <code>source</code>。当前点数池还不能用该最终值作预算。
+          </small>
+        )}
     </div>
   );
 }

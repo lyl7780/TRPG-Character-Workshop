@@ -20,6 +20,7 @@ import { deckFields } from "../deck";
 import { PlayerFlow, Summary } from "../PlayerFlow";
 import { visibleSections } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
+import { CardReader } from "../CardReader";
 import { ExportDialog } from "../ExportDialog";
 import { title } from "./project";
 import type { Entry } from "./store";
@@ -374,6 +375,7 @@ export function Playtest({
               )}
               {sheet && sections.length > 0 ? (
                 <div className="trialCard">
+                  <CardReader sheet={sheet} sections={sections} />
                   <CharacterCard sheet={sheet} sections={sections} />
                   <details>
                     <summary>查看完整摘要</summary>

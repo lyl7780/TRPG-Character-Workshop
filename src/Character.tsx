@@ -21,6 +21,7 @@ import { RollHistory } from "./RollPanel";
 import { PairDisplay } from "./PairDisplay";
 import { DeckOverview } from "./DeckPanel";
 import { CharacterCard } from "./CharacterCard";
+import { CardReader } from "./CardReader";
 import { filterInputs } from "./routes";
 import { visibleSections } from "./characterSheet";
 import { PurchaseHistory } from "./PriceDetails";
@@ -290,6 +291,17 @@ export function Character({
     stats.length === 1 ? effectiveRoll(stats[0], records) : undefined;
   const name = characterName(d.snapshot);
   const nameSection = spotlight(titleField(m)?.id);
+  function inspectRecord(record: string) {
+    setTab("角色总览");
+    showSkill(
+      skills.findIndex((s) => s.id === record),
+      true,
+    );
+    if (!window.matchMedia("(max-width:930px)").matches)
+      requestAnimationFrame(() =>
+        tabs.current?.scrollIntoView({ block: "start" }),
+      );
+  }
   return (
     <div className="characterPage">
       <div className="roleTop">
@@ -298,6 +310,15 @@ export function Character({
           工作区
         </button>
         <span className="space" />
+        {card && (
+          <CardReader
+            sheet={card}
+            sections={sections}
+            nameSection={nameSection}
+            inspect={inspectRecord}
+            disabled={disabled}
+          />
+        )}
         {!readOnly && (
           <button disabled={disabled} onClick={edit}>
             <Pencil />
@@ -352,17 +373,7 @@ export function Character({
           sheet={card}
           sections={sections}
           nameSection={nameSection}
-          inspect={(record) => {
-            setTab("角色总览");
-            showSkill(
-              skills.findIndex((s) => s.id === record),
-              true,
-            );
-            if (!window.matchMedia("(max-width:930px)").matches)
-              requestAnimationFrame(() =>
-                tabs.current?.scrollIntoView({ block: "start" }),
-              );
-          }}
+          inspect={inspectRecord}
         />
       )}
       {tab === "角色总览" && (

@@ -1,0 +1,210 @@
+.trialCard > .cardReaderButton {
+  margin: 0 0 10px auto;
+}
+.sheetPreview .cardReaderButton {
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 34px;
+}
+.cardReaderButton svg {
+  width: 17px;
+  height: 17px;
+}
+dialog.cardReader {
+  background: var(--bg);
+  color: inherit;
+  padding: 0;
+  width: min(96vw, 1350px);
+  height: min(94dvh, 1300px);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: hidden;
+  border: 1px solid #41526b;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px #05080d82;
+}
+.cardReader[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cardReader::backdrop {
+  background: #060913c7;
+  backdrop-filter: blur(3px);
+}
+.cardReader > header,
+.readerTools,
+.readerNav,
+.readerQuery {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cardReader > header,
+.readerTools {
+  padding: 12px 22px;
+  flex: none;
+}
+.cardReader > header {
+  background: var(--panel);
+}
+.cardReader > header b {
+  font-size: 18px;
+}
+.cardReader .readerSize {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.cardReader :is(header, .readerTools) button {
+  padding: 6px 8px;
+  min-width: 34px;
+  min-height: 34px;
+  gap: 5px;
+  justify-content: center;
+}
+.cardReader button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #a88651;
+  background: #392e1c;
+}
+.cardReader :is(header, .readerTools) svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.readerTools {
+  background: var(--panel);
+  border-bottom: 1px solid var(--edge);
+}
+.readerQuery,
+.readerTools select {
+  background: #101620;
+  color: #ecf3fc;
+  min-width: 0;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #38495f;
+  border-radius: 7px;
+  height: 40px;
+  font: inherit;
+  font-size: 14px;
+}
+.readerTools select {
+  width: 29%;
+  max-width: 340px;
+}
+.readerQuery {
+  flex: 1;
+}
+.readerQuery:focus-within {
+  border-color: var(--gold);
+}
+.cardReader .readerQuery input:not([hidden]) {
+  width: 0;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.readerNav {
+  gap: 5px;
+}
+.readerNav small {
+  margin: 0 6px 0 0;
+  min-width: 5em;
+  justify-content: center;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.cardReader .readerQuery button {
+  background: transparent;
+  border: none;
+  padding: 4px;
+  min-width: 24px;
+}
+.readerBody {
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+}
+.readerFrame {
+  margin-inline: auto;
+}
+.readerFrame[data-phone="true"] {
+  width: min(390px, 100%);
+  border: 1px solid #405067;
+  border-radius: 20px;
+  padding: 14px;
+  background: #101620;
+}
+.readerBody .readerMatch {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  background-color: #383023;
+}
+@media (max-width: 700px) {
+  .roleTop .cardReaderButton span {
+    display: none;
+  }
+  .sheetPreview .cardReaderButton span {
+    display: none;
+  }
+  dialog.cardReader {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .cardReader > header,
+  .readerTools,
+  .readerBody {
+    padding: 10px 12px;
+  }
+  .cardReader > header {
+    gap: 7px;
+  }
+  .cardReader > header b {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .cardReader .readerSize {
+    font-size: 12px;
+  }
+  .cardReader > header button {
+    flex: none;
+  }
+  .readerTools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+  .readerTools select {
+    width: 100%;
+    max-width: none;
+  }
+  .readerQuery {
+    grid-area: 1/1/1/-1;
+  }
+  .readerNav small {
+    font-size: 12px;
+    min-width: 0;
+  }
+  .readerFrame[data-phone="true"] {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+}
+@media (max-height: 440px) {
+  .cardReader > header,
+  .readerTools {
+    padding-block: 4px;
+  }
+}

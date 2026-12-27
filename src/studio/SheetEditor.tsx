@@ -26,6 +26,7 @@ import {
   itemKey,
 } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
+import { CardReader } from "../CardReader";
 import { testLabel, minimumCardSpec } from "../characterTests";
 import { type Project, type Change, requireSpec, uid } from "./project";
 import {
@@ -578,6 +579,13 @@ export function SheetEditor({
             <Eye />
             <b>{sheet ? "成卡预览" : "建议布局"}</b>
             <span className="space" />
+            <CardReader
+              preview
+              phone={phone}
+              live={!!live}
+              sheet={example}
+              sections={parts}
+            />
             <div className="sheetSwitch" role="group" aria-label="成卡预览宽度">
               <button aria-pressed={!phone} onClick={() => narrow(false)}>
                 <Monitor />

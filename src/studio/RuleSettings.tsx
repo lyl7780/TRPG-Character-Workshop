@@ -884,9 +884,20 @@ export function PoolSettings({ p, change, id }: Props) {
               ? "只允许勾选的数值项。"
               : "默认包含以后新增的数值项。"}
             {pool.pricing
-              ? "上限按购买等级填写，留空时只受预算限制。"
-              : "每项上限留空时可分配到池内全部点数。"}
+              ? "上限按本池买入的等级填写。"
+              : "上限按本池投入的点数填写。"}
+            基础值、其他池投入与额外加值另计。留空不设单项上限。
           </small>
+          <details className="pointLimitsHelp">
+            <summary>怎样限制最终值，或按选项设置上下限？</summary>
+            <small>
+              基础值为 10、本池上限为 3 时，单靠本池可加到 13。在「计算与条件 →
+              添加成卡校验」，可以要求最终值落在指定范围内。
+            </small>
+            <small>
+              在「何时校验」选择前面的选项，在「必须满足」选择「数值项的最终值」。下限和上限各建一条。它们在校验和保存时生效，不会改变分配时的「最大」按钮。
+            </small>
+          </details>
           <div className="skillTargets">
             {skills.map((s) => {
               const checked = eligible(p.def, pool, s.id);
