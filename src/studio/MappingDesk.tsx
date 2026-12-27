@@ -12,7 +12,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { TemplateInfo, TemplateField } from "../pdf";
-import type { Change, Project } from "./project";
+import type { Change, Project, Destination } from "./project";
 import {
   bindField,
   bindingLimit,
@@ -25,6 +25,7 @@ import { MappingPaper } from "./MappingPaper";
 import { BindingDialog } from "./BindingDialog";
 
 type Props = {
+  initial?: Destination;
   p: Project;
   change: Change;
   pageId: string;
@@ -39,6 +40,7 @@ const blockSize = 36;
 
 export function MappingDesk({
   info,
+  initial,
   missing,
   conflicts,
   list,
@@ -121,6 +123,12 @@ export function MappingDesk({
     turn(f.locations[index].page);
     if (openPaper) setList(false);
   }
+  useEffect(() => {
+    if (!initial?.pdfField) return;
+    const f = info.fields.find((field) => field.name === initial.pdfField);
+    if (f?.locations.length)
+      pick(f, Math.min(initial.pdfWidget ?? 0, f.locations.length - 1));
+  }, [info, initial]);
   useEffect(() => {
     rows.current?.scrollTo(0, 0);
   }, [shown, query, onPage, status]);
@@ -276,6 +284,8 @@ export function MappingDesk({
                 key={f.name}
                 ref={active ? activeRow : undefined}
                 data-active={active}
+                data-paper-field={f.name}
+                data-paper-widget={active ? selected.index : undefined}
               >
                 <div className="mapField">
                   <button

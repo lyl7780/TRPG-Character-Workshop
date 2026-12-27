@@ -448,6 +448,8 @@ export type Panel =
   | "PDF 映射";
 export type Destination = {
   panel: Panel;
+  pdfField?: string;
+  pdfWidget?: number;
   node?: string;
   page?: string;
   table?: string;

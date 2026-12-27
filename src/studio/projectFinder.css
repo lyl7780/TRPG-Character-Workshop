@@ -1,0 +1,353 @@
+.projectFinder {
+  width: min(740px, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  height: min(748px, 90dvh);
+  padding: 0;
+  border: 1px solid #43536b;
+  border-radius: 14px;
+  color: inherit;
+  background: #151d28;
+  box-shadow: 0 20px 68px #0007;
+}
+.projectFinder[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.projectFinder::backdrop {
+  background: #040911b5;
+  backdrop-filter: blur(3px);
+}
+.projectFinder header,
+.lookupControls,
+.lookupCount,
+.lookupHit,
+.lookupHeading,
+.lookupStatus {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.projectFinder header {
+  position: static;
+  padding: 14px 20px 8px;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+}
+.projectFinder header > svg {
+  width: 21px;
+  color: var(--gold);
+}
+.projectFinder h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+}
+.projectFinder header button:not(:hover) {
+  border-color: transparent;
+  background: none;
+}
+.lookupControls,
+.lookupCount {
+  padding: 5px 20px;
+}
+.projectFinder .lookupControls input,
+.projectFinder .lookupControls select {
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  font-size: 15px;
+  color: inherit;
+  background: #101722;
+  border: 1px solid #465977;
+  padding: 10px 12px;
+  border-radius: 7px;
+}
+.lookupControls input {
+  flex: 1;
+}
+.projectFinder .lookupControls select {
+  flex: 0 0 132px;
+  width: 132px;
+}
+.lookupControls :is(input, select):focus {
+  outline: 1px solid var(--gold);
+}
+.lookupCount {
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--dim);
+}
+.lookupCount b {
+  font-weight: 500;
+  color: #b9d7f4;
+}
+.projectFinder .lookupList {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  padding: 2px 20px 16px;
+  scroll-padding-block: 12px;
+}
+.lookupHit {
+  padding: 3px 5px 3px 3px;
+  background: #1b2635;
+  border: 1px solid transparent;
+  margin-top: 5px;
+  border-radius: 9px;
+  gap: 5px;
+}
+.lookupHit:is([data-current="true"], :focus-within) {
+  background: #22344a;
+  border-color: #5980ad;
+}
+.lookupHit:focus-within {
+  outline: 1px solid var(--blue);
+}
+.editor .lookupHit button:not(.graphNode) {
+  background: none;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-height: 40px;
+}
+.editor .lookupHit button:not(.graphNode):hover {
+  background: #2b3b50;
+}
+.editor .lookupHit .lookupLocate:not(.graphNode) {
+  flex: 1;
+  text-align: left;
+  padding: 7px 9px;
+  gap: 9px;
+  justify-content: space-between;
+}
+.lookupLocate div {
+  min-width: 0;
+}
+.lookupLocate > svg {
+  color: #abbfd6;
+  flex: none;
+  width: 16px;
+}
+.lookupLocate :is(small, strong) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.lookupLocate small {
+  color: #a8d6ff;
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.lookupLocate small span {
+  color: var(--dim);
+}
+.lookupLocate strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f1f5ff;
+}
+.lookupLocate .hitContext {
+  color: #adbbcd;
+  font-size: 13px;
+}
+.lookupLocate .hitExcerpt {
+  color: #d5dfeb;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.hitExcerpt mark {
+  color: #ffdb8c;
+  background: #493c26;
+  border-radius: 3px;
+  padding-inline: 2px;
+}
+.dataUsage .referenceAction {
+  margin: 0 8px 4px 0;
+  vertical-align: middle;
+}
+.editor .lookupHit .lookupRefs:not(.graphNode) {
+  flex: none;
+  color: #b9d7f4;
+  gap: 5px;
+  padding: 5px;
+  font-size: 13px;
+}
+.lookupRefs svg {
+  width: 17px;
+  height: 17px;
+}
+.lookupRefs svg:last-child {
+  width: 14px;
+}
+.projectFinder footer {
+  flex: none;
+  margin: 0;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--dim);
+  border-top: 1px solid var(--studioLine);
+}
+.lookupSubject {
+  margin: 4px 20px 6px;
+  padding: 10px 13px 13px;
+  background: #202d40;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.lookupSubject h4 {
+  margin: 6px 0 0;
+  max-height: 3em;
+  overflow: auto;
+  color: #fff;
+  font-size: 17px;
+}
+.lookupSubject small {
+  display: block;
+  max-height: 3em;
+  overflow: auto;
+  color: #c5cfda;
+  font-size: 13px;
+}
+.editor .lookupHeading button:not(.graphNode) {
+  font-size: 13px;
+  padding: 5px 9px;
+}
+.editor .lookupHeading .subjectLocate {
+  color: var(--gold);
+}
+.projectFinder .lookupList section {
+  background: none;
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+.lookupList section > h4 {
+  margin: 12px 0 5px;
+  font-size: 14px;
+  color: var(--gold);
+}
+.lookupList section > small,
+.lookupMissing {
+  font-size: 13px;
+  color: var(--dim);
+}
+.lookupMissing {
+  margin-inline: 20px;
+}
+.emptyLookup {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 40px 10px;
+  color: var(--dim);
+}
+.lookupMore {
+  margin: 14px auto 0;
+  width: 100%;
+}
+.studioRail .finderBack {
+  color: var(--gold);
+}
+.editor .referenceAction:not(.graphNode) {
+  padding: 5px 9px;
+  gap: 6px;
+  font-size: 13px;
+  color: #add8ff;
+}
+@media (max-width: 540px) {
+  .projectFinder header,
+  .projectFinder .lookupControls,
+  .lookupCount,
+  .projectFinder footer,
+  .projectFinder .lookupList {
+    padding-inline: 11px;
+  }
+  .lookupSubject {
+    margin-inline: 10px;
+  }
+  .lookupControls {
+    flex-wrap: wrap;
+  }
+  .lookupControls :is(input, select) {
+    padding: 8px;
+    font-size: 14px;
+  }
+  .lookupControls input {
+    flex: 1 0 195px;
+  }
+  .projectFinder .lookupControls select {
+    flex: 1;
+    min-width: 102px;
+  }
+  .lookupHit {
+    gap: 1px;
+  }
+  .lookupRefs svg:last-child,
+  .lookupLocate > svg,
+  .lookupCount > span {
+    display: none;
+  }
+  .editor .lookupHit .lookupRefs:not(.graphNode) {
+    padding: 4px 6px;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .lookupRefs svg {
+    width: 20px;
+    height: 20px;
+  }
+  .editor .lookupHit .lookupLocate:not(.graphNode) {
+    padding: 6px;
+  }
+  .projectFinder footer {
+    font-size: 12px;
+    padding-block: 6px;
+  }
+  .editor .lookupHeading button:not(.graphNode) {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .lookupHeading {
+    gap: 4px;
+  }
+  .lookupHeading .subjectLocate svg {
+    display: none;
+  }
+}
+.recordEditor {
+  container: record/inline-size;
+}
+@container record (max-width:315px) {
+  .recordEditor .referenceAction span {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .projectFinder[open] {
+    max-height: 96dvh;
+    height: 96dvh;
+  }
+  .projectFinder header {
+    padding-block: 3px;
+  }
+  .projectFinder footer,
+  .lookupCount {
+    display: none;
+  }
+  .lookupSubject {
+    padding: 4px 8px;
+  }
+  .lookupSubject h4,
+  .lookupSubject small {
+    max-height: 1.6em;
+  }
+}

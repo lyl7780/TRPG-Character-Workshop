@@ -10,13 +10,14 @@ import {
   ListPlus,
 } from "lucide-react";
 import { reviewBindings, type Binding } from "../pdfPlan";
-import type { Change, Project } from "./project";
+import type { Change, Project, Destination } from "./project";
 import type { useTemplate } from "./mappingData";
 import { MappingDesk } from "./MappingDesk";
 import { BindingBatch } from "./BindingBatch";
 import { FormBuilder } from "./FormBuilder";
 
 type Props = {
+  initial?: Destination;
   p: Project;
   change: Change;
   pageId: string;

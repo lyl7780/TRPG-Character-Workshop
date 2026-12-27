@@ -12,6 +12,7 @@ import {
   ListPlus,
   Plus,
   Trash2,
+  Waypoints,
   X,
 } from "lucide-react";
 import {
@@ -45,15 +46,20 @@ import {
   tableUses,
 } from "./records";
 import "./records.css";
+import { rowKey, tableKey } from "./projectIndex";
 
 type Props = { p: Project; change: Change };
 type Navigation = {
+  references: (key: string) => void;
   initial?: Destination;
   pageId: string;
   go: (to: Destination) => void;
 };
 type TableProps = Props & { table: Table };
-type RecordProps = TableProps & { row: Row };
+type RecordProps = TableProps & {
+  row: Row;
+  references: Navigation["references"];
+};
 const types = {
   text: "文本",
   integer: "整数",
@@ -397,7 +403,7 @@ function Columns({ table, p, change }: TableProps) {
   );
 }
 
-function RecordEditor({ table, row, p, change }: RecordProps) {
+function RecordEditor({ table, row, p, change, references }: RecordProps) {
   const uses = rowUses(p.def, table, row);
   const position = table.rows.indexOf(row);
   function edit(fn: (row: Row) => void) {
@@ -479,6 +485,15 @@ function RecordEditor({ table, row, p, change }: RecordProps) {
         <b>记录详情</b>
         <small>#{position + 1}</small>
         <span className="space" />
+        <button
+          className="referenceAction"
+          aria-label="查看记录引用"
+          title="查看记录引用"
+          onClick={() => references(rowKey(table.id, row.id))}
+        >
+          <Waypoints />
+          <span>查看引用</span>
+        </button>
         <button
           aria-label="上移记录"
           disabled={!position}
@@ -595,6 +610,7 @@ function TableEditor({
   p,
   table,
   change,
+  references,
   initial,
   go,
   pageId,
@@ -647,7 +663,11 @@ function TableEditor({
   const blockers =
     uses.length || table.rows.some((r) => rowUses(p.def, table, r).length);
   return (
-    <div className="dataBody">
+    <div
+      className="dataBody"
+      data-current-table={table.id}
+      data-current-row={tab === "columns" ? undefined : row?.id}
+    >
       <div className="tableTitle">
         <label>
           数据表名称
@@ -742,6 +762,14 @@ function TableEditor({
         </div>
       )}
       <small className="dataUsage">
+        <button
+          className="referenceAction"
+          aria-label="查看整表引用"
+          onClick={() => references(tableKey(table.id))}
+        >
+          <Waypoints />
+          整表引用
+        </button>
         {uses.length
           ? "用于 " + uses.join("、")
           : table.kind === "numbers"
@@ -845,6 +873,7 @@ function TableEditor({
           {row ? (
             <RecordEditor
               key={row.id}
+              references={references}
               p={p}
               table={table}
               row={row}
@@ -869,7 +898,14 @@ function TableEditor({
   );
 }
 
-export function Data({ p, change, initial, go, pageId }: Props & Navigation) {
+export function Data({
+  p,
+  change,
+  initial,
+  go,
+  pageId,
+  references,
+}: Props & Navigation) {
   const [id, choose] = useState(initial?.table ?? "");
   const [adding, open] = useState(false);
   const tables = p.def.tables.collections!;
@@ -918,6 +954,7 @@ export function Data({ p, change, initial, go, pageId }: Props & Navigation) {
           </div>
           <TableEditor
             p={p}
+            references={references}
             table={table}
             key={table.id}
             change={change}

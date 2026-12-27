@@ -1,4 +1,5 @@
 import { TemplatePicker } from "./TemplatePicker";
+import { useProjectFinder } from "./useProjectFinder";
 import { upgradeTables } from "./records";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -344,7 +345,8 @@ function Editor({
     check(false);
     if (next.node) select(next.node);
     if (next.page) choose(next.page);
-    if (next.panel === "规则数据") markJump((n) => n + 1);
+    if (next.panel === "规则数据" || next.panel === "成卡展示")
+      markJump((n) => n + 1);
     reveal({ ...next });
     open(next.panel);
   }
@@ -537,6 +539,15 @@ function Editor({
     }
   }
   const blocked = busy || saving || !!failure || !!issue || sheet.pending;
+  const finder = useProjectFinder({
+    p,
+    paper: sheet.info?.fields,
+    tab,
+    selected,
+    page,
+    enabled: !busy && !review && (!test || !!coverage),
+    go: locate,
+  });
   const installDialog = review && (
     <InstallDialog
       compiled={review.compiled}
@@ -595,6 +606,7 @@ function Editor({
   const props = { p, change };
   const editor = (
     <div className="editor">
+      {finder.dialog}
       {installDialog}
       {guiding && (
         <AuthorGuide
@@ -721,6 +733,7 @@ function Editor({
             <Compass />
             <span>制作清单</span>
           </button>
+          {finder.actions}
           <h4>工程资源</h4>
           {panels.map(([t, Icon]) => (
             <button
@@ -761,7 +774,12 @@ function Editor({
             规约 {m.specVersion}
           </small>
         </div>
-        <div className="studioCenter" inert={busy}>
+        <div
+          className="studioCenter"
+          inert={busy}
+          ref={finder.area}
+          onFocusCapture={finder.track}
+        >
           <div className="studioTabs">
             {panels
               .filter(
@@ -816,6 +834,7 @@ function Editor({
               {tab === "规则数据" && (
                 <Data
                   {...props}
+                  references={finder.open}
                   key={jump}
                   initial={target}
                   pageId={page}
@@ -826,6 +845,7 @@ function Editor({
               {tab === "成卡展示" && (
                 <SheetEditor
                   {...props}
+                  key={jump}
                   sample={sample}
                   initial={
                     target?.anchor?.startsWith("sheet:")
@@ -840,6 +860,7 @@ function Editor({
               {tab === "PDF 映射" && (
                 <Mapping
                   {...props}
+                  initial={target}
                   sheet={sheet}
                   building={building}
                   build={build}

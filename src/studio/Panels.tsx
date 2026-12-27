@@ -1,6 +1,7 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 export { Data } from "./RuleData";
 import { Requirements } from "./CharacterCondition";
+import { effectKey } from "./projectIndex";
 import { Modifiers } from "./Modifiers";
 import { Plus, Trash2, ChevronRight, FileDown } from "lucide-react";
 import { rollRules, poolRules } from "../mechanics";
@@ -117,6 +118,7 @@ export function Info({
             作者
             <input
               value={m.author ?? ""}
+              data-anchor="info:author"
               maxLength={100}
               onChange={(e) =>
                 change((p) => {
@@ -152,6 +154,7 @@ export function Info({
               {key === "nameField" ? "角色名称来源" : "副标题来源"}
               <select
                 value={p.def.model[key] ?? ""}
+                data-anchor={"info:" + key}
                 onChange={(e) =>
                   change(({ def }) => {
                     if (e.target.value) def.model[key] = e.target.value;
@@ -242,7 +245,11 @@ export function Rules({ p, change }: Props) {
         已触发的条件加值
       </p>
       {r.effects.map((e, i) => (
-        <div key={i} className="formCard effectLine">
+        <div
+          key={i}
+          className="formCard effectLine"
+          data-anchor={effectKey(e, i)}
+        >
           <label>
             触发选项
             <select
