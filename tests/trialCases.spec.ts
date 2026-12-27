@@ -450,3 +450,180 @@ test("a narrow display can navigate between the list and a long case, and a larg
   await click(p, "关闭试跑案例");
   await expect(hero(p)).toHaveValue("保留正在进行的试跑");
 });
+
+const coverage = (p: Page) =>
+  book(p).getByRole("region", { name: "流程覆盖明细" });
+const row = (p: Page, id: string) =>
+  coverage(p).locator('[data-coverage-node="' + id + '"]');
+
+test("Flow coverage distinguishes nodes from exits, inspects contributing cases and reaches untested nodes on the canvas", async ({
+  page: p,
+}, info) => {
+  await exercise(p, 0, false);
+  await click(p, "流程覆盖");
+  await expect(coverage(p)).toContainText("请先点");
+  await click(p, "返回案例", "山路 · 百分骰", "复测本条");
+  await expect(status(p)).toContainText("一致 1");
+  await p.getByLabel("搜索试跑案例").fill("水路");
+  await click(p, "流程覆盖");
+  await expect(coverage(p)).toContainText("已复测 1 / 3 条");
+  await expect(coverage(p).locator(".coverageMeter b")).toHaveText([
+    "5 / 6",
+    "4 / 9",
+    "1 / 2",
+  ]);
+  await expect(row(p, "low")).toContainText("未到达");
+  await expect(row(p, "fork")).toContainText("未走过");
+  await row(p, "fork").getByRole("button", { name: "不满足 未走过" }).click();
+  await expect(row(p, "fork")).toContainText("沿河而行");
+  await click(p, "分支与校验");
+  await expect(coverage(p).locator(".coverageRow")).toHaveCount(1);
+  await row(p, "fork")
+    .getByRole("button", { name: "满足 1 条", exact: true })
+    .click();
+  await expect(row(p, "fork").locator(".coveredBy")).toContainText(
+    "山路 · 百分骰",
+  );
+  await p.screenshot({ path: "output/studio/case-coverage.png" });
+  await row(p, "fork").locator(".coveredBy button").click();
+  await expect(book(p).locator("article h3")).toHaveText("山路 · 百分骰");
+  await expect(p.getByLabel("搜索试跑案例")).toHaveValue("");
+  await click(p, "流程覆盖");
+  const file = info.outputPath("coverage.json");
+  await download(p, "导出报告", file);
+  const report = JSON.parse(readFileSync(file, "utf8"));
+  expect(report.coverage).toMatchObject({
+    tested: 1,
+    interrupted: 0,
+    decisions: { hit: 1, total: 2 },
+  });
+  expect(report.cases).toHaveLength(3);
+  await click(p, "定位覆盖节点 是否走山路 · fork");
+  const selected = p.locator(".graphNode[aria-pressed=true]");
+  await expect(selected).toHaveAttribute("data-node", "fork");
+  await expect(selected).toHaveAttribute("data-tested", "partial");
+  await expect(p.locator(".coverageNote")).toContainText("不满足");
+  await expect(
+    p.locator('.wireHandle[data-node="fork"][data-missed=true]'),
+  ).toHaveCount(1);
+  await expect(btn(p, "节点 沿河而行")).toHaveAttribute("data-tested", "none");
+  await expect(btn(p, "节点 创建完成")).toHaveAttribute(
+    "data-tested",
+    "visited",
+  );
+  await expect(btn(p, "撤销")).toBeDisabled();
+  await p.screenshot({ path: "output/studio/case-coverage-map.png" });
+  await click(p, "下一待测节点");
+  await expect(selected).toHaveAttribute("data-node", "high");
+  await click(p, "下一待测节点");
+  await expect(selected).toHaveAttribute("data-node", "low");
+  await p.getByLabel("页面标题").fill("水路改名");
+  await expect(p.locator(".graphNode[data-tested]")).toHaveCount(0);
+  await expect(btn(p, "关闭覆盖标记")).toHaveCount(0);
+  await click(p, "撤销");
+  await expect(btn(p, "节点 沿河而行")).toBeVisible();
+  await expect(p.locator(".coverageGuide")).toHaveCount(0);
+});
+
+test("Flow coverage reports only completed actions on an interrupted route, independent of filters and deletions", async ({
+  page: p,
+}) => {
+  await exercise(p, 0, true);
+  await click(p, "全部复测");
+  await expect(status(p)).toContainText("中断 2");
+  await p.getByLabel("仅变化和中断").check();
+  await click(p, "流程覆盖");
+  await expect(coverage(p)).toContainText("含 2 条中断");
+  await expect(coverage(p).locator(".coverageMeter b")).toHaveText([
+    "6 / 6",
+    "6 / 9",
+    "2 / 2",
+  ]);
+  await expect(row(p, "high")).toContainText("到达 2 条");
+  await expect(
+    row(p, "high").getByRole("button", { name: "确认 未走过" }),
+  ).toBeVisible();
+  await click(p, "全部节点");
+  await p.getByLabel("筛选覆盖节点").fill("ＦＩＮＩＳＨ");
+  await expect(coverage(p).locator(".coverageRow")).toHaveCount(1);
+  await row(p, "finish").getByRole("button", { name: "到达 1 条" }).click();
+  await row(p, "finish").locator(".coveredBy button").click();
+  await expect(book(p).locator("article h3")).toHaveText("水路 · 用完训练点");
+  confirm(p);
+  await click(p, "删除案例");
+  await expect(cases(p)).toHaveCount(2);
+  await click(p, "流程覆盖");
+  await expect(coverage(p)).toContainText("已复测 2 / 2 条");
+  await expect(row(p, "finish")).toContainText("未到达");
+  await click(p, "定位覆盖节点 创建完成 · finish", "关闭覆盖标记");
+  await expect(p.locator(".coverageNote")).toHaveCount(0);
+  await expect(btn(p, "撤销")).toBeDisabled();
+});
+
+test("Flow coverage fits a small phone and leaves trial inputs intact when inspecting a case", async ({
+  page: p,
+}) => {
+  await exercise(p, 0, false);
+  await click(p, "关闭试跑案例");
+  await hero(p).fill("保留当前值");
+  await click(p, "试跑案例", "全部复测");
+  await expect(status(p)).toContainText("一致 3");
+  await click(p, "流程覆盖", "分支与校验");
+  await row(p, "fork")
+    .getByRole("button", { name: "满足 2 条", exact: true })
+    .click();
+  for (const width of [390, 360, 320]) {
+    await p.setViewportSize({ width, height: 760 });
+    for (const el of [
+      book(p),
+      book(p).locator(".caseScroll"),
+      coverage(p),
+      row(p, "fork"),
+    ])
+      expect(
+        await el.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    await row(p, "fork").scrollIntoViewIfNeeded();
+  }
+  await p.screenshot({ path: "output/studio/case-coverage-phone.png" });
+  await click(p, "定位覆盖节点 是否走山路 · fork");
+  await expect(book(p)).not.toBeVisible();
+  const guide = p.locator(".coverageGuide");
+  await expect(guide).toBeVisible();
+  expect(
+    await guide.evaluate((n) => n.scrollWidth - n.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await click(p, "返回报告");
+  await expect(coverage(p)).toContainText("已复测 3 / 3 条");
+  await expect(btn(p, "分支与校验")).toHaveAttribute("aria-pressed", "true");
+  await row(p, "fork").locator(".coveredBy button").first().click();
+  await expect(book(p).locator("article")).toBeFocused();
+  await click(p, "关闭试跑案例");
+  await expect(hero(p)).toHaveValue("保留当前值");
+});
+
+test("Flow coverage clears stale results when another tab edits the suite during canvas review", async ({
+  page: p,
+}) => {
+  await exercise(p, 0, false);
+  await click(p, "全部复测");
+  await expect(status(p)).toContainText("一致 3");
+  await click(p, "流程覆盖", "全部节点", "定位覆盖节点 创建完成 · finish");
+  const other = await p.context().newPage();
+  try {
+    await other.goto(p.url());
+    await click(other, "试跑");
+    await opened(other);
+    confirm(other);
+    await click(other, "删除案例");
+    await expect(cases(other)).toHaveCount(2);
+    await click(p, "返回报告");
+    await expect(book(p)).toContainText("其他窗口已修改案例");
+    await expect(status(p)).toContainText("未复测 2");
+    await expect(btn(p, "导出报告")).toBeDisabled();
+    await click(p, "全部复测");
+    await expect(status(p)).toContainText("一致 2");
+  } finally {
+    await other.close();
+  }
+});

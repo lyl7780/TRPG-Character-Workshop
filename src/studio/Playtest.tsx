@@ -24,6 +24,7 @@ import { ExportDialog } from "../ExportDialog";
 import { title } from "./project";
 import type { Entry } from "./store";
 import { CaseBook } from "./CaseBook";
+import type { CanvasReview } from "./caseCoverage";
 import {
   act,
   fixedFaces,
@@ -41,6 +42,7 @@ import "./trial.css";
 
 type Props = {
   entry: Entry;
+  paused: boolean;
   mod: Mod;
   previous?: Sample;
   save: (sample?: Sample) => void;
@@ -50,10 +52,16 @@ type Props = {
   suggestion: string;
   changeVersion: (version: string, sample: Sample) => void;
   busy: boolean;
-  close: (location?: { node: string; page?: string; sheet?: boolean }) => void;
+  close: (location?: {
+    node: string;
+    page?: string;
+    sheet?: boolean;
+    review?: CanvasReview;
+  }) => void;
 };
 export function Playtest({
   entry,
+  paused,
   mod,
   previous,
   save,
@@ -183,13 +191,14 @@ export function Playtest({
             <span className="space" />
             <CaseBook
               entry={entry}
+              paused={paused}
               mod={mod}
               trial={trial}
               partial={partial}
               apply={load}
-              locate={(node) => {
+              locate={(node, review) => {
                 if (steps.length && !partial) save(remember(mod, trial));
-                close({ node });
+                close({ node, review });
               }}
             />
             <button title={title(mod, node)} onClick={() => leave("node")}>

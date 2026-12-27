@@ -59,6 +59,7 @@ import {
   saveProject,
 } from "./store";
 import { Flow } from "./Flow";
+import type { CanvasReview } from "./caseCoverage";
 import { Rules, Data, Info, Pages } from "./Panels";
 import { Mapping } from "./Mapping";
 import { useTemplate } from "./mappingData";
@@ -372,6 +373,7 @@ function Editor({
   }>();
   const [test, run] = useState<Compiled>();
   const [sample, keep] = useState<Sample>();
+  const [coverage, showCoverage] = useState<CanvasReview>();
   const session = useRef({
     entry: initial.entry,
     current: p,
@@ -397,6 +399,8 @@ function Editor({
     return () => window.removeEventListener("beforeunload", guard);
   }, [failure, saving]);
   function update(next: Project) {
+    showCoverage(undefined);
+    run(undefined);
     session.current = next;
     set(next);
     mark(true);
@@ -486,6 +490,7 @@ function Editor({
       if (action === "trial") {
         if (session.current !== p)
           throw Error("工程内容已变化，请保存后重试。");
+        showCoverage(undefined);
         run(compiled);
         return;
       }
@@ -521,48 +526,58 @@ function Editor({
       compiled={review.compiled}
       initial={review.initial}
       entry={session.entry}
-      returnLabel={test ? "返回试跑" : "继续编辑"}
+      returnLabel={test && !coverage ? "返回试跑" : "继续编辑"}
       enter={enter}
       close={() => reviewing(undefined)}
       changeVersion={changeVersion}
     />
   );
-  if (test)
+  // A coverage jump is a temporary view of the same compiled revision. Keep
+  // the live trial in place until the first edit or an explicit dismissal.
+  const playtest = test && (
+    <div hidden={!!coverage}>
+      <Playtest
+        paused={!!coverage}
+        entry={session.entry}
+        mod={test.mod}
+        previous={sample}
+        publish={
+          blocked ? undefined : (action, trial) => void output(action, trial)
+        }
+        publishIssue={failure || error || issue}
+        published={notice}
+        suggestion={suggestion}
+        changeVersion={changeVersion}
+        busy={busy}
+        save={keep}
+        close={(target) => {
+          showCoverage(target?.review);
+          if (target)
+            locate({
+              node: target.node,
+              page: target.page,
+              panel: target.sheet
+                ? "成卡展示"
+                : target.page
+                  ? "页面布局"
+                  : "车卡流程",
+            });
+          if (!target?.review) run(undefined);
+        }}
+      />
+    </div>
+  );
+  if (test && !coverage)
     return (
       <>
-        <Playtest
-          entry={session.entry}
-          mod={test.mod}
-          previous={sample}
-          publish={
-            blocked ? undefined : (action, trial) => void output(action, trial)
-          }
-          publishIssue={failure || error || issue}
-          published={notice}
-          suggestion={suggestion}
-          changeVersion={changeVersion}
-          busy={busy}
-          save={keep}
-          close={(target) => {
-            if (target)
-              locate({
-                ...target,
-                panel: target.sheet
-                  ? "成卡展示"
-                  : target.page
-                    ? "页面布局"
-                    : "车卡流程",
-              });
-            run(undefined);
-          }}
-        />
+        {playtest}
         {installDialog && (
           <div className="editor installHost">{installDialog}</div>
         )}
       </>
     );
   const props = { p, change };
-  return (
+  const editor = (
     <div className="editor">
       {installDialog}
       {guiding && (
@@ -743,6 +758,12 @@ function Editor({
           {tab === "车卡流程" ? (
             <Flow
               {...props}
+              coverage={coverage}
+              returnToReport={() => showCoverage(undefined)}
+              hideCoverage={() => {
+                showCoverage(undefined);
+                run(undefined);
+              }}
               go={locate}
               issues={issues}
               reveal={target}
@@ -861,6 +882,12 @@ function Editor({
         </button>
       </div>
     </div>
+  );
+  return (
+    <>
+      {playtest}
+      {editor}
+    </>
   );
 }
 export default function Studio({

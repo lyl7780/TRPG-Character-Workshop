@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BookMarked,
@@ -17,6 +17,7 @@ import {
   StopCircle,
   ArrowLeft,
   ArrowRight,
+  ChartNoAxesCombined,
 } from "lucide-react";
 import { saveFile } from "../Workshop";
 import { filePart } from "../fileName";
@@ -40,15 +41,18 @@ import {
   type Verdict,
 } from "./trialCases";
 import { packCases, unpackCases } from "./caseArchive";
+import { CoveragePanel } from "./CoveragePanel";
+import type { CanvasReview } from "./caseCoverage";
 import "./caseBook.css";
 
 type Props = {
   mod: Mod;
+  paused: boolean;
   entry: Entry;
   trial: Trial;
   partial: boolean;
   apply: (result: Replay) => void;
-  locate: (node: string) => void;
+  locate: (node: string, review?: CanvasReview) => void;
 };
 type Status = "idle" | "reading" | "saving" | "testing";
 const display = (v?: number | string) =>
@@ -114,7 +118,15 @@ function message(error: unknown) {
     : "操作未完成。请刷新案例列表后重试。";
 }
 
-export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
+export function CaseBook({
+  mod,
+  entry,
+  trial,
+  partial,
+  apply,
+  locate,
+  paused,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const task = useRef<AbortController | null>(null);
@@ -128,6 +140,7 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
   const [name, setName] = useState("");
   const [renaming, rename] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [coverage, showCoverage] = useState(false);
   const [search, query] = useState("");
   const busy = status !== "idle";
   const items = book?.items ?? [];
@@ -147,9 +160,26 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
   const finished = mod.flows.nodes.some(
     (n) => n.id === trial.draft.node && n.type === "end",
   );
+  useLayoutEffect(() => {
+    if (!visible) return;
+    if (paused) dialog.current?.close();
+    else dialog.current?.showModal();
+  }, [visible, paused]);
+  const wasPaused = useRef(false);
   useEffect(() => {
-    if (visible) dialog.current?.showModal();
-  }, [visible]);
+    const returning = wasPaused.current && !paused;
+    wasPaused.current = paused;
+    if (!returning) return;
+    // Another tab may have changed the book while the canvas was open.
+    void run("reading", async (signal) => {
+      const latest = await readCases(entry.id);
+      if (signal.aborted || latest.revision === book?.revision) return;
+      report(new Map());
+      setBook(latest);
+      focus("");
+      notify("其他窗口已修改案例，已刷新列表。请重新复测。");
+    });
+  }, [paused]);
   useEffect(
     () => () => {
       task.current?.abort();
@@ -157,6 +187,7 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
     [],
   );
   function focus(id: string) {
+    showCoverage(false);
     select(id);
     rename(false);
     setChanged(false);
@@ -357,7 +388,7 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
         );
       notify(
         summary
-          ? "已导出报告，包含差异值和规则版本。"
+          ? "已导出报告，包含流程覆盖、差异值和规则版本。"
           : "已导出本工程的全部案例，文件含试填内容，请妥善保管。",
       );
     } catch (e) {
@@ -409,7 +440,7 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
               </button>
             </header>
             <div className="caseScroll">
-              <div className="caseIntro">
+              <div className="caseIntro" hidden={coverage}>
                 <p>
                   案例保存试填内容、操作、随机结果和预期值。仅存于本机此工程，不随工程备份或
                   MOD 导出。
@@ -478,6 +509,19 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
                     </span>
                   ))}
                 </div>
+                {!!items.length && (
+                  <button
+                    className="coverageSwitch"
+                    aria-pressed={coverage}
+                    onClick={() => {
+                      showCoverage(!coverage);
+                      rename(false);
+                    }}
+                  >
+                    <ChartNoAxesCombined />
+                    {coverage ? "返回案例" : "流程覆盖"}
+                  </button>
+                )}
               </div>
               {error ? (
                 <p className="caseWarn" role="alert">
@@ -500,6 +544,18 @@ export function CaseBook({ mod, entry, trial, partial, apply, locate }: Props) {
                     保存后可一起复测，检查改动影响了哪些数值、点数花费或流程。也可从本工程的案例文件导入。
                   </p>
                 </div>
+              ) : coverage ? (
+                <CoveragePanel
+                  mod={mod}
+                  items={items}
+                  results={results}
+                  busy={busy}
+                  locate={locate}
+                  open={(id) => {
+                    focus(id);
+                    reveal("detail");
+                  }}
+                />
               ) : (
                 <div className="caseColumns">
                   <aside aria-label="案例列表" tabIndex={-1}>

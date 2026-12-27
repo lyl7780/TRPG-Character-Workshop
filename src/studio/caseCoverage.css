@@ -1,0 +1,338 @@
+.trialCases .coverageSwitch {
+  color: #9dc9f7;
+  margin-left: auto;
+}
+.trialCases .coverageSwitch[aria-pressed="true"] {
+  color: var(--gold);
+  background: #352e26;
+}
+.trialCases .caseCoverage {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #e8eff9;
+}
+.coverageOverview {
+  background: #111925;
+  border-radius: 10px;
+  border: 1px solid #324156;
+  padding: 12px 16px;
+}
+.coverageCaption,
+.coverageMeter > div:first-child,
+.coverageFilter,
+.coverageFilter label,
+.coverageTitle,
+.coverageTitle > span,
+.coveragePorts,
+.coverageTarget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.coverageCaption {
+  color: var(--dim);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.coverageCaption svg,
+.coverageTitle svg,
+.coverageTarget svg,
+.coverageFilter svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.coverageCaption svg,
+.coverageFilter svg {
+  color: #97c7fb;
+}
+.coverageCaption span {
+  margin-left: auto;
+  color: #f2b099;
+}
+.coverageMeters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 10px 0;
+}
+.coverageMeter > div:first-child {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.coverageMeter b {
+  color: #a8dfd4;
+  font-size: 14px;
+}
+.coverageTrack {
+  height: 5px;
+  background: #314056;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-top: 7px;
+}
+.coverageTrack i {
+  display: block;
+  height: 100%;
+  background: #83cdbb;
+}
+.caseCoverage .coverageOverview p,
+.caseCoverage > small {
+  font-size: 12px;
+  margin-top: 8px;
+  color: var(--dim);
+}
+.coverageFilter {
+  margin: 12px 0;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.trialCases .coverageFilter button {
+  border: 1px solid transparent;
+  background: transparent;
+  padding-inline: 10px;
+}
+.trialCases .coverageFilter button[aria-pressed="true"] {
+  color: #afcff8;
+  background: #24354c;
+  border-color: #4c6d93;
+}
+.trialCases .coverageFilter label {
+  min-width: 0;
+  max-width: 220px;
+  margin-left: auto;
+}
+.trialCases .coverageFilter input:not([hidden]) {
+  width: 100%;
+  flex: auto;
+}
+.coverageRows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-height: 38dvh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.coverageRows > p {
+  padding: 22px 4px;
+  text-align: center;
+}
+.coverageRow {
+  padding: 12px 14px;
+  background: #1b2636;
+  border: 1px solid #344359;
+  border-radius: 9px;
+}
+.coverageTitle > div {
+  flex: 1;
+  min-width: 0;
+}
+.coverageTitle > div b {
+  font-size: 15px;
+}
+.coverageTitle > div small {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.coverageTitle > span {
+  color: #ffb596;
+  font-size: 13px;
+  gap: 4px;
+}
+.trialCases .coverageTitle button:not(.coverageJump) {
+  color: #a5decb;
+  background: transparent;
+  border-color: transparent;
+}
+.trialCases
+  .coverageTitle
+  button:not(.coverageJump):is(:hover, [aria-expanded="true"]) {
+  border-color: #658f91;
+}
+.trialCases .coverageJump {
+  margin-left: 10px;
+  color: #a4cef7;
+}
+.coveragePorts {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.trialCases .coveragePorts button {
+  padding: 4px 8px;
+  min-height: 31px;
+  font-size: 13px;
+  background: #14232d;
+  color: #a5dfd0;
+  border-color: #345056;
+}
+.trialCases .coveragePorts button[data-missed="true"] {
+  background: #332d26;
+  border-color: #715c3f;
+  color: #f0c780;
+}
+.trialCases .coveragePorts button:is(:hover, [aria-expanded="true"]) {
+  border-color: currentColor;
+}
+.coveragePorts span {
+  color: #d9e2ef;
+  font-weight: 400;
+}
+.caseCoverage .coverageTarget,
+.caseCoverage .coverageReturn {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.caseCoverage .coverageReturn {
+  color: var(--gold);
+}
+.coveredBy {
+  max-height: 200px;
+  overflow: auto;
+  margin-top: 7px;
+}
+.coveredBy button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 400;
+  margin-bottom: 4px;
+  background: #121b28;
+}
+.coveredBy button span {
+  flex: 1;
+  min-width: 0;
+}
+.coveredBy button b {
+  font-size: 12px;
+}
+@media (max-width: 730px) {
+  .trialCases .caseCounts {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .coverageMeters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .coverageOverview {
+    padding: 10px;
+  }
+  .trialCases .coverageFilter label {
+    width: 100%;
+    max-width: none;
+    margin-top: 4px;
+  }
+  .coverageRows {
+    max-height: none;
+    padding: 0;
+  }
+  .coverageRow {
+    padding: 10px;
+  }
+  .coverageTitle {
+    flex-wrap: wrap;
+  }
+  .coverageTitle > div {
+    flex-basis: 100%;
+  }
+  .trialCases .coverageJump {
+    margin-left: auto;
+  }
+  .trialCases .coverageFilter button {
+    padding-inline: 6px;
+  }
+  .trialCases .coveragePorts button {
+    min-height: 36px;
+  }
+}
+.inspector .coverageNote {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #9addc8;
+  background: #152b2e;
+  border: 1px solid #365a55;
+  font-size: 13px;
+}
+.inspector .coverageNote[data-gap="true"] {
+  color: #f4c880;
+  background: #322c25;
+  border-color: #6a563a;
+}
+.inspector .coverageNote p {
+  font-size: 13px;
+  color: inherit;
+  margin: 4px 0;
+}
+.inspector .coverageNote small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.inspector .portRow[data-missed="true"] label {
+  color: var(--gold);
+}
+.graphNode[data-tested] small {
+  padding-right: 66px;
+}
+.graphNode .coveragePin {
+  position: absolute;
+  right: 11px;
+  bottom: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  background: #183732;
+  color: #98e1c8;
+}
+.graphNode[data-tested="none"] .coveragePin {
+  background: #422c27;
+  color: #ffb697;
+}
+.graphNode[data-tested="partial"] .coveragePin {
+  background: #413627;
+  color: var(--gold);
+}
+.editor .wireHandle.connected[data-missed="true"] span {
+  outline: 2px solid #f5b872;
+  box-shadow: 0 0 0 5px #f7bd782e;
+}
+.graphPaper.tiny .graphNode[data-tested="partial"] {
+  --tone: #f5b872;
+}
+.graphPaper.tiny .graphNode[data-tested="none"] {
+  --tone: #ff916f;
+}
+.graphPaper.tiny .graphNode[data-tested="visited"] {
+  --tone: #88d9bc;
+}
+.graphArea .graphGuide .coverageGuide {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  color: var(--gold);
+  gap: 12px;
+}
+.graphGuide .coverageGuide span {
+  display: inline;
+  color: var(--dim);
+}
+.coverageGuide b {
+  margin-right: auto;
+}
+.editor .coverageGuide button {
+  padding: 4px 7px;
+  font-size: 13px;
+  min-height: 34px;
+}
+@container graph (max-width:500px) {
+  .graphArea .graphGuide .coverageGuide {
+    gap: 5px;
+  }
+  .graphGuide .coverageGuide span {
+    display: none;
+  }
+}

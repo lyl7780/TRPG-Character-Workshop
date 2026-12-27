@@ -4,6 +4,7 @@ import type { Definition } from "../contracts";
 import { acceptsLink, outlets, ports, title, type Point } from "./project";
 
 import { width, height } from "./flowLayout";
+import type { CanvasReview } from "./caseCoverage";
 
 const isReturn = (port: string) => ["back", "edit", "cancel"].includes(port);
 function portColor(k: string) {
@@ -125,6 +126,7 @@ function freePort(pos: Point, port: string) {
 
 export function GraphLinks({
   def,
+  coverage,
   positions,
   w,
   h,
@@ -134,6 +136,7 @@ export function GraphLinks({
   select,
 }: {
   def: Definition;
+  coverage?: CanvasReview;
   positions: Record<string, Point>;
   w: number;
   h: number;
@@ -263,6 +266,7 @@ export function GraphLinks({
       {handles.map(
         ({ n, port, key, active, target, color, origin: [x, y] }) => {
           const name = title(def, n);
+          const missed = coverage?.nodes.get(n.id)?.missing.includes(port);
           const destination = target && nodes.find((v) => v.id === target);
           const description =
             ports[port] +
@@ -275,9 +279,14 @@ export function GraphLinks({
               style={{ left: x, top: y, "--port": color } as CSSProperties}
               data-node={n.id}
               data-port={port}
+              data-missed={missed}
               aria-label={"从「" + name + "」的" + ports[port] + "出口连线"}
               aria-pressed={active}
-              title={description + "。拖到目标节点，或点击后选择目标。"}
+              title={
+                description +
+                (missed ? " · 本轮未走过" : "") +
+                "。拖到目标节点，或点击后选择目标。"
+              }
               onPointerDown={(e) => {
                 if (e.button !== 0 || !e.isPrimary) return;
                 skipClick.current = false;

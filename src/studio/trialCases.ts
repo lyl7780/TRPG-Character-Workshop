@@ -1,5 +1,6 @@
 import type { Mod, Lock } from "../contracts";
 import app from "../../package.json" with { type: "json" };
+import { caseCoverage } from "./caseCoverage";
 import {
   recordTrial,
   replaySteps,
@@ -16,7 +17,7 @@ export type CaseData = {
 };
 export type TrialCase = CaseData & { id: string };
 export type CaseBookData = { revision: number; items: TrialCase[] };
-export type Verdict = Pick<Replay, "differences" | "issue"> & {
+export type Verdict = Pick<Replay, "differences" | "issue" | "trace"> & {
   node: string;
   reached: number;
   tested: number;
@@ -115,10 +116,11 @@ export function mergeCases(local: TrialCase[], incoming: CaseData[]) {
 
 export const classify = (result: Verdict) =>
   result.issue ? "中断" : result.differences.length ? "变化" : "一致";
-export function verdict({ trial, differences, issue }: Replay): Verdict {
+export function verdict({ trial, differences, issue, trace }: Replay): Verdict {
   return {
     node: trial.draft.node,
     reached: trial.steps.length,
+    trace,
     differences,
     issue,
     tested: Date.now(),
@@ -158,6 +160,7 @@ export function caseReport(
         mod: mod.lock,
         exportedAt: new Date().toISOString(),
         cases,
+        coverage: caseCoverage(mod, items, results),
       },
       null,
       2,

@@ -32,6 +32,7 @@ import {
 import type { Link } from "./GraphLinks";
 import { FlowCanvas } from "./FlowCanvas";
 import { GroupTools } from "./GroupTools";
+import type { CanvasReview } from "./caseCoverage";
 import { symbols } from "./NodeFinder";
 import { poolRules } from "../mechanics";
 import { CharacterCondition } from "./CharacterCondition";
@@ -46,7 +47,13 @@ export function Flow({
   select: activate,
   issues,
   reveal,
+  coverage,
+  hideCoverage,
+  returnToReport,
 }: {
+  coverage?: CanvasReview;
+  hideCoverage: () => void;
+  returnToReport: () => void;
   issues: ProjectIssue[];
   reveal?: Destination;
   p: Project;
@@ -59,6 +66,7 @@ export function Flow({
   const { def: d } = p;
   const nodes = d.flows.nodes;
   const active = nodes.find((n) => n.id === selected) ?? nodes[0];
+  const covered = active && coverage?.nodes.get(active.id);
   const [link, setLink] = useState<Link>();
   const [group, setGroup] = useState<string[]>([]);
   useLayoutEffect(() => {
@@ -111,6 +119,9 @@ export function Flow({
     <div className="flowEditor">
       <FlowCanvas
         p={p}
+        coverage={coverage}
+        returnToReport={returnToReport}
+        hideCoverage={hideCoverage}
         change={change}
         issues={issues}
         reveal={reveal}
@@ -151,6 +162,26 @@ export function Flow({
             <small>
               {kind[active.type]} · {active.id}
             </small>
+            {covered && (
+              <div
+                className="coverageNote"
+                data-gap={!covered.count || !!covered.missing.length}
+              >
+                <b>
+                  {covered.count
+                    ? "本轮 " + covered.count + " 条案例到达"
+                    : "本轮尚无案例到达"}
+                </b>
+                {!!covered.missing.length && (
+                  <p>
+                    尚未测试「
+                    {covered.missing.map((key) => ports[key]).join("」「")}
+                    」出口
+                  </p>
+                )}
+                <small>修改工程后清除本轮标记。</small>
+              </div>
+            )}
             {page && (
               <>
                 {active.id !== d.flows.start && (
@@ -340,7 +371,11 @@ export function Flow({
             {outputs.map((port) => {
               const target = (active as Exclude<Node, { type: "end" }>).out;
               return (
-                <div key={port} className="portRow">
+                <div
+                  key={port}
+                  className="portRow"
+                  data-missed={covered?.missing.includes(port)}
+                >
                   <label>
                     {ports[port]}
                     <select

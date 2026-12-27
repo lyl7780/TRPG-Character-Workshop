@@ -2,7 +2,14 @@ import type { Definition, Mod } from "../contracts";
 import { encodePart } from "../wire";
 import { numericLabel, selection } from "../data";
 import { randomFace, type Roller } from "../dice";
-import { create, dispatch, type Action, type Draft } from "../engine";
+import {
+  create,
+  dispatch,
+  type Action,
+  type Draft,
+  type FlowHop,
+} from "../engine";
+import { startTrace, addTraversal, type TestTrace } from "./caseCoverage";
 import {
   rollRules,
   poolRules,
@@ -103,6 +110,7 @@ function apply(
   action: Action,
   random: Roller,
   repeat?: Step,
+  trace?: TestTrace,
 ): Trial {
   const { draft, steps, mode } = t;
   const dealing =
@@ -167,6 +175,7 @@ function apply(
     draws.push({ sides, face });
     return face;
   }
+  const hops: FlowHop[] | undefined = trace ? [] : undefined;
   const next = dispatch(
     mod,
     draft,
@@ -177,6 +186,8 @@ function apply(
       expectedRevision: draft.revision,
     },
     draw,
+    false,
+    hops,
   ).draft;
   const rules = rollRules(mod.rules);
   const groups = next.rolls.slice(draft.rolls.length).map((r) => {
@@ -223,6 +234,9 @@ function apply(
     if (JSON.stringify(path) !== JSON.stringify(repeat.path))
       throw Error("流程出口或校验结果已变化");
   }
+  // Replay can reject an otherwise valid move after dispatch. Never count
+  // speculative destinations, nor read them from the imported recording.
+  if (trace && hops) addTraversal(trace, hops, next.node);
   const item: Step = {
     node: draft.node,
     table,
@@ -371,7 +385,12 @@ function compare(mod: Mod, recording: Recording, trial: Trial) {
   }
   return differences;
 }
-export type Replay = { trial: Trial; issue: string; differences: Difference[] };
+export type Replay = {
+  trial: Trial;
+  issue: string;
+  differences: Difference[];
+  trace: TestTrace;
+};
 
 // Rebuild under the edited rules. Never copy a character snapshot or inject
 // the recorded total. Use each real die again and recalculate every effect.
@@ -381,6 +400,7 @@ export function* replaySteps(
 ): Generator<void, Replay> {
   const { steps, mode, pending } = recording;
   let trial: Trial = { ...newTrial(mod), mode, pending };
+  const trace = startTrace(trial.draft.node);
   for (const [i, step] of steps.entries()) {
     try {
       trial = apply(
@@ -391,11 +411,13 @@ export function* replaySteps(
           throw Error("复测缺少原始骰面");
         },
         step,
+        trace,
       );
       yield;
     } catch (e) {
       return {
         trial: { ...trial, pending: rewind(steps.slice(i), pending) },
+        trace,
         issue: "复测停在第 " + (i + 1) + " 步。" + trialError(e),
         differences: [],
       };
@@ -405,8 +427,18 @@ export function* replaySteps(
     trial.draft.node !== recording.node ||
     finished(mod, trial.draft.node) !== recording.finished
   )
-    return { trial, issue: "复测终点已变化，请核对流程。", differences: [] };
-  return { trial, issue: "", differences: compare(mod, recording, trial) };
+    return {
+      trial,
+      issue: "复测终点已变化，请核对流程。",
+      differences: [],
+      trace,
+    };
+  return {
+    trial,
+    issue: "",
+    differences: compare(mod, recording, trial),
+    trace,
+  };
 }
 export function replay(mod: Mod, sample: Sample): Replay {
   const sequence = replaySteps(mod, sample.recording);

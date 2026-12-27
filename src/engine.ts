@@ -283,7 +283,10 @@ export function downstreamChoiceIssue(
   }
   return "";
 }
-function move(m: Mod, d: Draft, port: string) {
+// The route in a snapshot is a projection. A traversal records only exits
+// actually followed, including automatic decisions and redirected returns.
+export type FlowHop = { node: string; port: string; target: string };
+function move(m: Mod, d: Draft, port: string, hops?: FlowHop[]) {
   const { node, page } = current(m, d);
   if (node.type !== "page" && node.type !== "notice" && node.type !== "repair")
     throw Error("FLOW_EXIT");
@@ -328,10 +331,12 @@ function move(m: Mod, d: Draft, port: string) {
       )
       .at(-1);
     if (!prior) throw Error("当前路径没有可返回的页面");
+    hops?.push({ node: node.id, port, target: prior.id });
     d.path = prior.path;
     d.node = prior.id;
     return;
   }
+  hops?.push({ node: node.id, port, target: next });
   for (let step = 0; step <= m.flows.nodes.length; step++) {
     d.node = next;
     d.path.push(next);
@@ -340,6 +345,11 @@ function move(m: Mod, d: Draft, port: string) {
       const index = route?.indexOf(n.id) ?? -1;
       if (index < 0 || !route) throw Error("分支不在当前路径上");
       next = route[index + 1];
+      hops?.push({
+        node: n.id,
+        port: next === n.out.yes ? "yes" : "no",
+        target: next,
+      });
       continue;
     }
     if (n.type === "end" && issues.length) throw Error(issues.join("，"));
@@ -347,6 +357,11 @@ function move(m: Mod, d: Draft, port: string) {
       throw Error(issues.join("，") || "请返回当前分支中的页面");
     if (n.type !== "validate") return;
     next = issues.length ? n.out.fail : n.out.pass;
+    hops?.push({
+      node: n.id,
+      port: issues.length ? "fail" : "pass",
+      target: next,
+    });
   }
   throw Error("EVENT_LIMIT");
 }
@@ -612,6 +627,7 @@ export function dispatch(
   req: Request,
   roll: Roller,
   editing = false,
+  traversed?: FlowHop[],
 ) {
   if (!checkRequest(req)) throw Error("ACTION_INVALID");
   if (
@@ -640,6 +656,8 @@ export function dispatch(
   if (req.expectedRevision !== old.revision) throw Error("SAVE_REV_CONFLICT");
   const d = structuredClone(old),
     { page } = current(m, d);
+  const hops =
+    traversed && req.action === "exit" ? ([] as FlowHop[]) : undefined;
   const shared = hasSharedLedger(m.rules);
   const recordRoll = (rule: Mod["rules"]["roll"]) => {
     const record = drawRoll(rule, roll);
@@ -802,7 +820,7 @@ export function dispatch(
       break;
     }
     case "exit":
-      move(m, d, req.payload.port);
+      move(m, d, req.payload.port, hops);
       break;
     default:
       throw Error("ACTION_UNKNOWN");
@@ -836,5 +854,6 @@ export function dispatch(
     throw Error("POOL_INSUFFICIENT");
   const result = { revision: ++d.revision, node: d.node };
   d.receipts[req.actionId] = { signature, result };
+  if (hops) traversed?.push(...hops);
   return { draft: d, result };
 }

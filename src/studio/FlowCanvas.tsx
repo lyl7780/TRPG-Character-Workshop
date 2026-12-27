@@ -39,6 +39,7 @@ import { NodeFinder, symbols } from "./NodeFinder";
 import { FlowMap } from "./FlowMap";
 import { useFlowView } from "./useFlowView";
 import { useFlowGestures } from "./useFlowGestures";
+import type { CanvasReview } from "./caseCoverage";
 
 type Props = {
   p: Project;
@@ -46,6 +47,9 @@ type Props = {
   ids: string[];
   pick: (ids: string[]) => void;
   issues: ProjectIssue[];
+  coverage?: CanvasReview;
+  hideCoverage: () => void;
+  returnToReport: () => void;
   reveal?: Destination;
   link?: Link;
   setLink: (link?: Link) => void;
@@ -57,6 +61,9 @@ export function FlowCanvas({
   ids,
   pick,
   issues,
+  coverage,
+  hideCoverage,
+  returnToReport,
   reveal,
   link,
   setLink,
@@ -76,6 +83,11 @@ export function FlowCanvas({
     reveal,
   );
   const tiny = factor < 0.45;
+  const gaps = coverage
+    ? [...coverage.nodes]
+        .filter(([, item]) => !item.count || item.missing.length)
+        .map(([id]) => id)
+    : [];
   const source = link && nodes.find((n) => n.id === link.source);
   const currentTarget =
     source &&
@@ -366,6 +378,7 @@ export function FlowCanvas({
               >
                 <GraphLinks
                   def={d}
+                  coverage={coverage}
                   positions={positions}
                   w={w}
                   h={h}
@@ -378,13 +391,29 @@ export function FlowCanvas({
                   const Icon = symbols[n.type],
                     pos = positions[n.id] ?? { x: 0, y: 0 };
                   const name = title(d, n);
+                  const hit = coverage?.nodes.get(n.id);
+                  const badge =
+                    hit &&
+                    (!hit.count
+                      ? "未到达"
+                      : hit.missing.length
+                        ? hit.missing.length + " 项待测"
+                        : hit.count + " 条");
                   return (
                     <button
                       key={n.id}
                       data-node={n.id}
                       aria-label={"节点 " + name}
                       aria-pressed={highlight.includes(n.id)}
-                      title={name + " · " + n.id}
+                      title={name + " · " + n.id + (badge ? " · " + badge : "")}
+                      data-tested={
+                        hit &&
+                        (!hit.count
+                          ? "none"
+                          : hit.missing.length
+                            ? "partial"
+                            : "visited")
+                      }
                       style={{ left: pos.x, top: pos.y, width, height }}
                       className={
                         "graphNode " +
@@ -400,6 +429,7 @@ export function FlowCanvas({
                       {n.id === d.flows.start && (
                         <span className="startPin">入口</span>
                       )}
+                      {hit && <span className="coveragePin">{badge}</span>}
                       <b>
                         <Icon />
                         <span>{name}</span>
@@ -470,6 +500,34 @@ export function FlowCanvas({
             <button onClick={() => setLink(undefined)}>
               <X />
               取消
+            </button>
+          </div>
+        ) : coverage ? (
+          <div className="coverageGuide">
+            <b>
+              复测 {coverage.tested}/{coverage.total}
+            </b>
+            <span>
+              {gaps.length
+                ? "待补测 " + gaps.length + " 个节点"
+                : "全部出口已走过"}
+            </span>
+            {gaps.length > 0 && (
+              <button
+                onClick={() =>
+                  openResult(gaps[(gaps.indexOf(ids[0]) + 1) % gaps.length])
+                }
+              >
+                下一待测节点
+              </button>
+            )}
+            <button onClick={returnToReport}>返回报告</button>
+            <button
+              aria-label="关闭覆盖标记"
+              title="关闭覆盖标记"
+              onClick={hideCoverage}
+            >
+              <X />
             </button>
           </div>
         ) : (
