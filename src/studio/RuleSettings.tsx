@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Dices, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { PointsInput } from "../PointsInput";
+import { limitText } from "../sourceReport";
 import { spendable, totalCost } from "../pricing";
 import {
   budgetLinks,
@@ -618,10 +619,14 @@ function PoolPreview({
       {items.map((s) => {
         const n = spent[s.id] ?? 0;
         const cap = limitFor(pool, s.id);
+        const maximum = buyingLimit(pool, left, n, cap, sources);
         return (
           <div key={s.id} className="previewItem">
             <div>
               <b>{numericLabel(p.def, s.id)}</b>
+              <small className="limitHint">
+                {limitText(pool, s.id, n, maximum)}
+              </small>
               <small>
                 基础 {s.base} ＋ {pool.pricing ? "等级" : "投入"} {n} ＝{" "}
                 {s.base + n}
@@ -632,7 +637,7 @@ function PoolPreview({
             <PointsInput
               value={n}
               priced={!!pool.pricing}
-              max={buyingLimit(pool, left, n, cap, sources)}
+              max={maximum}
               name={numericLabel(p.def, s.id)}
               apply={(v) => set((prev) => ({ ...prev, [s.id]: v }))}
             />
@@ -671,6 +676,23 @@ export function PoolSettings({ p, change, id }: Props) {
     tables.find((t) => t.id === (pool.table ?? tableId)) ?? tables[0];
   const skills = numericRows(p.def, pool.table, "allocation");
   const enabled = skills.filter((s) => eligible(p.def, pool, s.id));
+  const limited = pool.targets?.filter((v) => v.max !== undefined).length ?? 0;
+  function resetTargets(clear: boolean) {
+    if (
+      limited &&
+      !window.confirm(
+        (clear ? "取消所有勾选" : "恢复全部不限") +
+          "会同时移除 " +
+          limited +
+          " 项投入上限。继续吗？",
+      )
+    )
+      return;
+    update((v) => {
+      if (clear) v.targets = [];
+      else delete v.targets;
+    });
+  }
   const caps = enabled.map((s) => limitFor(pool, s.id, range.max));
   const capacity =
     !link && pool.spendAll ? spendable(pool, caps, pool.budget) : pool.budget;
@@ -852,24 +874,10 @@ export function PoolSettings({ p, change, id }: Props) {
           可分配数值项 · {enabled.length} / {skills.length}
         </b>
         <span className="space" />
-        <button
-          disabled={!pool.targets}
-          onClick={() =>
-            update((v) => {
-              delete v.targets;
-            })
-          }
-        >
+        <button disabled={!pool.targets} onClick={() => resetTargets(false)}>
           全部不限
         </button>
-        <button
-          disabled={!enabled.length}
-          onClick={() =>
-            update((v) => {
-              v.targets = [];
-            })
-          }
-        >
+        <button disabled={!enabled.length} onClick={() => resetTargets(true)}>
           清空选择
         </button>
       </div>
@@ -881,12 +889,20 @@ export function PoolSettings({ p, change, id }: Props) {
         <>
           <small>
             {pool.targets
-              ? "只允许勾选的数值项。"
+              ? "只允许勾选的数值项。在规则数据表新增记录后，请回这里勾选。"
               : "默认包含以后新增的数值项。"}
             {pool.pricing
               ? "上限按本池买入的等级填写。"
               : "上限按本池投入的点数填写。"}
-            基础值、其他池投入与额外加值另计。留空不设单项上限。
+            基础值、其他池投入与额外加值另计。留空不设单项上限，填 0 禁止投入。
+            {limited > 0 && (
+              <span className="traceHint">
+                已设置 {limited} 项上限。
+                {pool.pricing
+                  ? "只限制购买等级，花费按档位计算。"
+                  : "允许投入的点数还受预算限制。"}
+              </span>
+            )}
           </small>
           <details className="pointLimitsHelp">
             <summary>怎样限制最终值，或按选项设置上下限？</summary>
@@ -909,7 +925,19 @@ export function PoolSettings({ p, change, id }: Props) {
                       type="checkbox"
                       aria-label={"允许分配给" + s.name}
                       checked={checked}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        if (
+                          !e.target.checked &&
+                          item?.max !== undefined &&
+                          !window.confirm(
+                            "取消勾选会移除「" +
+                              s.name +
+                              "」的投入上限 " +
+                              item.max +
+                              "。继续吗？",
+                          )
+                        )
+                          return;
                         update((v) => {
                           v.targets ??= skills.map((skill) => ({
                             skill: skill.id,
@@ -919,8 +947,8 @@ export function PoolSettings({ p, change, id }: Props) {
                             v.targets = v.targets.filter(
                               (t) => t.skill !== s.id,
                             );
-                        })
-                      }
+                        });
+                      }}
                     />
                     <span>{numericLabel(p.def, s.id)}</span>
                   </label>
@@ -934,7 +962,9 @@ export function PoolSettings({ p, change, id }: Props) {
                       min={0}
                       max={10000}
                       value={item?.max ?? ""}
-                      onChange={(e) =>
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => {
+                        if (e.currentTarget.validity.badInput) return;
                         update((v) => {
                           v.targets ??= skills.map((skill) => ({
                             skill: skill.id,
@@ -944,8 +974,8 @@ export function PoolSettings({ p, change, id }: Props) {
                           )!;
                           if (e.target.value === "") delete target.max;
                           else target.max = numeric(e.target.value);
-                        })
-                      }
+                        });
+                      }}
                     />
                   </label>
                 </div>

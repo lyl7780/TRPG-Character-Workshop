@@ -80,6 +80,7 @@ export function SheetEditor({
   const example = sheet ?? suggestedSheet(d);
   const trial = previewDraft(d, sample);
   const live = !demo && sheet ? trial : undefined;
+  const sources = live ? { def: d, draft: live } : undefined;
   const parts = visibleSections(d, example, live);
   const index = cardSources(d);
   const unused = sheet ? missingSources(d, sheet) : [];
@@ -583,6 +584,7 @@ export function SheetEditor({
               preview
               phone={phone}
               live={!!live}
+              sources={sources}
               sheet={example}
               sections={parts}
             />
@@ -624,6 +626,7 @@ export function SheetEditor({
               {parts.length ? (
                 <CharacterCard
                   sheet={example}
+                  sources={sources}
                   sections={parts}
                   design={
                     sheet ? { selected: section?.id, select: pick } : undefined

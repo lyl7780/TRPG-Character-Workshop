@@ -3,10 +3,6 @@ import { type Action } from "./engine";
 import type { Workspace } from "./storage";
 import {
   account,
-  balance,
-  budgetInputs,
-  budgetFor,
-  effectiveRoll,
   paymentSources,
   eligible,
   limitFor,
@@ -14,6 +10,8 @@ import {
   type Pool,
 } from "./mechanics";
 import { PointsInput } from "./PointsInput";
+import { inspectBudget, limitText, visibleDraft } from "./sourceReport";
+import { useSourceDialog } from "./ValueSources";
 import { buyingLimit, incoming, shareFor } from "./settlement";
 import {
   PriceSummary,
@@ -37,16 +35,10 @@ export function Allocation({
   failed: boolean;
   send: (a: Action) => void;
 }) {
-  const { mod: m, draft: d } = ws;
-  const left = balance(m.rules, d, pool);
-  const budget = budgetFor(m.rules, pool, d.rolls);
-  const inputs = budgetInputs(m.rules, pool).map(
-    ({ rule, target, multiplier }) => ({
-      label: m.model.fields.find((f) => f.id === target)?.label ?? target,
-      multiplier,
-      total: rule && effectiveRoll(rule, d.rolls)?.total,
-    }),
-  );
+  const { mod: m } = ws;
+  const d = visibleDraft(m, ws.draft);
+  const { inputs, budget = 0, remaining: left = 0 } = inspectBudget(m, d, pool);
+  const { open, dialog } = useSourceDialog({ def: m, draft: ws.draft });
   const waitingFor = inputs.filter((v) => v.total === undefined);
   const waiting = !!waitingFor.length;
   const sources = paymentSources(m.rules, d, pool);
@@ -66,9 +58,19 @@ export function Allocation({
   }
   return (
     <div role="group" className="allocation" aria-label={pool.label}>
+      {dialog}
       <div className="roll row">
         <b>剩余{pool.label}</b>
         <small>{pool.spendAll ? "需用完" : "可保留"}</small>
+        <button
+          type="button"
+          className="budgetInfo"
+          aria-label={"查看" + pool.label + "的预算来源"}
+          aria-haspopup="dialog"
+          onClick={() => open?.({ kind: "pool", id: pool.id })}
+        >
+          预算明细
+        </button>
         <span className="space" />
         <strong aria-live="polite">
           {waiting ? "待掷骰" : left + " / " + budget}
@@ -90,6 +92,17 @@ export function Allocation({
                     " ＋「" + v.label + "」" + v.total + " × " + v.multiplier,
                 )
                 .join("")}
+          {!waiting &&
+            inputs.map(
+              ({ comparison: c, total, target }) =>
+                c &&
+                c.value !== total && (
+                  <span className="traceHint" key={target}>
+                    {c.label}最终值为 {c.value}，预算仍按采用的骰点 {total}{" "}
+                    计算。
+                  </span>
+                ),
+            )}
         </small>
       )}
       <JointSummary sources={sources} />
@@ -125,6 +138,13 @@ export function Allocation({
       {items.map((x) => {
         const value = ledger[x.id] ?? 0;
         const cap = limitFor(pool, x.id, budget);
+        const maximum = buyingLimit(pool, left, value, cap, sources);
+        const hint = limitText(
+          pool,
+          x.id,
+          value,
+          blocked ? undefined : maximum,
+        );
         const related = linked.get(x.id);
         const results = related && (
           <small className="relatedTotals">
@@ -139,12 +159,7 @@ export function Allocation({
           <div className="skill" key={x.id}>
             <div className="row">
               <strong>{numericLabel(m, x.id)}</strong>
-              {cap < budget && (
-                <small>
-                  本池上限 {cap}
-                  {pool.pricing && " 级"}
-                </small>
-              )}
+              {hint && <small className="limitHint">{hint}</small>}
               <span className="space" />
               <PointsInput
                 name={numericLabel(m, x.id)}
@@ -152,7 +167,7 @@ export function Allocation({
                 locked={locked || blocked}
                 failed={failed || blocked}
                 priced={!!pool.pricing}
-                max={buyingLimit(pool, left, value, cap, sources)}
+                max={maximum}
                 apply={(amount) =>
                   send({
                     action: "allocation.set",

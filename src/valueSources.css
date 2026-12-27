@@ -1,0 +1,147 @@
+button.summaryValue,
+button.budgetInfo {
+  min-height: 30px;
+  padding: 4px 8px;
+  gap: 3px;
+  font-size: 13px;
+  border-radius: 7px;
+  background: #17212e;
+  color: #c0d7ef;
+  border: 1px solid #374963;
+}
+button.summaryValue {
+  margin-block: -5px;
+  font-size: inherit;
+  color: var(--gold);
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+button.summaryValue svg {
+  flex: none;
+  color: var(--dim);
+}
+.summaryRecord dt,
+.sourceDialog dt {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 74%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.summaryRecord dd,
+.sourceDialog dd {
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 56%;
+}
+button.summaryValue:is(:hover, :focus-visible),
+button.budgetInfo:is(:hover, :focus-visible) {
+  background: #253348;
+  border-color: #677f9e;
+  color: var(--gold);
+}
+.traceHint,
+.limitHint {
+  display: block;
+  color: #a7bbd3;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.traceHint {
+  margin-top: 4px;
+}
+.limitHint {
+  font-variant-numeric: tabular-nums;
+}
+dialog.sourceDialog {
+  background: var(--bg);
+  color: inherit;
+  width: min(94vw, 512px);
+  max-width: 100vw;
+  max-height: 90dvh;
+  border: 1px solid #435370;
+  box-shadow: 0 22px 58px #0709128f;
+  border-radius: 15px;
+  padding: 0;
+  overflow: hidden;
+}
+.sourceDialog::backdrop {
+  background: #080c15ba;
+  backdrop-filter: blur(3px);
+}
+.sourceDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sourceHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--edge);
+  flex: none;
+}
+.sourceHeader > button {
+  min-height: 36px;
+  min-width: 36px;
+  justify-content: center;
+  padding: 5px 8px;
+  gap: 6px;
+  font-size: 14px;
+}
+.sourceHeader b {
+  font-size: 14px;
+  color: #b4c5db;
+}
+.sourceDialog .breakdown {
+  padding: 22px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.sourceDialog h2 {
+  text-wrap: balance;
+  font-size: 18px;
+  margin: 0;
+  line-height: 1.5;
+  outline: none;
+}
+.sourceDialog h2 > svg {
+  flex: none;
+}
+.sourceDialog .breakdown dl {
+  font-variant-numeric: tabular-nums;
+  margin-block: 12px 6px;
+}
+.sourceDialog .breakdown dl div {
+  padding: 12px 0;
+}
+.sourceDialog .budgetNote {
+  padding: 12px;
+  line-height: 1.6;
+  background: var(--panel);
+  border-radius: 8px;
+}
+.sourceDialog .budgetNote button {
+  color: #b5dbfb;
+  justify-content: space-between;
+  width: 100%;
+}
+.sourceDialog .breakdown > small {
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .sourceHeader {
+    padding: 9px 14px;
+  }
+  .sourceDialog .breakdown {
+    padding: 16px;
+  }
+  .sourceDialog .sourceJump {
+    min-height: 40px;
+  }
+}

@@ -1,4 +1,4 @@
-import type { Mod } from "./contracts";
+import type { Definition } from "./contracts";
 import { numericLabel } from "./data";
 import type { Draft } from "./engine";
 import { fundedBudget, poolRules, type Pool, type PoolRule } from "./mechanics";
@@ -214,7 +214,7 @@ export function PurchaseHistory({
   pool,
   target,
 }: {
-  m: Mod;
+  m: Definition;
   d: Draft;
   pool: Pool;
   target?: string;

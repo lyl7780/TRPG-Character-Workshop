@@ -375,8 +375,16 @@ export function Playtest({
               )}
               {sheet && sections.length > 0 ? (
                 <div className="trialCard">
-                  <CardReader sheet={sheet} sections={sections} />
-                  <CharacterCard sheet={sheet} sections={sections} />
+                  <CardReader
+                    sheet={sheet}
+                    sections={sections}
+                    sources={{ def: mod, draft }}
+                  />
+                  <CharacterCard
+                    sheet={sheet}
+                    sections={sections}
+                    sources={{ def: mod, draft }}
+                  />
                   <details>
                     <summary>查看完整摘要</summary>
                     <Summary ws={ws} />

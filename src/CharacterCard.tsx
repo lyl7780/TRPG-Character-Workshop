@@ -1,12 +1,14 @@
 import { ChevronRight, Layers3, Pencil } from "lucide-react";
 import type { CardLayout } from "./contracts";
-import type { VisibleSection } from "./characterSheet";
+import type { CardValue, VisibleSection } from "./characterSheet";
+import { useSourceDialog, type SourceData } from "./ValueSources";
 import "./characterCard.css";
 
 type Props = {
   sheet: CardLayout;
   sections: VisibleSection[];
   inspect?: (record: string) => void;
+  sources?: SourceData;
   nameSection?: string;
   design?: { selected?: string; select: (id: string) => void };
 };
@@ -16,11 +18,29 @@ export function CharacterCard({
   sheet,
   sections,
   inspect,
+  sources,
   design,
   nameSection,
 }: Props) {
+  const { open, dialog } = useSourceDialog(sources);
+  function action(v?: CardValue) {
+    if (!v) return;
+    const { record, pool, label, value } = v;
+    if (record && (inspect || open))
+      return {
+        "aria-label": "查看" + label + "的数值来源 · " + value,
+        onClick: () =>
+          inspect ? inspect(record) : open?.({ kind: "record", id: record }),
+      };
+    if (pool && open)
+      return {
+        "aria-label": "查看" + label + "的预算来源 · " + value,
+        onClick: () => open({ kind: "pool", id: pool }),
+      };
+  }
   return (
     <div className="characterCard">
+      {dialog}
       <div className="cardSections" data-columns={sheet.columns}>
         {sections.map(({ section: s, values }, i) => {
           const key = s.id + ":" + i;
@@ -31,6 +51,7 @@ export function CharacterCard({
             (selected ? " selectedSection" : "");
           if (s.layout === "spotlight") {
             const v = values[0];
+            const button = action(v);
             const label = v?.label || "单项特写";
             const Value = nameSection === s.id ? "h1" : "strong";
             const value = (
@@ -55,12 +76,8 @@ export function CharacterCard({
                     <Pencil size={15} />
                   </button>
                 )}
-                {v?.record && inspect ? (
-                  <button
-                    className="spotlightInspect"
-                    aria-label={"查看" + label + "的数值来源 · " + v.value}
-                    onClick={() => inspect(v.record!)}
-                  >
+                {button ? (
+                  <button className="spotlightInspect" {...button}>
                     {value}
                   </button>
                 ) : (
@@ -98,13 +115,14 @@ export function CharacterCard({
                 data-count={values.length}
               >
                 {values.map((v, n) => {
+                  const button = action(v);
                   const body = (
                     <>
                       <span className="valueCaption">{v.label}</span>
                       <strong className={v.empty ? "valueMuted" : undefined}>
                         {v.value}
                       </strong>
-                      {v.record && inspect && <ChevronRight size={15} />}
+                      {button && <ChevronRight size={15} />}
                       {v.meter && (
                         <progress
                           value={v.meter.remaining}
@@ -115,12 +133,11 @@ export function CharacterCard({
                       {v.detail && <small>{v.detail}</small>}
                     </>
                   );
-                  return v.record && inspect ? (
+                  return button ? (
                     <button
                       key={v.key + ":" + n}
                       className="characterValue"
-                      aria-label={"查看" + v.label + "的数值来源 · " + v.value}
-                      onClick={() => inspect(v.record!)}
+                      {...button}
                     >
                       {body}
                     </button>

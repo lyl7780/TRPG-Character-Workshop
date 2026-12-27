@@ -87,6 +87,7 @@ function Reader({
   sections,
   sheet,
   inspect,
+  sources,
   nameSection,
   preview,
   phone,
@@ -258,6 +259,7 @@ function Reader({
             sheet={sheet}
             sections={sections}
             nameSection={nameSection}
+            sources={sources}
             inspect={
               inspect
                 ? (record) => {

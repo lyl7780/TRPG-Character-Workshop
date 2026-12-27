@@ -9,7 +9,14 @@ import {
   type Selection,
 } from "./data";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Dices, BookOpen } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Dices,
+  BookOpen,
+  ChevronRight,
+} from "lucide-react";
 import {
   type Action,
   current,
@@ -32,25 +39,44 @@ import { DeckPanel } from "./DeckPanel";
 import { pageRolls, poolRules, rerollProblem, fundedBudget } from "./mechanics";
 import { budgetLinks } from "./settlement";
 import { Diff } from "./Character";
+import { useSourceDialog } from "./ValueSources";
 export function Summary({ ws }: { ws: Workspace }) {
   const { snapshot: s } = ws.draft;
+  const { open, dialog } = useSourceDialog({ def: ws.mod, draft: ws.draft });
   return (
-    <dl>
-      {s.fields
-        .filter((f) => !f.hidden)
-        .map((x, i) => (
-          <div key={i}>
-            <dt>{x.label}</dt>
-            <dd>{x.value ?? "—"}</dd>
-          </div>
-        ))}
-      {s.skills.map((x) => (
-        <div key={x.id}>
-          <dt>{numericLabel(ws.mod, x.id)}</dt>
-          <dd>{x.total}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {dialog}
+      <dl>
+        {s.fields
+          .filter((f) => !f.hidden)
+          .map((x, i) => (
+            <div key={i}>
+              <dt>{x.label}</dt>
+              <dd>{x.value ?? "—"}</dd>
+            </div>
+          ))}
+        {s.skills.map((x) => {
+          const label = numericLabel(ws.mod, x.id);
+          return (
+            <div className="summaryRecord" key={x.id}>
+              <dt>{label}</dt>
+              <dd>
+                <button
+                  type="button"
+                  className="summaryValue"
+                  aria-label={"查看" + label + "的数值来源 · " + x.total}
+                  aria-haspopup="dialog"
+                  onClick={() => open?.({ kind: "record", id: x.id })}
+                >
+                  {x.total}
+                  <ChevronRight size={14} />
+                </button>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </>
   );
 }
 

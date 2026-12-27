@@ -1,10 +1,4 @@
-import {
-  characterName,
-  titleField,
-  subtitleField,
-  numericLabel,
-  legacyOption,
-} from "./data";
+import { characterName, titleField, subtitleField, numericLabel } from "./data";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -12,7 +6,6 @@ import {
   ChevronRight,
   Download,
   History,
-  Layers3,
   Pencil,
   RotateCcw,
   Sparkles,
@@ -22,17 +15,12 @@ import { PairDisplay } from "./PairDisplay";
 import { DeckOverview } from "./DeckPanel";
 import { CharacterCard } from "./CharacterCard";
 import { CardReader } from "./CardReader";
-import { filterInputs } from "./routes";
+import { activePools, visibleDraft } from "./sourceReport";
+import { ValueBreakdown } from "./ValueSources";
 import { visibleSections } from "./characterSheet";
-import { PurchaseHistory } from "./PriceDetails";
-import { paidFrom, incoming } from "./settlement";
 import {
   rollRules,
-  poolRules,
   effectiveRoll,
-  account,
-  sourceName,
-  eligible,
   balance,
   budgetFor,
   originalDice,
@@ -232,12 +220,10 @@ export function Character({
 }: Props) {
   const { mod: m, draft: original, version } = ws;
   const route = original.snapshot.route;
-  const d = route
-    ? { ...original, ...filterInputs(m, original, route) }
-    : original;
+  const d = visibleDraft(m, original);
   const [exporting, setExporting] = useState(false);
   const sheet = m.model.sheet;
-  const sections = sheet ? visibleSections(m, sheet, d) : [];
+  const sections = sheet ? visibleSections(m, sheet, original) : [];
   const card = sheet && sections.length ? sheet : undefined;
   const [chosen, setTab] = useState<string>();
   const tab =
@@ -282,9 +268,7 @@ export function Character({
       (!route || route.fields.includes(r.target)) &&
       m.model.fields.some((f) => f.id === r.target),
   );
-  const pools = poolRules(m.rules).filter(
-    (p) => !route || route.pools.includes(p.id),
-  );
+  const pools = activePools(m, d);
   const activeRollIds = new Set(stats.map((r) => r.id));
   const records = d.rolls.filter((v) => activeRollIds.has(v.id));
   const roll =
@@ -316,6 +300,7 @@ export function Character({
             sections={sections}
             nameSection={nameSection}
             inspect={inspectRecord}
+            sources={{ def: m, draft: original }}
             disabled={disabled}
           />
         )}
@@ -374,6 +359,7 @@ export function Character({
           sections={sections}
           nameSection={nameSection}
           inspect={inspectRecord}
+          sources={{ def: m, draft: original }}
         />
       )}
       {tab === "角色总览" && (
@@ -505,105 +491,18 @@ export function Character({
                   <ArrowLeft />
                   返回选中项
                 </button>
-                <h2 tabIndex={-1}>
-                  <Layers3 size={19} />
-                  {skill.name}的数值来源
-                </h2>
-                <dl>
-                  <div>
-                    <dt>基础值</dt>
-                    <dd>{skill.base}</dd>
-                  </div>
-                  {skill.sources.map((source, i) => (
-                    <div key={i}>
-                      <dt>
-                        {sourceName(
-                          m,
-                          source.source,
-                          source.field,
-                          source.target,
-                        )}{" "}
-                        ·{" "}
-                        {source.field || legacyOption(m, source.source)
-                          ? "选项修正"
-                          : stats.some(
-                                (r) =>
-                                  (r.skill || r.pair) && r.id === source.source,
-                              )
-                            ? "骰点"
-                            : "条件加值"}
-                        {source.read && (
-                          <button
-                            className="sourceJump"
-                            onClick={() =>
-                              showSkill(
-                                skills.findIndex(
-                                  (s) => s.id === source.read!.record,
-                                ),
-                                true,
-                              )
-                            }
-                            aria-label={
-                              "查看" +
-                              numericLabel(m, source.read.record) +
-                              "的数值来源"
-                            }
-                          >
-                            <span>
-                              {numericLabel(m, source.read.record)} ·{" "}
-                              {source.read.value}
-                            </span>
-                            <ChevronRight size={15} />
-                          </button>
-                        )}
-                      </dt>
-                      <dd>
-                        {source.add > 0 ? "+" : ""}
-                        {source.add}
-                      </dd>
-                    </div>
-                  ))}
-                  {pools
-                    .filter(
-                      (pool) =>
-                        eligible(m, pool, skill.id) ||
-                        paidFrom(m.rules, d, pool, skill.id) > 0,
+                <ValueBreakdown
+                  def={m}
+                  draft={d}
+                  pools={pools}
+                  skill={skill}
+                  jump={(record) =>
+                    showSkill(
+                      skills.findIndex((s) => s.id === record),
+                      true,
                     )
-                    .map((pool) => (
-                      <div key={pool.id}>
-                        <dt>
-                          {pool.label}
-                          {pool.pricing ||
-                          pool.jointCosts ||
-                          incoming(m.rules, pool.id).length
-                            ? " · 花费 " +
-                              paidFrom(m.rules, d, pool, skill.id) +
-                              " 点"
-                            : "投入"}
-                        </dt>
-                        <dd>
-                          {eligible(m, pool, skill.id)
-                            ? "+" +
-                              (account(m.rules, d, pool.id)[skill.id] ?? 0)
-                            : "联合扣费"}
-                        </dd>
-                      </div>
-                    ))}
-                  <div>
-                    <dt>最终值</dt>
-                    <dd>{skill.total}</dd>
-                  </div>
-                </dl>
-                <small>{skill.id}</small>
-                {pools.map((pool) => (
-                  <PurchaseHistory
-                    key={pool.id + ":" + skill.id}
-                    m={m}
-                    d={d}
-                    pool={pool}
-                    target={skill.id}
-                  />
-                ))}
+                  }
+                />
               </section>
             </>
           )}

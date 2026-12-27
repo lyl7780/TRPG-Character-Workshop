@@ -8,11 +8,11 @@ import type { Draft } from "./engine";
 import { matchesTest, testProblem } from "./characterTests";
 import { optionsFor, selectedIds } from "./data";
 import { visibleChoices } from "./choiceGroups";
+import { visibleDraft } from "./sourceReport";
 import {
   balance,
-  budgetFor,
-  budgetRange,
   fundedBudget,
+  budgetRange,
   poolRules,
   type Pool,
 } from "./mechanics";
@@ -146,6 +146,7 @@ export type CardValue = {
   value: string;
   detail?: string;
   record?: string;
+  pool?: string;
   meter?: { remaining: number; budget: number };
   empty: boolean;
 };
@@ -159,6 +160,7 @@ export function visibleSections(
 ): VisibleSection[] {
   const index = cardSources(d);
   const snapshot = draft?.snapshot;
+  const current = draft && visibleDraft(d, draft);
   const values = snapshot?.values;
   const read = (key: string) =>
     values && Object.hasOwn(values, key) ? values[key] : undefined;
@@ -206,7 +208,7 @@ export function visibleSections(
       used.add(key);
       if (item.kind === "pool" && src.pool) {
         const p = src.pool;
-        if (!draft) {
+        if (!current) {
           const range = budgetRange(d.rules, p);
           const value = range.error
             ? "—"
@@ -219,13 +221,22 @@ export function visibleSections(
             value: single ? String(value) : "预算 " + value,
             empty: false,
           });
-        } else if (fundedBudget(d.rules, p, draft.rolls) === undefined) {
-          items.push({ key, label: name, value: "—", empty: true });
         } else {
-          const budget = budgetFor(d.rules, p, draft.rolls),
-            remaining = balance(d.rules, draft, p);
+          const budget = fundedBudget(d.rules, p, current.rolls);
+          if (budget === undefined) {
+            items.push({
+              key,
+              pool: p.id,
+              label: name,
+              value: "—",
+              empty: true,
+            });
+            continue;
+          }
+          const remaining = balance(d.rules, current, p);
           items.push({
             key,
+            pool: p.id,
             label: name,
             value: single
               ? String(remaining)

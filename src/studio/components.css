@@ -222,6 +222,8 @@
 }
 .previewItem {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   border-top: 1px solid var(--studioLine);
