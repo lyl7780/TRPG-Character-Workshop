@@ -9,19 +9,14 @@ import {
   Database,
   Hash,
   List,
+  PencilLine,
   ListPlus,
   Plus,
   Trash2,
   Waypoints,
   X,
 } from "lucide-react";
-import {
-  cellText,
-  numericRows,
-  type Row,
-  type Table,
-  type Column,
-} from "../data";
+import { numericRows, type Row, type Table, type Column } from "../data";
 import {
   type Change,
   type Project,
@@ -47,6 +42,9 @@ import {
 } from "./records";
 import "./records.css";
 import { rowKey, tableKey } from "./projectIndex";
+import { BatchEdit } from "./BatchEdit";
+import { rowMatches } from "./batchPlan";
+import { writeCell } from "./tableCells";
 
 type Props = { p: Project; change: Change };
 type Navigation = {
@@ -74,10 +72,12 @@ function Dialog({
   title,
   children,
   close,
+  className = "",
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -87,7 +87,7 @@ function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
-      className="rollBatch dataDialog"
+      className={"rollBatch dataDialog " + className}
       onClose={close}
     >
       <div className="row">
@@ -200,7 +200,6 @@ function PasteRows({
         粘贴记录
         <textarea
           rows={7}
-          maxLength={1000000}
           placeholder="每行一个名称，也可粘贴多列"
           value={source}
           onChange={(e) => set(e.target.value)}
@@ -418,11 +417,7 @@ function RecordEditor({ table, row, p, change, references }: RecordProps) {
   function cell(c: Column) {
     const value = row.values?.[c.id];
     function set(next: string | number | boolean) {
-      edit((r) => {
-        if (next === "") {
-          if (r.values) delete r.values[c.id];
-        } else (r.values ??= {})[c.id] = next;
-      });
+      edit((r) => writeCell(r, c, next));
     }
     if (c.type === "reference") {
       const t = p.def.tables.collections!.find((t) => t.id === c.table);
@@ -626,22 +621,13 @@ function TableEditor({
   const [query, search] = useState("");
   const [editing, pin] = useState("");
   const [paste, open] = useState(false);
+  const [revise, showBatch] = useState(false);
   const uses = tableUses(p.def, table);
-  const selected = query.trim().toLocaleLowerCase();
   const archived = table.rows.filter((r) => r.archived).length;
   const rows = table.rows.filter(
     (r) =>
       !!r.archived === (tab === "archived") &&
-      (!selected ||
-        r.id === editing ||
-        [
-          r.name,
-          r.description,
-          ...table.columns.map((c) => cellText(p.def, r, c)),
-        ]
-          .join(" ")
-          .toLocaleLowerCase()
-          .includes(selected)),
+      (r.id === editing || rowMatches(p.def, table, r, query)),
   );
   const row =
     rows.find((r) => r.id === editing) ??
@@ -653,6 +639,7 @@ function TableEditor({
     search("");
     switchTab("records");
     open(false);
+    showBatch(false);
   }
   const allowed = canAdd(p.def, table);
   const ids = new Set(table.rows.map((r) => r.id));
@@ -807,6 +794,13 @@ function TableEditor({
           </button>
         </div>
         <span className="space" />
+        <button
+          disabled={table.rows.length === archived}
+          onClick={() => showBatch(true)}
+        >
+          <PencilLine />
+          批量修改
+        </button>
         <button disabled={!allowed} onClick={() => open(true)}>
           <ListPlus />
           批量添加
@@ -826,6 +820,22 @@ function TableEditor({
           添加记录
         </button>
       </div>
+      {revise && (
+        <Dialog
+          title={"批量修改 · " + table.name}
+          close={() => showBatch(false)}
+          className="batchEdit"
+        >
+          <BatchEdit
+            p={p}
+            table={table}
+            change={change}
+            done={done}
+            filter={tab === "records" ? query : ""}
+            close={() => showBatch(false)}
+          />
+        </Dialog>
+      )}
       {paste && (
         <PasteRows
           p={p}

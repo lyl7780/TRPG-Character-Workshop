@@ -23,7 +23,8 @@ export const effectKey = (
   effect: Project["def"]["rules"]["effects"][number],
   i: number,
 ) => ["effect", i, effect.field, effect.source, effect.target].join(":");
-const colKey = (table: string, id: string) => "column:" + table + ":" + id;
+export const colKey = (table: string, id: string) =>
+  "column:" + table + ":" + id;
 const fieldKey = (id: string) => "field:" + id;
 const poolKey = (id: string) => "pool:" + id;
 const fold = (s: string) => s.normalize("NFKC").toLowerCase().trim();

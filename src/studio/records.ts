@@ -11,6 +11,13 @@ import { poolRules, rollRules } from "../mechanics";
 import { results, rollTargets, faceFor } from "../dicePair";
 import { uid } from "./project";
 import { cardUses } from "./cardDesign";
+import {
+  rowText,
+  baseNumber,
+  columnCell,
+  writeCell,
+  clipboardRows,
+} from "./tableCells";
 
 export function newTable(
   d: Definition,
@@ -246,55 +253,32 @@ export function upgradeTables(d: Definition) {
 export function readRows(d: Definition, table: Table, raw: string) {
   const rows: Row[] = [];
   const numbers = table.kind === "numbers";
-  for (const [index, line] of raw.replaceAll("\r", "").split("\n").entries()) {
-    if (!line.trim()) continue;
-    function fail(reason: string): never {
-      throw Error("第 " + (index + 1) + " 行 · " + reason);
+  for (const { line, cells: values } of clipboardRows(
+    raw,
+    table.columns.length + (numbers ? 3 : 2),
+  )) {
+    if (values.every((v) => !v.trim())) continue;
+    try {
+      const cells = values.map((v) => v.trim());
+      const name = rowText("name", cells.shift()!);
+      const base = numbers ? baseNumber(cells.shift() || "0") : 0;
+      const description = rowText("description", cells.shift() ?? "");
+      const row: Row = {
+        id: uid("record"),
+        name,
+        description,
+        ...(numbers ? { base } : {}),
+      };
+      cells.forEach((text, i) => {
+        if (!text) return;
+        const c = table.columns[i];
+        writeCell(row, c, columnCell(d, c, text));
+      });
+      rows.push(row);
+      if (rows.length > 500) throw Error("每张表最多 500 条记录");
+    } catch (e) {
+      throw Error("第 " + line + " 行 · " + (e as Error).message);
     }
-    const cells = line.split("\t").map((v) => v.trim());
-    const name = cells.shift()!;
-    if (!name || name.length > 500) fail("名称需为 1 至 500 字");
-    const base = numbers ? (cells.shift() ?? "") : "";
-    if (base && (!/^\d+$/.test(base) || Number(base) > 10000))
-      fail("基础值需为 0 至 10000 的整数");
-    const description = cells.shift() ?? "";
-    if (description.length > 2000) fail("说明超过 2000 字");
-    if (cells.length > table.columns.length) fail("列数超出表结构");
-    const row: Row = {
-      id: uid("record"),
-      name,
-      description,
-      ...(numbers ? { base: Number(base) } : {}),
-    };
-    cells.forEach((text, i) => {
-      if (!text) return;
-      const c = table.columns[i];
-      let value: string | number | boolean = text;
-      if (c.type === "boolean") {
-        if (!/^(是|否|1|0|true|false)$/i.test(text))
-          fail(c.label + " 请填是或否");
-        value = /^(是|1|true)$/i.test(text);
-      }
-      if (c.type === "integer") {
-        if (!/^-?\d+$/.test(text) || Math.abs(Number(text)) > 1000000)
-          fail(c.label + " 需为 ±1000000 以内的整数");
-        value = Number(text);
-      }
-      if (c.type === "reference") {
-        const options =
-          d.tables.collections
-            ?.find((t) => t.id === c.table)
-            ?.rows.filter(
-              (r) => !r.archived && (r.id === text || r.name === text),
-            ) ?? [];
-        if (options.length !== 1) fail(c.label + " 找不到唯一的关联记录");
-        value = options[0].id;
-      }
-      if (text.length > 2000) fail(c.label + " 超过 2000 字");
-      (row.values ??= {})[c.id] = value;
-    });
-    rows.push(row);
-    if (rows.length > 500) fail("每张表最多 500 条记录");
   }
   if (!canAdd(d, table, rows.length))
     throw Error("导入后会超出记录上限，请减少行数或新建表。");
