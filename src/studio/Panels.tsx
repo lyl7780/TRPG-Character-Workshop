@@ -2,7 +2,7 @@ import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 export { Data } from "./RuleData";
 import { Requirements } from "./CharacterCondition";
 import { Modifiers } from "./Modifiers";
-import { Plus, Trash2, ChevronRight } from "lucide-react";
+import { Plus, Trash2, ChevronRight, FileDown } from "lucide-react";
 import { rollRules, poolRules } from "../mechanics";
 import { PoolSettings, RollSettings } from "./RuleSettings";
 
@@ -13,7 +13,11 @@ type Props = { p: Project; change: Change };
 function numberValue(v: string, min = 0, max = 10000) {
   return Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
 }
-export function Info({ p, change }: Props) {
+export function Info({
+  p,
+  change,
+  plainCopy,
+}: Props & { plainCopy: () => void }) {
   const m = p.def.manifest;
   return (
     <div className="studioForm">
@@ -21,6 +25,25 @@ export function Info({ p, change }: Props) {
       <p>
         发布包只包含规则定义、数据表、页面、流程与模板。画布坐标保存在工程内。
       </p>
+      {p.canvas && (
+        <div className="formCard">
+          <b>分享可编辑工程</b>
+          <p>
+            正常备份包含 {p.canvas.groups.length} 个流程分组、
+            {p.canvas.groups.filter((g) => g.note).length} 条分组备注和{" "}
+            {p.canvas.notes.length}{" "}
+            条节点备注。可以导出不含这些内容的副本，原工程不变。
+          </p>
+          <button onClick={plainCopy}>
+            <FileDown />
+            导出无分组和备注的副本
+          </button>
+          <small>
+            副本保留画布坐标、工程信息、规则数据和已添加的 PDF
+            模板。分享前请核对这些内容。
+          </small>
+        </div>
+      )}
       <div className="formCard">
         <label>
           规则包名称

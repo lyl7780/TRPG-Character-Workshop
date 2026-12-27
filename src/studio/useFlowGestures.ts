@@ -34,17 +34,10 @@ type Args = {
   clearLink: () => void;
   endBox: () => void;
 };
-export function useFlowGestures({
-  layout,
-  ids,
-  factor,
-  linking,
-  boxing,
-  pick,
-  save,
-  clearLink,
-  endBox,
-}: Args) {
+export function useFlowGestures(args: Args | Pick<Args, "layout" | "factor">) {
+  const { layout, factor } = args;
+  const editor = "ids" in args ? args : undefined;
+  const { ids = [], linking = false, boxing = false } = editor ?? {};
   const paper = useRef<HTMLDivElement>(null);
   const drag = useRef<Gesture>(undefined);
   const skipClick = useRef(false);
@@ -76,6 +69,7 @@ export function useFlowGestures({
     if (target.closest(".wireHandle")) return;
     const el = e.currentTarget;
     const card = target.closest<HTMLButtonElement>(".graphNode");
+    if (card && !editor) return;
     const id = card?.dataset.node;
     const start = { x: e.clientX, y: e.clientY };
     const common = { pointer: e.pointerId, start, moved: false };
@@ -95,8 +89,8 @@ export function useFlowGestures({
         e.clientY >= bounds.top + el.clientHeight
       )
         return;
-      clearLink();
-      if (boxing || e.shiftKey || e.metaKey || e.ctrlKey) {
+      editor?.clearLink();
+      if (editor && (boxing || e.shiftKey || e.metaKey || e.ctrlKey)) {
         const rect = paper.current.getBoundingClientRect();
         drag.current = {
           ...common,
@@ -106,7 +100,7 @@ export function useFlowGestures({
         };
       } else {
         if (e.pointerType === "touch") {
-          if (ids.length > 1) pick([ids[0]]);
+          if (ids.length > 1) editor?.pick([ids[0]]);
           return;
         }
         drag.current = {
@@ -157,6 +151,8 @@ export function useFlowGestures({
     if (!g || g.pointer !== e.pointerId) return;
     move(e);
     cancel();
+    if (!editor) return;
+    const { pick, save, endBox } = editor;
     if (g.type === "move") {
       if (g.moved) pick(g.ids);
       if (g.next && g.next !== layout) save(g.next);
@@ -170,7 +166,8 @@ export function useFlowGestures({
     if (drag.current?.pointer === e.pointerId) cancel();
   }
   function key(e: KeyboardEvent<HTMLDivElement>) {
-    if (linking || drag.current) return;
+    if (!editor || linking || drag.current) return;
+    const { pick, save } = editor;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
       e.preventDefault();
       if (ids.length)

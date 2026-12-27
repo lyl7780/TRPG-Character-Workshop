@@ -8,6 +8,7 @@ import {
 } from "../contracts";
 import { readArchive } from "../loader";
 import { schemaProblem } from "../schemaProblem";
+import { checkCanvas, type CanvasMeta } from "./canvasMeta";
 
 // An unfinished project may have empty labels and temporarily invalid formulas.
 // Keep structural checks, typed node/port definitions and archive paths intact.
@@ -179,8 +180,28 @@ export function projectArchive(data: Uint8Array, fixes?: DraftFixes) {
       "请在原工程更换 PDF 模板并重新备份。",
       "template.pdf",
     );
+  let canvas: CanvasMeta | undefined;
+  if (files["canvas.json"]) {
+    try {
+      const raw = new TextDecoder("utf-8", { fatal: true }).decode(
+        files["canvas.json"],
+      );
+      canvas = checkCanvas(JSON.parse(raw), input.def.flows.nodes);
+    } catch (e) {
+      throw new ProjectFileProblem(
+        "无法保留流程分组与备注",
+        (e instanceof Error && !(e instanceof SyntaxError)
+          ? e.message + "。"
+          : "") + exportAgain,
+        "canvas.json",
+      );
+    }
+  }
   const extra = Object.keys(files).find(
-    (name) => name !== "project.json" && (noPdf || name !== "template.pdf"),
+    (name) =>
+      name !== "project.json" &&
+      name !== "canvas.json" &&
+      (noPdf || name !== "template.pdf"),
   );
   if (extra)
     throw new ProjectFileProblem(
@@ -188,5 +209,5 @@ export function projectArchive(data: Uint8Array, fixes?: DraftFixes) {
       exportAgain,
       extra,
     );
-  return { current, input, template };
+  return { current, input, template, canvas };
 }

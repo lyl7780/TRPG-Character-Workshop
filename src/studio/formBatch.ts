@@ -217,7 +217,11 @@ export function prepareFormBatch(
       throw Error("请选择插入位置，或先在流程中添加页面");
   }
   const next: Project = {
-    ...structuredClone({ def: d, layout: base.layout }),
+    ...structuredClone({
+      def: d,
+      layout: base.layout,
+      ...(base.canvas ? { canvas: base.canvas } : {}),
+    }),
     template: base.template,
   };
   const def = next.def;

@@ -62,7 +62,11 @@ export function useFlowView(
     const level =
       ids.length === 1
         ? Math.max(1, factor)
-        : Math.min(1.2, size.w / (box.w + 60), size.h / (box.h + 80));
+        : Math.min(
+            1.2,
+            (size.w || viewport.current!.clientWidth || 1) / (box.w + 60),
+            (size.h || viewport.current!.clientHeight || 1) / (box.h + 80),
+          );
     setView({
       zoom: level,
       point: { x: box.x + box.w / 2, y: box.y + box.h / 2 },

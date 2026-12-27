@@ -1,3 +1,4 @@
+import { checkCanvas, removeFromCanvas, type CanvasMeta } from "./canvasMeta";
 import { compileModifier } from "../formula";
 import {
   modifierPlan,
@@ -54,6 +55,7 @@ export type Project = {
   def: Definition;
   template: Uint8Array;
   layout: Record<string, Point>;
+  canvas?: CanvasMeta;
 };
 export type Change = (apply: (project: Project) => void) => void;
 export function requireSpec(
@@ -217,6 +219,39 @@ export function sortPages(def: Definition) {
   def.pages.sort((a, b) => rank(a.id) - rank(b.id));
 }
 
+function freePosition(layout: Project["layout"], near?: Point) {
+  const existing = Object.values(layout);
+  const free = (x: number, y: number) =>
+    !existing.some(
+      (pt) => Math.abs(pt.x - x) < 210 && Math.abs(pt.y - y) < 120,
+    );
+  if (near) {
+    // Try the outgoing side first, then adjacent lanes. Imported positions
+    // may already be at the edge, so fall back to the normal grid.
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+      [0, -1],
+      [1, -1],
+      [-1, 0],
+      [-1, 1],
+      [-1, -1],
+    ]) {
+      const x = near.x + dx * 272,
+        y = near.y + dy * 192;
+      if (x >= 20 && y >= 52 && x <= 11980 && y <= 11980 && free(x, y))
+        return { x, y };
+    }
+  }
+  for (let i = 0; ; i++) {
+    // After the first 40 rows, try another block to the right. Manually
+    // offset cards can obstruct four grid slots each.
+    const x = 54 + ((i % 3) + 3 * Math.floor(i / 120)) * 272,
+      y = 102 + Math.floor((i % 120) / 3) * 192;
+    if (free(x, y)) return { x, y };
+  }
+}
 // Detached nodes are valid in a project draft. Required ports stay empty until
 // the author connects them. The published schema always requires real IDs.
 export function addNode(p: Project, type: Node["type"], id = uid("step")) {
@@ -262,18 +297,7 @@ export function addNode(p: Project, type: Node["type"], id = uid("step")) {
       nodes.push({ type, id, result: "created" });
       break;
   }
-  for (let i = 0; ; i++) {
-    const x = 54 + (i % 3) * 272,
-      y = 102 + Math.floor(i / 3) * 192;
-    if (
-      !Object.values(p.layout).some(
-        (pt) => Math.abs(pt.x - x) < 210 && Math.abs(pt.y - y) < 120,
-      )
-    ) {
-      p.layout[id] = { x, y };
-      break;
-    }
-  }
+  p.layout[id] = freePosition(p.layout);
   return id;
 }
 // Insert in the confirm path without moving existing cards on the canvas.
@@ -333,6 +357,7 @@ export function detachNode(p: Project, id: string) {
     d.flows.start =
       d.flows.nodes.find((n) => n.type === "page")?.id ?? "unassigned";
   delete p.layout[id];
+  removeFromCanvas(p, id);
 }
 
 export function addPage(
@@ -343,6 +368,7 @@ export function addPage(
 ) {
   const { def: d } = p;
   const before = d.flows.nodes.find((n) => n.id === after);
+  if (d.flows.nodes.length >= 120) throw Error("流程最多 120 个节点");
   if (before?.type !== "page" && before?.type !== "notice")
     throw Error("请先选择页面或说明节点");
   const target = before.out.confirm;
@@ -372,7 +398,7 @@ export function addPage(
     dest.out.back === after
   )
     dest.out.back = id;
-  p.layout = arrange(d);
+  p.layout[id] = freePosition(p.layout, p.layout[after]);
 }
 export function removePage(p: Project, id: string) {
   const { def: d } = p;
@@ -400,6 +426,7 @@ export function removePage(p: Project, id: string) {
   )
     d.pages = d.pages.filter((x) => x.id !== n.page);
   delete p.layout[id];
+  removeFromCanvas(p, id);
 }
 
 function checkFiles(def: Definition) {
@@ -756,6 +783,13 @@ export function packProject(p: Project) {
         layout,
       }),
     ),
+    ...(p.canvas
+      ? {
+          "canvas.json": strToU8(
+            JSON.stringify(checkCanvas(p.canvas, def.flows.nodes)),
+          ),
+        }
+      : {}),
     ...(def.pdf.mode === "none" ? {} : { "template.pdf": template }),
   });
   readArchive(bytes);
@@ -770,7 +804,7 @@ export function previewProject(data: Uint8Array) {
   return { project, fixes };
 }
 function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
-  const { input, template, current } = projectArchive(data, fixes);
+  const { input, template, current, canvas } = projectArchive(data, fixes);
   const def: Definition = current
     ? {
         ...input.def,
@@ -809,5 +843,5 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
     )
       layout[n.id] = { x: pos.x, y: pos.y };
   }
-  return { def, layout, template };
+  return { def, layout, template, ...(canvas ? { canvas } : {}) };
 }

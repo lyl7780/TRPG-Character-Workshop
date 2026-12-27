@@ -32,6 +32,12 @@ import {
 import type { Link } from "./GraphLinks";
 import { FlowCanvas } from "./FlowCanvas";
 import { GroupTools } from "./GroupTools";
+import {
+  CanvasMembership,
+  GroupOrganizer,
+  type Organizer,
+} from "./CanvasGroups";
+import { GroupOverview } from "./GroupOverview";
 import type { CanvasReview } from "./caseCoverage";
 import { symbols } from "./NodeFinder";
 import { poolRules } from "../mechanics";
@@ -69,15 +75,25 @@ export function Flow({
   const covered = active && coverage?.nodes.get(active.id);
   const [link, setLink] = useState<Link>();
   const [group, setGroup] = useState<string[]>([]);
+  const [organizer, setOrganizer] = useState<Organizer>();
+  const [overview, setOverview] = useState<Project>();
+  const [focusRequest, setFocusRequest] = useState<string[]>();
   useLayoutEffect(() => {
     setGroup([]);
+    setFocusRequest(undefined);
+    setOrganizer(undefined);
+    setOverview(undefined);
   }, [reveal]);
+  useLayoutEffect(() => {
+    setOverview(undefined);
+  }, [p]);
   const ids = !active
     ? []
     : group[0] === active.id
       ? group.filter((id) => !!p.layout[id])
       : [active.id];
   function pick(next: string[]) {
+    setFocusRequest(undefined);
     setGroup(next.length > 1 ? next : []);
     activate(next[0] ?? "");
   }
@@ -115,10 +131,50 @@ export function Flow({
     select(id);
     setLink(undefined);
   }
+  const controls = {
+    p,
+    change,
+    ids,
+    organize: (target: Organizer) => {
+      setLink(undefined);
+      setOrganizer(target);
+    },
+    focus: (nodes: string[]) => {
+      pick(nodes);
+      setOrganizer(undefined);
+      setFocusRequest([...nodes]);
+    },
+    overview: () => {
+      setOrganizer(undefined);
+      setOverview(p);
+    },
+  };
+  const membership = <CanvasMembership {...controls} />;
+  if (overview === p && p.canvas?.groups.length)
+    return (
+      <GroupOverview
+        p={p}
+        back={() => setOverview(undefined)}
+        edit={(id) => {
+          setOverview(undefined);
+          go({ panel: "车卡流程", node: id });
+        }}
+      />
+    );
   return (
     <div className="flowEditor">
+      {organizer && (
+        <GroupOrganizer
+          {...controls}
+          target={organizer}
+          key={organizer.mode}
+          close={() => setOrganizer(undefined)}
+        />
+      )}
       <FlowCanvas
         p={p}
+        organize={() => controls.organize({ mode: "list" })}
+        focusRequest={focusRequest}
         coverage={coverage}
         returnToReport={returnToReport}
         hideCoverage={hideCoverage}
@@ -135,6 +191,7 @@ export function Flow({
         {ids.length > 1 ? (
           <GroupTools
             p={p}
+            membership={membership}
             ids={ids}
             pick={(next) => {
               if (next.length === 1) go({ panel: "车卡流程", node: next[0] });
@@ -162,6 +219,7 @@ export function Flow({
             <small>
               {kind[active.type]} · {active.id}
             </small>
+            {membership}
             {covered && (
               <div
                 className="coverageNote"

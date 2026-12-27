@@ -65,7 +65,14 @@ export function saveProject(state: Entry, p: Project, writeTemplate: boolean) {
       updated: Date.now(),
     };
     await entries.put(entry);
-    await drafts.put({ def: p.def, layout: p.layout }, id);
+    await drafts.put(
+      {
+        def: p.def,
+        layout: p.layout,
+        ...(p.canvas ? { canvas: p.canvas } : {}),
+      },
+      id,
+    );
     if (writeTemplate) await templates.put(p.template, id);
     return entry;
   });

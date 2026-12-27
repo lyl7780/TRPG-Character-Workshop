@@ -5,6 +5,7 @@ import { acceptsLink, outlets, ports, title, type Point } from "./project";
 
 import { width, height } from "./flowLayout";
 import type { CanvasReview } from "./caseCoverage";
+import type { foldedGraph } from "./canvasMeta";
 
 const isReturn = (port: string) => ["back", "edit", "cancel"].includes(port);
 function portColor(k: string) {
@@ -79,6 +80,7 @@ function route(a: Point, b: Point, k: string) {
 function wire(
   { points, label, color, returning }: ReturnType<typeof route>,
   k: string,
+  caption = ports[k],
 ) {
   const [u, v] = points[3],
     [m, n] = points[2];
@@ -107,9 +109,40 @@ function wire(
         strokeWidth="9"
         paintOrder="stroke"
       >
-        {ports[k]}
+        {caption}
       </text>
     </g>
+  );
+}
+
+export function OverviewLines({
+  w,
+  h,
+  data,
+}: {
+  w: number;
+  h: number;
+  data: ReturnType<typeof foldedGraph>;
+}) {
+  return (
+    <svg width={w} height={h} aria-hidden="true">
+      {data.lines.map(({ from, to, ports: keys }, i) => (
+        <g key={i}>
+          <title>{keys.map((k) => ports[k]).join("、")}</title>
+          {wire(
+            route(
+              data.layout[from],
+              data.layout[to],
+              keys.some((k) => portColor(k) !== portColor(keys[0]))
+                ? "confirm"
+                : keys[0],
+            ),
+            keys[0],
+            keys.length > 1 ? keys.length + " 条" : ports[keys[0]],
+          )}
+        </g>
+      ))}
+    </svg>
   );
 }
 

@@ -75,6 +75,7 @@ import "./studio.css";
 import "./components.css";
 import "./mapping.css";
 import "./flowCanvas.css";
+import "./canvasGroups.css";
 
 const to = (id = "") => {
   location.hash = "/studio" + (id ? "/" + id : "");
@@ -427,7 +428,11 @@ function Editor({
   const change: Change = (fn) => {
     const base = session.current;
     const next = {
-      ...structuredClone({ def: base.def, layout: base.layout }),
+      ...structuredClone({
+        def: base.def,
+        layout: base.layout,
+        ...(base.canvas ? { canvas: base.canvas } : {}),
+      }),
       template: base.template,
     };
     fn(next);
@@ -462,14 +467,25 @@ function Editor({
   }
   const fileTitle =
     (filePart(m.name) || "未命名工程") + "-v" + (filePart(m.version) || "草稿");
-  function backup() {
+  const backup = () => writeBackup(false);
+  function writeBackup(omitCanvas: boolean) {
     try {
+      const { def, layout, template } = p;
       saveFile(
-        packProject(p),
-        "Studio-" + fileTitle + "-" + initial.entry.id.slice(0, 8),
+        packProject(omitCanvas ? { def, layout, template } : p),
+        (omitCanvas ? "Studio-无分组和备注-" : "Studio-") +
+          fileTitle +
+          "-" +
+          initial.entry.id.slice(0, 8),
         ".trpgproject",
       );
-      setNotice("已生成工程备份");
+      setNotice(
+        omitCanvas
+          ? "已生成工程副本，未包含流程分组和备注"
+          : p.canvas
+            ? "已生成工程备份，含流程分组或备注"
+            : "已生成工程备份",
+      );
     } catch (e) {
       setError(message(e));
     }
@@ -654,7 +670,15 @@ function Editor({
           <Redo2 />
         </button>
         <div className="studioActions">
-          <button className="studioAction" onClick={backup}>
+          <button
+            className="studioAction"
+            onClick={backup}
+            title={
+              p.canvas
+                ? "包含流程分组和作者备注。可在工程信息中导出不含这些内容的副本。"
+                : undefined
+            }
+          >
             <FileDown />
             备份工程
           </button>
@@ -776,7 +800,9 @@ function Editor({
             />
           ) : (
             <div className="panelBody" key={tab}>
-              {tab === "工程信息" && <Info {...props} />}
+              {tab === "工程信息" && (
+                <Info {...props} plainCopy={() => writeBackup(true)} />
+              )}
               {tab === "页面布局" && !p.def.pages.length && (
                 <div className="studioForm">
                   <h2>页面布局</h2>

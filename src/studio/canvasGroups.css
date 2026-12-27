@@ -1,0 +1,395 @@
+/* The colored stripe identifies an author group. The step icon keeps its
+   original color for the type of node even while reviewing coverage. */
+.flowEditor [data-tone="blue"] {
+  --groupColor: #8ec6ff;
+}
+.flowEditor [data-tone="green"] {
+  --groupColor: #83d9bd;
+}
+.flowEditor [data-tone="gold"] {
+  --groupColor: #efc377;
+}
+.flowEditor [data-tone="purple"] {
+  --groupColor: #cbadff;
+}
+.flowEditor [data-tone="red"] {
+  --groupColor: #fea495;
+}
+.flowEditor [data-tone] i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--groupColor);
+}
+.graphPaper .graphNode[data-tone]::before {
+  content: "";
+  position: absolute;
+  inset: 11px auto 11px 0;
+  border-radius: 0 2px 2px 0;
+  border-left: 3px solid var(--groupColor);
+}
+.graphPaper .graphNode[data-tone] small {
+  color: var(--groupColor);
+  font-family: inherit;
+}
+.graphNode small .noteIcon {
+  width: 14px;
+  height: 14px;
+  display: inline;
+  vertical-align: -2px;
+  margin-right: 5px;
+  color: var(--gold);
+}
+.canvasMembership {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 5px;
+  margin: 10px 0;
+}
+.canvasMembership .memberName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--groupColor);
+}
+.memberActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.editor .canvasMembership button:not(.graphNode),
+.canvasMembership summary,
+.editor .outlineTitle button:not(.graphNode) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 3px 5px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.canvasMembership :is(summary, button) svg {
+  width: 15px;
+  height: 15px;
+}
+.canvasMembership summary,
+.groupOutline summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 13px;
+}
+.canvasMembership details[open] {
+  width: 100%;
+}
+.canvasMembership summary:hover,
+.groupOutline summary:hover {
+  color: var(--gold);
+}
+.canvasMembership details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.canvasMembership textarea {
+  margin: 4px 0;
+  width: 100%;
+  resize: vertical;
+}
+.canvasMembership details p,
+.inspector.groupOutline p {
+  margin: 4px 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  color: #b8c6d7;
+}
+.groupOrganizer {
+  color: inherit;
+  background: #161e29;
+  border: 1px solid #42546a;
+  border-radius: 14px;
+  width: min(94vw, 570px);
+  max-width: 94vw;
+  max-height: min(88dvh, 810px);
+  padding: 0;
+  box-shadow: 0 24px 80px #03080d99;
+}
+.groupOrganizer[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.groupOrganizer::backdrop {
+  background: #040911b3;
+  backdrop-filter: blur(3px);
+}
+.groupOrganizer :is(header, footer),
+.groupLibrary > div,
+.outlineTitle,
+.memberFilter,
+.groupTones {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.groupOrganizer :is(header, footer) {
+  position: static;
+  width: auto;
+  padding: 14px 20px;
+  flex: none;
+  background: transparent;
+  border: 0;
+}
+.groupOrganizer header {
+  border-bottom: 1px solid var(--studioLine);
+}
+.groupOrganizer header > svg {
+  color: var(--gold);
+  width: 21px;
+}
+.groupOrganizer h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+}
+.groupOrganizer footer {
+  margin: 0;
+  justify-content: space-between;
+  border-top: 1px solid var(--studioLine);
+}
+.groupOrganizer header button:not(:hover),
+.groupLibrary button:not(:hover) {
+  background: transparent;
+  border-color: transparent;
+}
+.organizerBody {
+  padding: 16px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.organizerBody p,
+.organizerBody small {
+  margin: 0;
+  font-size: 13px;
+  color: #b1c2d5;
+  line-height: 1.65;
+}
+.organizerBody > label,
+.memberFilter {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.editor .organizerBody :is(input:not([type="checkbox"]), textarea) {
+  margin: 0;
+  padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #42536a;
+  border-radius: 6px;
+  background: #101722;
+  font-size: 14px;
+}
+.editor .organizerBody > label :is(input, textarea) {
+  display: block;
+  margin-top: 5px;
+  resize: vertical;
+}
+.editor .organizerBody :is(input, textarea):focus {
+  outline: 1px solid var(--gold);
+}
+.groupTones {
+  flex-wrap: wrap;
+}
+.editor .groupTones button:not(.graphNode) {
+  min-height: 32px;
+  flex: 1;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.groupTones button[aria-pressed="true"] {
+  border-color: var(--groupColor);
+  color: var(--groupColor);
+  background: color-mix(in srgb, var(--groupColor) 13%, transparent);
+}
+.groupLibrary {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.groupLibrary > div {
+  background: #202a3a;
+  border-radius: 8px;
+  padding: 4px;
+  gap: 2px;
+}
+.editor .groupLibrary button:not(.graphNode) {
+  padding: 7px;
+  flex-shrink: 0;
+}
+.editor .groupLibrary .findMembers:not(.graphNode) {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+  text-align: left;
+}
+.findMembers span,
+.groupChoices label span {
+  flex: 1;
+  min-width: 0;
+}
+.findMembers :is(small, b),
+.groupChoices :is(b, small) {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.findMembers b {
+  color: var(--groupColor);
+  font-size: 15px;
+}
+.groupLibrary button:last-child:hover {
+  color: #ffa795;
+}
+.memberFilter {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.editor .memberFilter input[type="search"] {
+  width: 46%;
+  min-width: 115px;
+  padding: 6px 8px;
+}
+.groupChoices {
+  max-height: min(28dvh, 270px);
+  min-height: 72px;
+  overflow: auto;
+  scroll-padding: 6px;
+  border: 1px solid var(--studioLine);
+  border-radius: 8px;
+}
+.groupChoices p {
+  text-align: center;
+  padding: 20px 0;
+}
+.editor .groupChoices label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--studioLine);
+}
+.groupChoices label:last-child {
+  border-bottom: 0;
+}
+.groupChoices label:has(:checked) {
+  background: #203247;
+}
+.groupChoices label:has(:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+.groupChoices label:hover:not(:has(:disabled)) {
+  background: #26384b;
+}
+.editor .groupChoices input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.groupChoices b {
+  font-size: 14px;
+  color: #edf3ff;
+}
+.groupChoices small {
+  font-size: 12px;
+}
+.foldedView .graphScroll {
+  touch-action: pan-x pan-y;
+}
+.groupOutline .outlineNote {
+  max-height: 8em;
+  overflow: auto;
+}
+.groupOutline .outlineEdges b {
+  color: var(--groupColor);
+}
+.groupOutline .outlineEdges span {
+  font-size: 13px;
+}
+.editor .foldedView .graphNode {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.editor .foldedView .foldedGroup {
+  border-radius: 14px;
+  border-color: var(--groupColor);
+  background: color-mix(in srgb, var(--groupColor) 12%, #141b28);
+  box-shadow:
+    0 5px 0 -1px #273346,
+    0 6px 0 -1px var(--groupColor);
+  --tone: var(--groupColor);
+}
+.groupOutline > div {
+  border-top: 1px solid var(--studioLine);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.outlineTitle b {
+  flex: 1;
+  font-size: 15px;
+  color: var(--groupColor);
+}
+.groupOutline details {
+  margin-top: 6px;
+}
+.editor .groupOutline details button:not(.graphNode) {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  margin: 4px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+@media (max-width: 490px) {
+  .groupOrganizer :is(header, footer),
+  .organizerBody {
+    padding: 11px 12px;
+  }
+  .editor .groupOrganizer footer button:not(.graphNode) {
+    padding-inline: 8px;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .groupTones {
+    gap: 4px;
+  }
+  .editor .groupTones button:not(.graphNode) {
+    font-size: 12px;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .groupChoices {
+    max-height: none;
+  }
+  .groupLibrary .findMembers > svg {
+    display: none;
+  }
+}

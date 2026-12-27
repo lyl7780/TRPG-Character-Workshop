@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import {
   BoxSelect,
   AlignStartVertical,
@@ -21,11 +21,13 @@ const icons = {
   column: Rows3,
 };
 export function GroupTools({
+  membership,
   p,
   ids,
   pick,
   change,
 }: {
+  membership: ReactNode;
   p: Project;
   ids: string[];
   pick: (ids: string[]) => void;
@@ -42,6 +44,7 @@ export function GroupTools({
         已选 {ids.length} 个节点
       </h3>
       <small>拖动任一已选节点可一起移动。按住 Shift 点按可增减选择。</small>
+      {membership}
       <h4>排列所选节点</h4>
       <div className="groupActions">
         {(Object.keys(arrangements) as Arrangement[]).map((mode) => {

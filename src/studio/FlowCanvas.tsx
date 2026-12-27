@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -17,6 +18,8 @@ import {
   LocateFixed,
   Map as MapIcon,
   BoxSelect,
+  Blocks,
+  NotebookPen,
 } from "lucide-react";
 import {
   ports,
@@ -37,11 +40,14 @@ import { GraphLinks, type Link } from "./GraphLinks";
 import { width, height, paperSize } from "./flowLayout";
 import { NodeFinder, symbols } from "./NodeFinder";
 import { FlowMap } from "./FlowMap";
+import { findGroup } from "./canvasMeta";
 import { useFlowView } from "./useFlowView";
 import { useFlowGestures } from "./useFlowGestures";
 import type { CanvasReview } from "./caseCoverage";
 
 type Props = {
+  organize: () => void;
+  focusRequest?: string[];
   p: Project;
   change: Change;
   ids: string[];
@@ -56,6 +62,8 @@ type Props = {
   attach: (from: string, port: string, to: string) => void;
 };
 export function FlowCanvas({
+  organize,
+  focusRequest,
   p,
   change,
   ids,
@@ -83,6 +91,10 @@ export function FlowCanvas({
     reveal,
   );
   const tiny = factor < 0.45;
+  useLayoutEffect(() => {
+    if (focusRequest?.every((id) => Object.hasOwn(p.layout, id)))
+      locate(focusRequest, true);
+  }, [focusRequest]);
   const gaps = coverage
     ? [...coverage.nodes]
         .filter(([, item]) => !item.count || item.missing.length)
@@ -239,12 +251,14 @@ export function FlowCanvas({
         >
           <button
             className="addNode"
+            aria-label="添加节点"
+            title="添加节点"
             aria-expanded={menu}
             disabled={nodes.length >= 120}
             onClick={() => toggle(!menu)}
           >
             <Plus />
-            添加节点
+            <span>添加节点</span>
             <ChevronDown />
           </button>
           {menu && palette}
@@ -271,6 +285,18 @@ export function FlowCanvas({
         >
           <BoxSelect />
           <span>框选</span>
+        </button>
+        <button
+          aria-label="流程分组"
+          title="流程分组与折叠总览"
+          disabled={nodes.length < 2 && !p.canvas?.groups.length}
+          onClick={() => {
+            boxMode(false);
+            organize();
+          }}
+        >
+          <Blocks />
+          <span>分组</span>
         </button>
         <button
           aria-label="自动排列"
@@ -391,6 +417,10 @@ export function FlowCanvas({
                   const Icon = symbols[n.type],
                     pos = positions[n.id] ?? { x: 0, y: 0 };
                   const name = title(d, n);
+                  const owner = findGroup(p, n.id);
+                  const noted = p.canvas?.notes.some(
+                    (item) => item.node === n.id,
+                  );
                   const hit = coverage?.nodes.get(n.id);
                   const badge =
                     hit &&
@@ -403,9 +433,17 @@ export function FlowCanvas({
                     <button
                       key={n.id}
                       data-node={n.id}
+                      data-tone={owner?.color}
                       aria-label={"节点 " + name}
                       aria-pressed={highlight.includes(n.id)}
-                      title={name + " · " + n.id + (badge ? " · " + badge : "")}
+                      title={
+                        name +
+                        " · " +
+                        n.id +
+                        (owner ? " · " + owner.label : "") +
+                        (noted ? " · 有作者备注" : "") +
+                        (badge ? " · " + badge : "")
+                      }
                       data-tested={
                         hit &&
                         (!hit.count
@@ -434,7 +472,10 @@ export function FlowCanvas({
                         <Icon />
                         <span>{name}</span>
                       </b>
-                      <small>{n.id}</small>
+                      <small>
+                        {noted && <NotebookPen className="noteIcon" />}
+                        {owner?.label ?? n.id}
+                      </small>
                     </button>
                   );
                 })}
@@ -553,6 +594,7 @@ export function FlowCanvas({
       {finder && (
         <NodeFinder
           def={d}
+          canvas={p.canvas}
           issues={issues}
           link={link}
           pick={openResult}

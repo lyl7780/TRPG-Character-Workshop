@@ -1,4 +1,5 @@
 import type { Definition } from "../contracts";
+import type { CanvasMeta } from "./canvasMeta";
 import { testLabel } from "../characterTests";
 import { poolRules, rollRules } from "../mechanics";
 import { rollTargets } from "../dicePair";
@@ -19,6 +20,7 @@ export type NodeFilter = "all" | "issues" | "missing" | Node["type"];
 export function flowIndex(
   def: Definition,
   issues: ProjectIssue[],
+  canvas?: CanvasMeta,
 ): NodeEntry[] {
   const nodes = new Map(def.flows.nodes.map((n) => [n.id, n]));
   const pages = new Map(def.pages.map((p) => [p.id, p]));
@@ -42,6 +44,13 @@ export function flowIndex(
     const name = title(def, n) || n.id;
     const links: string[] = [],
       details: string[] = [];
+    const owner = canvas?.groups.find((g) => g.nodes.includes(n.id));
+    const note = canvas?.notes.find((item) => item.node === n.id);
+    if (owner) {
+      details.push("分组 · " + owner.label);
+      if (owner.note) details.push("分组备注 · " + owner.note);
+    }
+    if (note) details.push("作者备注 · " + note.text);
     if (!seen.has(n.id)) links.push("未接入入口");
     // Optional return handles are drawn even when the author has not added a
     // back link. Only real ports on the node can be incomplete.

@@ -333,7 +333,7 @@
   padding: 12px 18px 28px;
   color: var(--dim);
 }
-@container graph (max-width:630px) {
+@container graph (max-width:715px) {
   .graphArea .graphBar > button > span,
   .graphGuide > span:not(.space) {
     display: none;
@@ -388,9 +388,13 @@
     display: none;
   }
 }
-@container graph (max-width:335px) {
-  .graphArea .graphBar .addNode svg:first-child {
+@container graph (max-width:373px) {
+  .graphArea .graphBar .addNode span {
     display: none;
+  }
+  .graphArea .graphBar .addNode {
+    min-width: 27px;
+    padding-inline: 3px;
   }
   .graphArea .connectHint {
     gap: 4px;

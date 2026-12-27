@@ -23,6 +23,7 @@ import {
   type ProjectIssue,
 } from "./project";
 import type { Link } from "./GraphLinks";
+import type { CanvasMeta } from "./canvasMeta";
 
 export const symbols = {
   page: AppWindow,
@@ -35,12 +36,14 @@ export const symbols = {
 
 export function NodeFinder({
   def,
+  canvas,
   issues,
   link,
   pick,
   close,
 }: {
   def: Definition;
+  canvas?: CanvasMeta;
   issues: ProjectIssue[];
   link?: Link;
   pick: (id: string) => void;
@@ -53,12 +56,12 @@ export function NodeFinder({
   const [index, highlight] = useState(0);
   const entries = useMemo(
     () =>
-      flowIndex(def, issues).filter(
+      flowIndex(def, issues, canvas).filter(
         (item) =>
           !link ||
           (item.id !== link.source && acceptsLink(link.port, item.type)),
       ),
-    [def, issues, link],
+    [def, issues, link, canvas],
   );
   const results = findNodes(entries, term, filter);
   const current = results[index];
@@ -107,7 +110,7 @@ export function NodeFinder({
           aria-activedescendant={current ? "result-" + index : undefined}
           type="text"
           autoComplete="off"
-          placeholder="标题、编号、字段或数据表"
+          placeholder="标题、编号、字段、数据表、分组或备注"
           value={term}
           onChange={(e) => {
             search(e.target.value);
