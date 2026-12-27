@@ -1,18 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   AppWindow,
-  GitBranch,
   BookOpen,
   ShieldCheck,
   Check,
-  RotateCw,
   Plus,
-  Minus,
   LayoutGrid,
   Link2,
-  Unlink,
-  ChevronDown,
-  X,
   Trash2,
   MousePointer2,
   SquareDashedMousePointer,
@@ -21,15 +15,13 @@ import {
   type Project,
   type Destination,
   type Change,
-  type Point,
   type Node,
+  type ProjectIssue,
   ports,
   acceptsLink,
   outlets,
   kind,
-  arrange,
   connect,
-  addNode,
   detachNode,
   sortPages,
   addPage,
@@ -37,26 +29,26 @@ import {
   title,
   uid,
 } from "./project";
-import { GraphLinks, width, height, type Link } from "./GraphLinks";
+import type { Link } from "./GraphLinks";
+import { FlowCanvas } from "./FlowCanvas";
+import { GroupTools } from "./GroupTools";
+import { symbols } from "./NodeFinder";
 import { poolRules } from "../mechanics";
 import { CharacterCondition } from "./CharacterCondition";
 import { testLabel } from "../characterTests";
-const symbols = {
-  page: AppWindow,
-  notice: BookOpen,
-  branch: GitBranch,
-  validate: ShieldCheck,
-  repair: RotateCw,
-  end: Check,
-};
+
 export function Flow({
   go,
   p,
   change,
   selectPage,
   selected,
-  select,
+  select: activate,
+  issues,
+  reveal,
 }: {
+  issues: ProjectIssue[];
+  reveal?: Destination;
   p: Project;
   go: (target: Destination) => void;
   change: Change;
@@ -67,63 +59,28 @@ export function Flow({
   const { def: d } = p;
   const nodes = d.flows.nodes;
   const active = nodes.find((n) => n.id === selected) ?? nodes[0];
-  const [menu, toggle] = useState(false);
-  const frame = useRef<HTMLDivElement>(null);
-  const [scale, zoom] = useState(0);
-  const [base, setBase] = useState(1);
   const [link, setLink] = useState<Link>();
-  const picker = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu && !link) return;
-    function dismiss(e: PointerEvent) {
-      if (!picker.current?.contains(e.target as Element)) toggle(false);
-    }
-    function cancel(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
-      if (menu) {
-        toggle(false);
-        picker.current?.querySelector("button")?.focus();
-      } else setLink(undefined);
-    }
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("keydown", cancel);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("keydown", cancel);
-    };
-  }, [menu, link]);
-  useEffect(() => {
-    setLink(undefined);
-    toggle(false);
-  }, [d]);
-  const [temp, preview] = useState<{ id: string; pos: Point }>();
-  const drag = useRef<{
-    id: string;
-    x: number;
-    y: number;
-    start: Point;
-    pos?: Point;
-  }>(undefined);
-  const positions = temp ? { ...p.layout, [temp.id]: temp.pos } : p.layout;
-  const w = Math.max(
-    850,
-    ...Object.values(positions).map((v) => v.x + width + 74),
-  );
-  const h = Math.max(
-    624,
-    ...Object.values(positions).map((v) => v.y + height + 54),
-  );
-  useEffect(() => {
-    const el = frame.current!;
-    const observer = new ResizeObserver(() =>
-      setBase(
-        Math.max(0.55, Math.min(1.2, el.clientWidth / w, el.clientHeight / h)),
-      ),
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [w, h]);
-  const factor = scale || base;
+  const [group, setGroup] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    setGroup([]);
+  }, [reveal]);
+  const ids = !active
+    ? []
+    : group[0] === active.id
+      ? group.filter((id) => !!p.layout[id])
+      : [active.id];
+  function pick(next: string[]) {
+    setGroup(next.length > 1 ? next : []);
+    activate(next[0] ?? "");
+  }
+  function select(id: string) {
+    pick([id]);
+  }
+  const labels = new Map<string, number>();
+  for (const n of nodes) {
+    const name = title(d, n);
+    labels.set(name, (labels.get(name) ?? 0) + 1);
+  }
   const page =
     active?.type === "page"
       ? d.pages.find((pg) => pg.id === active.page)
@@ -143,298 +100,38 @@ export function Flow({
       change((p) => connect(p.def, id, port, target));
     setLink(undefined);
   }
-  function choose(id: string) {
-    if (link && link.source !== id) {
-      attach(link.source, link.port, id);
-      return;
-    }
-    select(id);
-    setLink(undefined);
-  }
-  const dragClick = useRef(false);
   const outputs = active ? outlets(active) : [];
-  const currentTarget =
-    active &&
-    active.type !== "end" &&
-    link &&
-    (active.out as Record<string, string>)[link.port];
   function insert(kind: "page" | "notice") {
     const id = uid("step");
     change((p) => addPage(p, active.id, id, kind));
     select(id);
     setLink(undefined);
-    zoom(0);
   }
-  function createNode(type: Node["type"]) {
-    const id = uid("step");
-    change((next) => {
-      addNode(next, type, id);
-      if (link) connect(next.def, link.source, link.port, id);
-    });
-    select(id);
-    setLink(undefined);
-    toggle(false);
-    zoom(0);
-    requestAnimationFrame(() =>
-      frame.current
-        ?.querySelector('.graphNode[aria-pressed="true"]')
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-    );
-  }
-  const palette = (
-    <div className="nodePalette" role="group" aria-label="节点类型">
-      {(Object.keys(kind) as Node["type"][]).map((type) => {
-        const Icon = symbols[type];
-        return (
-          <button
-            key={type}
-            onClick={() => createNode(type)}
-            disabled={
-              nodes.length >= 120 || (!!link && !acceptsLink(link.port, type))
-            }
-          >
-            <Icon />
-            {kind[type]}
-          </button>
-        );
-      })}
-    </div>
-  );
   return (
     <div className="flowEditor">
-      <div className="graphArea">
-        <div className="graphBar">
-          <div
-            ref={picker}
-            className="nodePicker"
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
+      <FlowCanvas
+        p={p}
+        change={change}
+        issues={issues}
+        reveal={reveal}
+        ids={ids}
+        pick={pick}
+        link={link}
+        setLink={setLink}
+        attach={attach}
+      />
+      <div className="inspector" key={ids.length > 1 ? "group" : active?.id}>
+        {ids.length > 1 ? (
+          <GroupTools
+            p={p}
+            ids={ids}
+            pick={(next) => {
+              if (next.length === 1) go({ panel: "车卡流程", node: next[0] });
+              else pick(next);
             }}
-          >
-            <button
-              className="addNode"
-              aria-expanded={menu}
-              disabled={nodes.length >= 120}
-              onClick={() => toggle(!menu)}
-            >
-              <Plus />
-              添加节点
-              <ChevronDown />
-            </button>
-            {menu && palette}
-          </div>
-          <span className="space" />
-          <button
-            disabled={!nodes.length}
-            onClick={() => {
-              change((p) => {
-                p.layout = arrange(p.def);
-              });
-              zoom(0);
-            }}
-          >
-            <LayoutGrid />
-            自动排列
-          </button>
-          <button
-            aria-label="缩小画布"
-            onClick={() => zoom(Math.max(0.4, factor - 0.1))}
-          >
-            <Minus />
-          </button>
-          <button title="适应画布" onClick={() => zoom(0)}>
-            {Math.round(factor * 100)}%
-          </button>
-          <button
-            aria-label="放大画布"
-            onClick={() => zoom(Math.min(1.8, factor + 0.1))}
-          >
-            <Plus />
-          </button>
-        </div>
-        <div
-          className="graphScroll"
-          ref={frame}
-          onPointerDown={(e) => {
-            if (!(e.target as Element).closest("[data-node]"))
-              setLink(undefined);
-          }}
-        >
-          {!nodes.length ? (
-            <div className="emptyCanvas" inert={menu}>
-              <h2>添加第一个节点</h2>
-              <p>第一个展示页面会自动设为入口。拖动节点边缘的圆点即可连线。</p>
-              {palette}
-            </div>
-          ) : (
-            <>
-              <div
-                style={{
-                  width: w * factor,
-                  height: h * factor,
-                  position: "relative",
-                  margin: "auto",
-                }}
-              >
-                <div
-                  className="graphPaper"
-                  style={
-                    {
-                      width: w,
-                      height: h,
-                      "--hit": Math.min(42, Math.max(28, 26 / factor)) + "px",
-                      transform: "scale(" + factor + ")",
-                    } as CSSProperties
-                  }
-                >
-                  <GraphLinks
-                    def={d}
-                    positions={positions}
-                    w={w}
-                    h={h}
-                    link={link}
-                    select={select}
-                    setLink={setLink}
-                    attach={attach}
-                  />
-                  {nodes.map((n) => {
-                    const Icon = symbols[n.type],
-                      pos = positions[n.id] ?? { x: 0, y: 0 };
-                    return (
-                      <button
-                        key={n.id}
-                        data-node={n.id}
-                        aria-label={"节点 " + title(d, n)}
-                        aria-pressed={n.id === active.id}
-                        style={{ left: pos.x, top: pos.y, width, height }}
-                        className={
-                          "graphNode " +
-                          n.type +
-                          (link && link.source !== n.id
-                            ? acceptsLink(link.port, n.type)
-                              ? " candidate"
-                              : " unavailable"
-                            : "")
-                        }
-                        onClick={(e) => {
-                          if (!dragClick.current || e.detail === 0)
-                            choose(n.id);
-                          dragClick.current = false;
-                        }}
-                        onPointerDown={(e) => {
-                          if (e.button !== 0) return;
-                          dragClick.current = false;
-                          if (link) return;
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                          drag.current = {
-                            id: n.id,
-                            x: e.clientX,
-                            y: e.clientY,
-                            start: pos,
-                          };
-                        }}
-                        onPointerMove={(e) => {
-                          const a = drag.current;
-                          if (!a || a.id !== n.id) return;
-                          if (
-                            Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5 &&
-                            !a.pos
-                          )
-                            return;
-                          const clamp = (v: number) =>
-                            Math.max(
-                              20,
-                              Math.min(11980, Math.round(v / 4) * 4),
-                            );
-                          a.pos = {
-                            x: clamp(a.start.x + (e.clientX - a.x) / factor),
-                            y: Math.max(
-                              52,
-                              clamp(a.start.y + (e.clientY - a.y) / factor),
-                            ),
-                          };
-                          preview({ id: n.id, pos: a.pos });
-                          dragClick.current = true;
-                        }}
-                        onPointerCancel={() => {
-                          drag.current = undefined;
-                          preview(undefined);
-                        }}
-                        onPointerUp={() => {
-                          const a = drag.current;
-                          drag.current = undefined;
-                          preview(undefined);
-                          if (a?.pos) {
-                            select(n.id);
-                            change((p) => {
-                              p.layout[n.id] = a.pos!;
-                            });
-                            zoom(factor);
-                          }
-                        }}
-                      >
-                        {n.id === d.flows.start && (
-                          <span className="startPin">入口</span>
-                        )}
-                        <b>
-                          <Icon />
-                          <span>{title(d, n)}</span>
-                        </b>
-                        <small>{n.id}</small>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-        <div className="graphGuide">
-          {link ? (
-            <div className="connectHint">
-              <Link2 />
-              <b>{ports[link.port]}</b>
-              <span>
-                {["back", "edit", "cancel"].includes(link.port)
-                  ? "选择页面或说明"
-                  : link.port === "fail"
-                    ? "选择页面或修复节点"
-                    : link.port === "done"
-                      ? "选择校验节点"
-                      : "选择或添加目标节点"}
-              </span>
-              <div className="space" />
-              {currentTarget && (
-                <button onClick={() => attach(link.source, link.port, "")}>
-                  <Unlink />
-                  断开连线
-                </button>
-              )}
-              <button onClick={() => setLink(undefined)}>
-                <X />
-                取消
-              </button>
-            </div>
-          ) : (
-            <>
-              <i />
-              前进
-              <i />
-              {nodes.some((n) => n.type === "branch") ? "满足 / 通过" : "通过"}
-              <i />
-              {nodes.some((n) => n.type === "branch")
-                ? "不满足 / 未通过"
-                : "未通过"}
-              <i />
-              返回
-              <span className="space" />
-              <span>拖动圆点连线，点击圆点可断开</span>
-            </>
-          )}
-        </div>
-      </div>
-      <div className="inspector">
-        {!active ? (
+            change={change}
+          />
+        ) : !active ? (
           <>
             <h3>
               <MousePointer2 />
@@ -662,8 +359,7 @@ export function Flow({
                         .map((n) => (
                           <option key={n.id} value={n.id}>
                             {title(d, n)}
-                            {nodes.filter((x) => title(d, x) === title(d, n))
-                              .length > 1
+                            {(labels.get(title(d, n)) ?? 0) > 1
                               ? " · " + n.id
                               : ""}
                           </option>

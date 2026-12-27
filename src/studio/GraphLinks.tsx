@@ -3,8 +3,7 @@ import { Plus } from "lucide-react";
 import type { Definition } from "../contracts";
 import { acceptsLink, outlets, ports, title, type Point } from "./project";
 
-export const width = 184,
-  height = 88;
+import { width, height } from "./flowLayout";
 
 const isReturn = (port: string) => ["back", "edit", "cancel"].includes(port);
 function portColor(k: string) {

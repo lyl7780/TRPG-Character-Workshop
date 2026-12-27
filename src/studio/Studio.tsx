@@ -73,6 +73,7 @@ import { FileNotice, type ImportNotice } from "./FileNotice";
 import "./studio.css";
 import "./components.css";
 import "./mapping.css";
+import "./flowCanvas.css";
 
 const to = (id = "") => {
   location.hash = "/studio" + (id ? "/" + id : "");
@@ -743,6 +744,8 @@ function Editor({
             <Flow
               {...props}
               go={locate}
+              issues={issues}
+              reveal={target}
               selected={selected}
               select={select}
               selectPage={(id) => {
