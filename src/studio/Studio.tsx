@@ -2,13 +2,12 @@ import { TemplatePicker } from "./TemplatePicker";
 import { useProjectFinder } from "./useProjectFinder";
 import { upgradeTables } from "./records";
 import { useEffect, useRef, useState } from "react";
+import { useLeaveWarning } from "../leaveWarning";
 import {
   ArrowLeft,
   Box,
-  ChevronRight,
   Download,
   HardDriveDownload,
-  FolderOpen,
   FolderPlus,
   Workflow,
   Play,
@@ -22,9 +21,7 @@ import {
   Settings2,
   FileText,
   Package,
-  Trash2,
   Upload,
-  Copy,
   FileDown,
   ClipboardCheck,
   Compass,
@@ -54,11 +51,12 @@ import {
 import {
   type Entry,
   newProject,
-  projects,
+  projectList,
+  type LibraryRow,
   readProject,
-  removeProject,
   saveProject,
 } from "./store";
+import { ProjectList } from "./ProjectList";
 import { Flow } from "./Flow";
 import type { CanvasReview } from "./caseCoverage";
 import { Rules, Data, Info, Pages } from "./Panels";
@@ -93,16 +91,18 @@ function Brand() {
 }
 function Library() {
   const [choosing, choose] = useState(false);
-  const [list, setList] = useState<Entry[]>([]);
+  const [list, setList] = useState<LibraryRow[]>([]);
+  const [reading, setReading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, report] = useState<ImportNotice>();
   const file = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    projects()
+    projectList()
       .then(setList)
-      .catch((e) => setError(message(e)));
+      .catch((e) => setError(message(e)))
+      .finally(() => setReading(false));
   }, []);
   async function saveCopy(project: Project, sourcePdf?: string) {
     setBusy(true);
@@ -231,73 +231,15 @@ function Library() {
           />
         )}
         {error && <div role="alert">{error}</div>}
-        <div className="row">
-          <h2>本地工程</h2>
-          <small>{list.length} 个</small>
-        </div>
-        {!list.length && (
-          <p>
-            {busy
-              ? "正在创建工程…"
-              : "暂无本地工程。导入 MOD 时会自动递增修订版本，保留原文件。"}
-          </p>
-        )}
-        {list.map((item) => (
-          <div key={item.id} className="studioEntryRow">
-            <button className="projectOpen" onClick={() => to(item.id)}>
-              <FolderOpen />
-              <span>
-                {item.name || "未命名工程"}
-                {item.sourcePdf && (
-                  <small
-                    className="projectSource"
-                    title="创建时使用的表单，仅保存在本机列表"
-                  >
-                    <FileText />
-                    <bdi>{item.sourcePdf}</bdi>
-                  </small>
-                )}
-                <small>
-                  v{item.version} ·{" "}
-                  {new Date(item.updated).toLocaleString("zh-CN")}
-                </small>
-              </span>
-              <span className="space" />
-              <ChevronRight />
-            </button>
-            <button
-              aria-label="复制工程"
-              title="复制为独立规则"
-              disabled={busy}
-              onClick={() => void create(item)}
-            >
-              <Copy />
-            </button>
-            <button
-              aria-label="删除工程"
-              title="删除工程"
-              disabled={busy}
-              onClick={async () => {
-                if (
-                  !window.confirm(
-                    "永久删除本机工程「" +
-                      item.name +
-                      "」及其试跑案例？如需保留，请分别备份工程和案例。",
-                  )
-                )
-                  return;
-                try {
-                  await removeProject(item);
-                  setList(await projects());
-                } catch (e) {
-                  setError(message(e));
-                }
-              }}
-            >
-              <Trash2 />
-            </button>
-          </div>
-        ))}
+        <ProjectList
+          list={list}
+          update={setList}
+          busy={busy || reading}
+          block={setBusy}
+          open={to}
+          duplicate={(item) => void create(item)}
+          error={setError}
+        />
         <footer>工程备份使用 .trpgproject　·　玩家安装包使用 .trpgmod</footer>
       </main>
     </div>
@@ -392,15 +334,13 @@ function Editor({
   if (sheet.issue && !issues.some((i) => i.message === sheet.issue))
     issues.push({ panel: "PDF 映射", message: sheet.issue });
   const issue = issues[0]?.message;
-  useEffect(() => {
-    if (!failure && !saving) return;
-    function guard(e: BeforeUnloadEvent) {
-      e.preventDefault();
-      e.returnValue = true;
-    }
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [failure, saving]);
+  const allowLeaving = useLeaveWarning(
+    failure
+      ? "当前修改未保存，离开会丢失这些修改。取消后可备份工程或重试保存。仍要离开吗？"
+      : saving
+        ? "工程正在保存。现在离开可能丢失最近的修改，仍要离开吗？"
+        : "",
+  );
   function update(next: Project) {
     showCoverage(undefined);
     run(undefined);
@@ -421,7 +361,11 @@ function Editor({
         session.template = next.template;
         fail("");
       } catch (e) {
-        fail(message(e));
+        fail(
+          e instanceof Error && e.name === "QuotaExceededError"
+            ? "浏览器存储空间不足。请先备份工程，腾出空间后重试保存。"
+            : message(e),
+        );
       } finally {
         if (session.current === next) mark(false);
       }
@@ -471,6 +415,8 @@ function Editor({
     (filePart(m.name) || "未命名工程") + "-v" + (filePart(m.version) || "草稿");
   const backup = () => writeBackup(false);
   function writeBackup(omitCanvas: boolean) {
+    setNotice("");
+    setError("");
     try {
       const { def, layout, template } = p;
       saveFile(
@@ -646,7 +592,7 @@ function Editor({
           title="返回工程列表"
           disabled={saving || busy}
           onClick={() => {
-            if (!failure || confirm("当前内容未保存，确定离开？")) to();
+            if (allowLeaving()) to();
           }}
         >
           <ArrowLeft />
@@ -892,12 +838,13 @@ function Editor({
           title={!failure && !error ? issue : undefined}
           className={!failure && !error && issue ? "issueText" : undefined}
         >
-          {failure ||
-            error ||
-            issue ||
-            notice ||
-            (sheet.pending && "正在检查 PDF 字段…") ||
-            "流程与引用有效 · 可试跑当前规则"}
+          {failure
+            ? [failure, error || notice].filter(Boolean).join(" · ")
+            : error ||
+              issue ||
+              notice ||
+              (sheet.pending && "正在检查 PDF 字段…") ||
+              "流程与引用有效 · 可试跑当前规则"}
         </span>
         {failure && <button onClick={() => update(p)}>重试保存</button>}
         {!failure && suggestion && (

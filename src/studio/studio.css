@@ -92,6 +92,50 @@
 .studioIntro .row {
   flex-wrap: wrap;
 }
+.libraryCount {
+  flex-wrap: wrap;
+}
+.studioLibrary main > [role="alert"] + .libraryCount {
+  margin-top: 14px;
+}
+.libraryCount button,
+.studioEntryRow .entryCases {
+  padding: 7px 10px;
+  font-size: 14px;
+  gap: 6px;
+  min-height: 36px;
+}
+.studioEntryRow .entryCases {
+  color: #bfdbf6;
+}
+.studioEntryRow .caseWarning {
+  display: block;
+  color: #ffb49e;
+}
+.libraryCasesNote,
+.libraryCaseStatus {
+  color: var(--dim);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  margin-block: 10px;
+}
+.libraryCaseStatus {
+  color: #a9e6d3;
+}
+@media (max-width: 620px) {
+  .studioEntryRow:has(.entryCases) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  .studioEntryRow:has(.entryCases) .projectOpen {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .studioEntryRow .entryCases {
+    justify-content: center;
+  }
+}
 .studioEntryRow {
   margin-top: 14px;
   border: 1px solid var(--studioLine);

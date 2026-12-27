@@ -88,7 +88,9 @@ const schema = object({
   ),
 });
 type Archive = { format: "tcw.trials/1"; modId: string; cases: CaseData[] };
-const valid = new Ajv({ ownProperties: true }).compile<Archive>(schema);
+const validator = new Ajv({ ownProperties: true });
+const valid = validator.compile<Archive>(schema);
+const validId = validator.compile<string>(id);
 const invalid = "案例文件内容无效，请使用 Studio 单独导出的 .trpgtests 文件。";
 function validate(data: unknown, modId: string) {
   if (!valid(data)) throw Error(invalid);
@@ -136,6 +138,20 @@ export function packCases(items: TrialCase[], modId: string) {
   });
   validate(JSON.parse(body), modId);
   return zipSync({ "trials.json": strToU8(body) });
+}
+// A draft under repair may not compile, or its package ID may have been
+// temporarily cleared. Keep all original locks. Use a known package ID for
+// the envelope only and tell the author which project can open the file.
+export function packSavedCases(items: TrialCase[], draftId?: string) {
+  if (!items.length) throw Error("请先保存一个案例。");
+  if (validId(draftId))
+    return {
+      bytes: packCases(items, draftId),
+      modId: draftId,
+      fallback: false,
+    };
+  const modId = items.reduce((a, b) => (a.saved > b.saved ? a : b)).lock.id;
+  return { bytes: packCases(items, modId), modId, fallback: true };
 }
 export function unpackCases(bytes: Uint8Array, modId: string) {
   let data: unknown;

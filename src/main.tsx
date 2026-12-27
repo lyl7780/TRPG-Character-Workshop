@@ -13,6 +13,7 @@ import {
   cancelEdit,
   restoreRevision,
 } from "./storage";
+import { LeaveWarning, useLeaveWarning } from "./leaveWarning";
 import "./style.css";
 import { Character, useEditLock } from "./Character";
 import { Workshop, saveFile, linkedTab } from "./Workshop";
@@ -44,15 +45,13 @@ function App({ initial }: { initial?: Workspace }) {
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
   const retry = useRef<Action[]>([]);
-  useEffect(() => {
-    if (!pending && !failed) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [pending, failed]);
+  useLeaveWarning(
+    failed
+      ? "仍有未保存的操作。离开将丢弃这些更改。取消后可导出应急草稿或重试保存。仍要离开吗？"
+      : pending
+        ? "正在保存角色。现在离开可能丢失最近的修改，仍要离开吗？"
+        : "",
+  );
   async function open(load: () => Promise<Workspace | undefined>) {
     setBusy(true);
     setError("");
@@ -291,29 +290,43 @@ const Studio = lazy(() => import("./studio/Studio"));
 const studioRoute = /^#\/studio(?:\/|$)/;
 function Root() {
   const [hash, setHash] = useState(location.hash);
+  const warning = useRef("");
   // Open the exact draft Studio created, even if another tab has changed "last".
   const [created, launch] = useState<Workspace>();
   useEffect(() => {
-    const update = () => {
+    const update = (event: HashChangeEvent) => {
+      if (
+        warning.current &&
+        (studioRoute.test(new URL(event.oldURL).hash) ||
+          studioRoute.test(location.hash)) &&
+        !window.confirm(warning.current)
+      ) {
+        history.pushState(null, "", event.oldURL);
+        return;
+      }
       if (studioRoute.test(location.hash)) launch(undefined);
       setHash(location.hash);
     };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  return studioRoute.test(hash) ? (
-    <Suspense fallback={<main>正在打开 Studio…</main>}>
-      <Studio
-        key={hash}
-        id={hash.split("/")[2]}
-        enter={(workspace) => {
-          launch(workspace);
-          location.hash = "/";
-        }}
-      />
-    </Suspense>
-  ) : (
-    <App initial={created} />
+  return (
+    <LeaveWarning.Provider value={warning}>
+      {studioRoute.test(hash) ? (
+        <Suspense fallback={<main>正在打开 Studio…</main>}>
+          <Studio
+            key={hash}
+            id={hash.split("/")[2]}
+            enter={(workspace) => {
+              launch(workspace);
+              location.hash = "/";
+            }}
+          />
+        </Suspense>
+      ) : (
+        <App initial={created} />
+      )}
+    </LeaveWarning.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(

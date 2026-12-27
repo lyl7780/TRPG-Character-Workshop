@@ -166,6 +166,49 @@ test("a failed write never displays a new roll or changes the stored revision", 
   await page.reload();
   await expect(page.getByText("掷骰记录 · 1 次")).toBeVisible();
 });
+test("Browser Back from a player with unsaved text preserves the emergency draft until a successful retry", async ({
+  page,
+}) => {
+  await page.goto("/#/studio");
+  await button(page, "返回工坊").click();
+  await expect(button(page, "导入角色")).toBeEnabled();
+  await page.getByLabel("规则包文件").setInputFiles("public/starlight.trpgmod");
+  await button(page, "确认安装").click();
+  await button(page, "开始车卡").click();
+  await page.getByLabel("姓名").waitFor();
+  const current = page.url();
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = original;
+      throw new DOMException("Test quota", "QuotaExceededError");
+    };
+  });
+  await page.getByLabel("姓名").fill("应急名字");
+  await expect(page.getByRole("alert")).toContainText("未能保存");
+  const prompts: string[] = [];
+  page.on("dialog", (d) => {
+    prompts.push(d.message());
+    return d.dismiss();
+  });
+  await page.goBack();
+  await expect
+    .poll(() => prompts)
+    .toEqual([expect.stringContaining("导出应急草稿")]);
+  await expect(page).toHaveURL(current);
+  await expect(page.getByLabel("姓名")).toHaveValue("应急名字");
+  const rescue = page.waitForEvent("download");
+  await button(page, "导出应急草稿").click();
+  const files = unzipSync(readFileSync(await (await rescue).path()));
+  expect(strFromU8(files["character.json"])).toContain("应急名字");
+  await button(page, "重试保存").click();
+  await expect(page.getByText("草稿 · 1")).toBeVisible();
+  await page.goBack();
+  await expect(button(page, "新建空白工程")).toBeVisible();
+  expect(prompts).toHaveLength(1);
+  await page.goto("/");
+  await expect(page.getByLabel("姓名")).toHaveValue("应急名字");
+});
 test("empty library, dice history and phone navigation", async ({ page }) => {
   await page.route("**/catalog.json", (route) => route.fulfill({ json: [] }));
   await page.setViewportSize({ width: 390, height: 844 });
