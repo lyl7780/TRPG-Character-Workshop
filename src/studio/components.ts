@@ -260,7 +260,9 @@ export function removeDefinition(d: Definition, c: Component) {
   if (d.model.subtitleField === id) delete d.model.subtitleField;
   if (d.tables.collections && c.type === "choice") bindTable(d, id, "");
   d.model.fields = d.model.fields.filter((f) => f.id !== id);
-  d.pdf.bindings = d.pdf.bindings.filter((b) => b.source !== id);
+  d.pdf.bindings = d.pdf.bindings.filter(
+    (b) => b.source !== id || (b.type === "integer" && b.poolValue),
+  );
   if (c.type === "roll") {
     if (rules.roll.target === id)
       rules.roll = rules.extraRolls?.shift() ?? {

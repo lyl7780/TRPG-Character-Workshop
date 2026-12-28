@@ -13,6 +13,19 @@ const mod = await loadMod(readFileSync("public/starlight.trpgmod"));
 const face = readFileSync("public/form.ttf");
 const draft = complete(mod);
 
+it("keeps shared shapes addressable by their own Unicode values in both editable PDF fonts", () => {
+  for (const data of [face, readFileSync("public/form-wide.ttf")]) {
+    const font = fontkit.create(data);
+    const ids = new Set<number>();
+    const supported = font.characterSet.filter((cp) => cp !== 0xffff);
+    for (const cp of supported) ids.add(font.glyphForCodePoint(cp).id);
+    expect(ids.has(0)).toBe(false);
+    expect(ids.size).toBe(supported.length);
+    expect(font.glyphForCodePoint(0x4eba).id).not.toBe(
+      font.glyphForCodePoint(0x2f08).id,
+    );
+  }
+});
 it("selects exactly the extended glyphs in the shipped faces", () => {
   const basic = new Set(fontkit.create(face).characterSet);
   const wide = new Set(
@@ -68,6 +81,9 @@ it("keeps middle dots, accented names and uncommon Han editable and still reject
     expect(form.getTextField("Hero.Name").isReadOnly()).toBe(false);
     expect(form.getTextField("Hero.Story").getText()).toBe(destination);
   }
+  const sentinel = await output("测试\uffff");
+  expect(sentinel.issues[0].code).toBe("PDF_FONT_MISSING");
+  expect(sentinel.bytes).toBeUndefined();
   const failed = await output("蘇瀾🌕");
   expect(failed.issues).toHaveLength(1);
   expect(failed.issues[0].code).toBe("PDF_FONT_MISSING");

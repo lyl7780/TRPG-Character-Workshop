@@ -8,7 +8,14 @@ import {
   sourceTable,
 } from "../data";
 import type { TemplateInfo, TemplateField } from "../pdf";
-import { reviewBindings, type Binding } from "../pdfPlan";
+import { poolRules } from "../mechanics";
+import {
+  poolLabels,
+  poolValueKey,
+  type PoolValue,
+  reviewBindings,
+  type Binding,
+} from "../pdfPlan";
 import { requireSpec, type Project } from "./project";
 
 export function useTemplate(p: Project) {
@@ -49,9 +56,11 @@ export function useTemplate(p: Project) {
 export const sourceId = (b?: Binding) =>
   b?.type === "checkbox"
     ? optionKey(b.source, b.equals)
-    : b?.column
-      ? optionKey(b.source, b.column)
-      : (b?.source ?? "");
+    : b?.poolValue
+      ? poolValueKey(b.source, b.poolValue)
+      : b?.column
+        ? optionKey(b.source, b.column)
+        : (b?.source ?? "");
 
 export function inputLimit(f: TemplateField) {
   const max = f.maxLength;
@@ -80,6 +89,15 @@ export function mappingSources(d: Definition) {
   }
   for (const s of numericRows(d))
     texts.push({ id: s.id, name: numericLabel(d, s.id), kind: "数值项" });
+  if (d.tables.collections)
+    for (const pool of poolRules(d.rules)) {
+      for (const key of Object.keys(poolLabels) as PoolValue[])
+        texts.push({
+          id: poolValueKey(pool.id, key),
+          name: pool.label + " · " + poolLabels[key],
+          kind: "点数池",
+        });
+    }
   const checks = optionEntries(d).map((o) => ({
     id: o.key,
     name: o.name,
@@ -115,17 +133,30 @@ export function bindField(d: Definition, f: TemplateField, id: string) {
     return;
   }
   const common = { field: f.name, readOnly: f.readOnly || !!rows[i]?.readOnly };
-  const [source, part] = id.split(":");
-  const next: Binding = f.checkbox
-    ? { ...common, type: "checkbox", source, equals: part }
-    : {
+  const [source, part, metric] = id.split(":");
+  const pool =
+    !f.checkbox &&
+    source === "pool" &&
+    metric &&
+    Object.hasOwn(poolLabels, metric);
+  if (pool) requireSpec(d, "0.2.21");
+  const next: Binding = pool
+    ? {
         ...common,
-        type: d.model.fields.some((v) => v.id === source && v.type !== "roll")
-          ? "text"
-          : "integer",
-        source,
-        ...(part ? { column: part } : {}),
-      };
+        type: "integer",
+        source: part,
+        poolValue: metric as PoolValue,
+      }
+    : f.checkbox
+      ? { ...common, type: "checkbox", source, equals: part }
+      : {
+          ...common,
+          type: d.model.fields.some((v) => v.id === source && v.type !== "roll")
+            ? "text"
+            : "integer",
+          source,
+          ...(part ? { column: part } : {}),
+        };
   if (i < 0) rows.push(next);
   else rows[i] = next;
   if (rows.length > 120) requireSpec(d, "0.2.2");

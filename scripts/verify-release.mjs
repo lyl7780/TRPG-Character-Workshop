@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { releaseBase } from "./versions.mjs";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -23,7 +24,7 @@ const hash = (b) => createHash("sha256").update(b).digest("hex");
 const read = readFileSync;
 const version = JSON.parse(read("package.json")).version;
 const release = "output/studio/release/";
-const prefix = "TCW-M2-" + version + "-";
+const prefix = releaseBase(version) + "-";
 mkdirSync("tmp", { recursive: true });
 const root = mkdtempSync(resolve("tmp/smoke-"));
 const local = "http://127.0.0.1:17321/";
@@ -63,7 +64,7 @@ function extract(platform, folder) {
   record(file + " SHA256 " + hash(zip));
   return dir;
 }
-const win = extract("windows-x64", "工坊 M2");
+const win = extract("windows-x64", "工坊 M3");
 const site = extract("static", "web");
 const exe = join(win, "车卡工坊.exe");
 const nginx = resolve(
@@ -180,7 +181,7 @@ async function checkGraded(p) {
   await checkCharacterCard(p);
   await checkFormBatch(p);
   record(
-    "Per-table rolls, roll-funded pool, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, grouped charges, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, single-card exchanges, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial and version comparison passed",
+    "Per-table rolls, roll-funded pool, final-value budgets, conditional limits and refunds, character card, final checks, branch changes, spotlight, dice lookup, multi-source budgets, joint purchases, grouped charges, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, single-card exchanges, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial and version comparison passed",
   );
 }
 async function session(channel, profile, url, width, fn) {

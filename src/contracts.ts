@@ -82,6 +82,7 @@ export const specVersions = [
   "0.2.18",
   "0.2.19",
   "0.2.20",
+  "0.2.21",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -171,7 +172,22 @@ export type CardLayout = Static<typeof sheet>;
 export type CardSection = CardLayout["sections"][number];
 export type CardItem = Static<typeof sheetEntry>;
 const funding = obj({ target: id, multiplier: positive });
+const rankRange = { min: T.Optional(amount), max: T.Optional(amount) };
 const poolFunding = {
+  budgetRecords: T.Optional(list(obj({ record: id, multiplier: positive }))),
+  limits: T.Optional(
+    list(
+      obj({
+        ...rankRange,
+        table: T.Optional(id),
+        record: T.Optional(id),
+        when: T.Optional(
+          obj({ source: id, table: id, row: id, expected: T.Boolean() }),
+        ),
+      }),
+      500,
+    ),
+  ),
   budgetRoll: T.Optional(funding),
   extraBudgetRolls: T.Optional(
     T.Array(funding, { minItems: 1, maxItems: 119 }),
@@ -206,9 +222,7 @@ const poolRule = {
   budget: amount,
   ...poolFunding,
   pricing,
-  targets: T.Optional(
-    optionalRows(obj({ skill: id, max: T.Optional(amount) }), 500),
-  ),
+  targets: T.Optional(optionalRows(obj({ skill: id, ...rankRange }), 500)),
 };
 const cell = T.Union([
   T.String({ maxLength: 2000 }),
@@ -290,9 +304,7 @@ export const rulesSchema = obj({
       pricing,
       table: T.Optional(id),
       spendAll: T.Boolean(),
-      targets: T.Optional(
-        optionalRows(obj({ record: id, max: T.Optional(amount) }), 500),
-      ),
+      targets: T.Optional(optionalRows(obj({ record: id, ...rankRange }), 500)),
     }),
   ),
   effects: optionalRows(obj({ ...effectProps, field: id }), 240),
@@ -498,6 +510,13 @@ export const schemas = {
           ...binding,
           type: T.Union([T.Literal("integer"), T.Literal("text")]),
           column: T.Optional(id),
+          poolValue: T.Optional(
+            T.Union([
+              T.Literal("budget"),
+              T.Literal("paid"),
+              T.Literal("remaining"),
+            ]),
+          ),
         }),
         obj({ ...binding, type: T.Literal("checkbox"), equals: id }),
       ]),
@@ -568,7 +587,10 @@ export const checkRequest = ajv.compile(
 );
 const revision = T.Integer({ minimum: 0 });
 const costChange = T.Integer({ minimum: -10000, maximum: 10000 });
+const choiceChange = obj({ field: id, revision, rows: optionalRows(id) });
+export type ChoiceChange = Static<typeof choiceChange>;
 const purchase = obj({
+  budgetAtPurchase: T.Optional(amount),
   actionId: text,
   revision,
   pool: id,
@@ -613,6 +635,7 @@ export const checkSave = ajv.compile(
     ledger: T.Record(T.String(), amount),
     allocations: T.Optional(T.Record(T.String(), T.Record(T.String(), amount))),
     purchases: T.Optional(T.Array(purchase)),
+    choiceChanges: T.Optional(T.Array(choiceChange, { minItems: 1 })),
     draws: T.Optional(T.Array(cardDraw, { minItems: 1, maxItems: 120 * 21 })),
     rolls: T.Array(
       obj({
@@ -637,9 +660,9 @@ export const checkSave = ajv.compile(
       ),
       displayName: T.Optional(T.String()),
       values: T.Record(T.String(), T.Union([T.String(), T.Integer()])),
-      remaining: amount,
+      remaining: costChange,
       pools: T.Optional(
-        optionalRows(obj({ id, label: text, remaining: amount })),
+        optionalRows(obj({ id, label: text, remaining: costChange })),
       ),
       skills: optionalRows(
         T.Object({

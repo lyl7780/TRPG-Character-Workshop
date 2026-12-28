@@ -197,6 +197,44 @@ try {
     ],
     ["finish", 60, 240, 220, 218, 12, 0],
   );
+  // Both comparisons start from their own unchanged 1.0.0 source. Reuse
+  // the same test recordings, including the deliberate mid-flow stops.
+  function enhanced(source, conditional) {
+    const project = unpackProject(source);
+    const { manifest, rules } = project.def;
+    manifest.specVersion = "0.2.21";
+    manifest.version = "1.1.0";
+    const pool = rules.pool;
+    pool.budgetRecords = [
+      { record: "edu", multiplier: pool.budgetRoll.multiplier },
+    ];
+    delete pool.budgetRoll;
+    if (conditional) {
+      pool.limits = [
+        {
+          table: "targets",
+          min: 1,
+          max: 2,
+          when: {
+            source: "check",
+            table: "steps",
+            row: "raise",
+            expected: true,
+          },
+        },
+      ];
+      // This version enforces the range during allocation instead of
+      // duplicating the same warning as a final total check.
+      delete rules.validation.checks;
+      project.def.tables.collections.find(
+        (t) => t.id === "targets",
+      ).rows[0].description =
+        "维持时可投入 0 至 3 点，提升时应投入 1 至 2 点。";
+    }
+    return project;
+  }
+  const live = enhanced(original, false);
+  const crossPage = enhanced(stagedBytes, true);
   const guide = [
     "车卡工坊 · 数值来源对照   " + version + "   Apache-2.0",
     "",
@@ -212,6 +250,11 @@ try {
     "",
     "原工程里学识的基础值是 0，新版是 5。两版使用同一骰面与选择，学识相差 5，推算点数相差 20，预算与余额保持相同。",
     "研读的基础值为 10，本池允许投入 0 到 3 点。选择提升时，完成角色要求研读最终值介于 11 和 12。可以先投入 3 点，再退回 1 点。",
+    "",
+    "M3 对照 · 「最终值」文件夹需要工坊 0.3.0-alpha.1 或更新版。前面的两项练习仍可在 M2 使用。",
+    "导入「改用最终值.trpgproject」，复用根目录的「路线.trpgtests」。6 条中有 4 条变化、2 条一致。选「提升 · 退回 1 点」，采用 60，学识 65，预算 260，剩余 258。旧版同一次投入剩 238。",
+    "再导入「跨页动态范围.trpgproject」，复用「跨页/跨页路线.trpgtests」。第 1 条一致，后 2 条变化。第 2 条的提升使预算增加 20 点，原有 3 点投入超过新上限 1 点。带入试跑并点「退至上限」即可调整。",
+    "这两份工程分别从各自的原版复制，并使用独立的 1.1.0 版本。可直接安装同名 MOD，不会改写原角色。",
     "",
     "以下各项依次为原工程的学识、推算点数、预算、剩余和研读最终值。",
   ];
@@ -231,6 +274,10 @@ try {
     "数值来源对照.trpgmod": bytes,
     "跨页/跨页对照.trpgproject": stagedBytes,
     "跨页/跨页路线.trpgtests": packCases(snapshots, stages.manifest.id),
+    "最终值/改用最终值.trpgproject": packProject(live),
+    "最终值/改用最终值.trpgmod": (await compile(live)).bytes,
+    "最终值/跨页动态范围.trpgproject": packProject(crossPage),
+    "最终值/跨页动态范围.trpgmod": (await compile(crossPage)).bytes,
   });
   const files = unzipSync(zip),
     items = unpackCases(files["路线.trpgtests"], d.manifest.id);
@@ -282,6 +329,62 @@ try {
       file,
       examples.length + " 条通过",
       delta ? "学识 +5，推算 +20，预算不变" : "预期一致",
+    );
+  }
+  for (const [name, recipes, expected] of [
+    [
+      "改用最终值",
+      items,
+      [
+        [240, 240],
+        [260, 260],
+        [260, 257],
+        [260, 258],
+        [240, 237],
+        [240, 238],
+      ],
+    ],
+    [
+      "跨页动态范围",
+      routes,
+      [
+        [240, 237],
+        [260, 257],
+        [240, 238],
+      ],
+    ],
+  ]) {
+    const stem = "最终值/" + name;
+    const { mod: m } = await compile(
+      unpackProject(files[stem + ".trpgproject"]),
+    );
+    assert.deepEqual((await loadMod(files[stem + ".trpgmod"])).lock, m.lock);
+    assert.equal(expected.length, recipes.length);
+    for (const [i, recipe] of recipes.entries()) {
+      const { trial, issue, differences } = replay(m, recipe);
+      assert.equal(issue, "");
+      const { draft } = trial;
+      verifyDraft(m, draft);
+      const actual = fundedBudget(
+        m.rules,
+        m.rules.pool,
+        draft.rolls,
+        draft.snapshot.values,
+      );
+      assert.equal(actual, draft.snapshot.values.calculated);
+      assert.deepEqual(
+        [actual, balance(m.rules, draft, m.rules.pool)],
+        expected[i],
+      );
+      const changed = recipes === items ? ![0, 4].includes(i) : i > 0;
+      assert.equal(differences.length, changed ? 2 : 0);
+      if (recipes === routes && i === 1)
+        assert.match(problems(m, draft).join(" "), /超出上限 1 点/);
+    }
+    console.log(
+      name,
+      recipes.length + " 条通过",
+      "预算、余额、投入和历史记录一致",
     );
   }
   mkdirSync("output/studio", { recursive: true });

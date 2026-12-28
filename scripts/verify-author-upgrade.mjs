@@ -1,6 +1,7 @@
 // Usage: node scripts/verify-author-upgrade.mjs 0.2.0-alpha.31
 // Exercise a real site upgrade on one disposable origin and browser profile.
 // Use only our local, checksummed author kits. Do not touch a running trial.
+import { previewVersion } from "./versions.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
@@ -11,8 +12,7 @@ import { trialFiles, trialServer } from "./author-preview.mjs";
 const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 const previous = process.argv[2];
 const load = (v) => {
-  if (!/^0\.2\.0-alpha\.\d{1,4}$/.test(v))
-    throw Error("请指定本机已保留的旧试用版，如 0.2.0-alpha.31。");
+  previewVersion(v);
   return trialFiles(
     readFileSync("output/studio/Studio-作者试用-" + v + "-windows-x64.zip"),
     v,
@@ -143,6 +143,25 @@ try {
   );
 
   await serve(previous);
+  const finalSource = "最终值/改用最终值.trpgproject";
+  const checkForward =
+    previewVersion(previous).stage === 2 && previewVersion(version).stage === 3;
+  const chooseEnhanced = () =>
+    p.getByLabel("选择工程或 MOD").setInputFiles({
+      ...file(finalSource),
+      name: "改用最终值.trpgproject",
+    });
+  // An older application must not drop unknown funding fields on import
+  // or overwrite the locally saved, editable original.
+  if (checkForward) {
+    assert.ok(samples[finalSource], "请用当前脚本生成数值来源对照练习包。");
+    await chooseEnhanced();
+    await expect(p.locator(".importNotice")).toContainText(
+      /规约版本.*本版最高支持 0\.2\./,
+    );
+    await expect(button("导入修复副本")).toHaveCount(0);
+    await p.reload();
+  }
   await run();
   await expect(p.locator(".caseList")).toContainText("新版保存");
   assert.deepEqual(await exportCases(), after);
@@ -151,6 +170,34 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (checkForward) {
+    await back();
+    await serve(version);
+    await chooseEnhanced();
+    const current = await project();
+    const { def } = current["project.json"];
+    assert.equal(def.manifest.specVersion, "0.2.21");
+    assert.deepEqual(def.rules.pools[0].budgetRecords, [
+      { record: "edu", multiplier: 4 },
+    ]);
+    assert.equal(def.rules.pools[0].budgetRoll, undefined);
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await p.getByLabel("选择案例文件").setInputFiles(file("路线.trpgtests"));
+    await expect(rows).toHaveCount(6);
+    await click("全部复测");
+    await expect(p.locator(".caseCounts")).toContainText("未复测 0");
+    assert.deepEqual(
+      (await rows.locator("span").allTextContents()).sort(),
+      ["一致", "一致", "变化", "变化", "变化", "变化"].sort(),
+    );
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await expect(p.locator(".projectOpen")).toHaveCount(2);
+    assert.deepEqual(errors, []);
+    console.log(
+      "旧版拒绝导入新规约并保留旧工程，新版识别最终值和倍率，2 条一致、4 条预算变化",
+    );
+  }
 } finally {
   await Promise.all([browser.close(), stop()]);
 }

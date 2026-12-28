@@ -14,8 +14,6 @@ import { useReveal } from "./Checks";
 import {
   poolRules,
   budgetRange,
-  fundedBudget,
-  paymentSources,
   eligible,
   limitFor,
   rollRules,
@@ -28,7 +26,9 @@ import {
   usesSource,
 } from "../formula";
 import { DerivedBatch } from "./DerivedBatch";
-import { budgetLinks, buyingLimit, incoming } from "../settlement";
+import { poolBounds, boundsText } from "../limits";
+import { useBudgetSamples } from "./BudgetSamples";
+import { budgetLinks, buyingLimit, incoming, hasLimits } from "../settlement";
 import { ConditionEditor } from "./ConditionEditor";
 import type { Metric, MetricLabels } from "./conditions";
 
@@ -111,26 +111,31 @@ function RuleEditor({
     });
   const drawn = simulated.filter((v) => v.total || !v.max);
   const sameRoll = simulated.some((v) => v.same);
-  const pool = link
-    ? {
-        ...configured,
-        budget: Math.min(10000, fundedBudget(rules, configured, drawn) ?? 0),
-      }
+  const samples = useBudgetSamples(
+    p.def,
+    configured,
+    payers,
+    drawn,
+    "模拟预算最终值",
+  );
+  const dynamic = link || configured?.budgetRecords;
+  const pool = dynamic
+    ? { ...configured, budget: Math.min(10000, samples.budget ?? 0) }
     : configured;
   const receives = pool && incoming(rules, pool.id).length > 0;
   const joint = receives ? Math.min(pool.budget, jointSpent) : 0;
-  const charges = pool
-    ? paymentSources(rules, { ledger: {}, rolls: drawn }, pool)
-    : [];
+  const charges = samples.payments;
+  const selectedRow = options.find((o) => o.key === test);
+  const bounds =
+    pool &&
+    poolBounds(p.def, pool, {
+      inputs: selectedRow ? { [selectedRow.field]: selectedRow.row } : {},
+    });
+  const cap = (id: string) =>
+    Math.min(pool.budget, bounds(id).max ?? pool.budget);
   const maximum =
     pool && eligible(p.def, pool, rule.target)
-      ? buyingLimit(
-          pool,
-          pool.budget - joint,
-          0,
-          limitFor(pool, rule.target),
-          charges,
-        )
+      ? buyingLimit(pool, pool.budget - joint, 0, cap(rule.target), charges)
       : 0;
   const points = Math.min(spent, maximum);
   const paid = pool ? costTo(pool, points) + joint : 0;
@@ -140,7 +145,7 @@ function RuleEditor({
         .filter(
           (row) => row.id !== rule.target && eligible(p.def, pool, row.id),
         )
-        .map((row) => limitFor(pool, row.id))
+        .map((row) => cap(row.id))
     : [];
   const availableOther = pool ? spendable(pool, caps, rest) : 0;
   const requested = Math.min(availableOther, other);
@@ -183,14 +188,17 @@ function RuleEditor({
   if (referenced && referenced.id !== rule.target) available.push("source");
   if (rolls.length) available.push("roll");
   const canSpend =
-    maximum || (link && pool && eligible(p.def, pool, rule.target));
+    maximum ||
+    (pool &&
+      (dynamic || hasLimits(pool)) &&
+      eligible(p.def, pool, rule.target));
   if (canSpend) available.push("spent");
   if (
     receives ||
     (canSpend && (pool?.pricing || pool?.jointCosts || usesPaid(rule)))
   )
     available.push("paid");
-  if (pool?.budget || link) available.push("remaining");
+  if (pool?.budget || dynamic) available.push("remaining");
   available.push("base");
   if (rules.effects.some((e) => e.target === rule.target))
     available.push("bonus");
@@ -215,6 +223,7 @@ function RuleEditor({
   }
   function result() {
     if (!skill) return <span role="alert">请选择数值项</span>;
+    if (samples.invalid) return <span role="alert">请检查模拟预算来源</span>;
     if (readsSource && (!referenced || referenced.id === rule.target))
       return <span role="alert">请选择其他数值项作为引用来源</span>;
     try {
@@ -489,6 +498,7 @@ function RuleEditor({
                 />
               </label>
             ))}
+          {samples.fields}
           {receives && (
             <label>
               本项联合扣费
@@ -556,7 +566,13 @@ function RuleEditor({
               · 本项 {points} 级花费 {paid} 点
             </>
           )}
-          {link && (
+          {pool?.budgetRecords && (
+            <> · 预算 {samples.budget ?? "待核对"}（含模拟最终值）</>
+          )}
+          {pool && hasLimits(pool) && eligible(p.def, pool, rule.target) && (
+            <> · {boundsText(p.def, pool, bounds(rule.target))}</>
+          )}
+          {link && !pool?.budgetRecords && (
             <>
               {" "}
               · 预算 {pool.budget}（

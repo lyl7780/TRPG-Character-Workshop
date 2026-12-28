@@ -363,6 +363,144 @@ export function swapping(): Exercise {
     },
   };
 }
+export function journal(): Exercise {
+  const project = starter("最终值预算与动态上下限");
+  project.template = new Uint8Array(readFileSync("examples/cases/journal.pdf"));
+  const { pdf, rules, model, pages } = project.def;
+  // This variant intentionally allows a surplus to demonstrate all three
+  // kinds of PDF balance fields on the same completed character.
+  rules.validation.spendAll = false;
+  model.fields.push({
+    type: "text",
+    id: "memo",
+    label: "沿途见闻",
+    required: false,
+    limit: 120,
+  });
+  pages[2].components.unshift({ type: "input", bind: "memo", wide: true });
+  model.sheet!.sections.push({
+    id: "log",
+    title: "沿途见闻",
+    wide: true,
+    hideEmpty: true,
+    layout: "list",
+    items: [{ kind: "field", source: "memo" }],
+  });
+  pdf.mode = "editable";
+  pdf.bindings = [
+    { field: "traveller", source: "name", type: "text" },
+    { field: "post", source: "role", type: "text" },
+    { field: "rolled", source: "inspiration", type: "integer" },
+    { field: "insight", source: "insight", type: "integer" },
+    {
+      field: "budget",
+      source: "training",
+      type: "integer",
+      poolValue: "budget",
+    },
+    { field: "observer", source: "role", type: "checkbox", equals: "observer" },
+    { field: "scribe", source: "role", type: "checkbox", equals: "scribe" },
+    { field: "investigate", source: "investigate", type: "integer" },
+    { field: "note", source: "note", type: "integer" },
+    { field: "paid", source: "training", type: "integer", poolValue: "paid" },
+    {
+      field: "remaining",
+      source: "training",
+      type: "integer",
+      poolValue: "remaining",
+    },
+    { field: "memo", source: "memo", type: "text" },
+  ];
+  const observe = pick("role", "observer"),
+    copy = pick("role", "scribe");
+  const assign = (a: number, b: number) => [
+    pay("investigate", a, "training"),
+    pay("note", b, "training"),
+  ];
+  const retry: Action = {
+    action: "reroll",
+    payload: { target: "inspiration" },
+  };
+  return {
+    key: "journal",
+    name: "最终值预算与动态上下限",
+    modName: "观星手记",
+    project,
+    change:
+      "观星员的调查上限从 5 调至 4，抄录员的记录最终值增加 1。旧案中的 5 点投入将中断，保留重掷结果的一条仍一致。此练习允许剩余点数。",
+    routes: [
+      {
+        name: "观星员 · 调查投满 5 点",
+        input: "5 4",
+        actions: [
+          observe,
+          roll,
+          next,
+          ...assign(5, 39),
+          next,
+          text("memo", "沿山脊向北，记下第一颗星的位置。"),
+          next,
+        ],
+        expect: { insight: 11, investigate: 7, note: 40 },
+        after: "中断",
+      },
+      {
+        name: "改选职务 · 保留后退回 8 点",
+        input: "5 4",
+        actions: [
+          observe,
+          roll,
+          next,
+          ...assign(4, 40),
+          back,
+          copy,
+          next,
+          ...assign(2, 34),
+          next,
+          text("memo", "月亮落下时，山道的尽头亮起了一盏灯。"),
+          next,
+        ],
+        expect: { insight: 9, investigate: 4, note: 35 },
+        after: "变化",
+      },
+      {
+        name: "重掷 · 从 44 点减至 16 点",
+        input: "5 4 1 1",
+        actions: [
+          observe,
+          roll,
+          next,
+          ...assign(2, 42),
+          back,
+          retry,
+          next,
+          pay("note", 14, "training"),
+          next,
+          next,
+        ],
+        expect: { insight: 4, investigate: 4, note: 15 },
+        after: "一致",
+      },
+      {
+        name: "抄录员 · 留下 20 点",
+        input: "5 4",
+        actions: [copy, roll, next, pay("note", 16, "training"), next, next],
+        expect: { insight: 9, investigate: 2, note: 17 },
+        after: "变化",
+      },
+    ],
+    revise: (p) => {
+      p.def.rules.pool.limits![1].max = 4;
+      p.def.rules.effects.push({
+        field: "role",
+        source: "scribe",
+        target: "note",
+        add: 1,
+      });
+    },
+  };
+}
+
 export const exercises = [
   paths,
   buying,
@@ -371,6 +509,7 @@ export const exercises = [
   empty,
   grouped,
   swapping,
+  journal,
 ];
 
 function record(mod: Mod, route: Route) {

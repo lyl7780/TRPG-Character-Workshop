@@ -1,6 +1,7 @@
 """Check the original F1, engine/browser exports and a PDF.js external save."""
 from pathlib import Path
-from pypdf import PdfReader
+from io import BytesIO
+from pypdf import PdfReader, PdfWriter
 import pypdf
 import sys
 
@@ -244,3 +245,91 @@ if pair.exists() or empty.exists():
     verify_gems(pair, '青屿', '黑曜、白玉', '青金', '12',
                 ('pair_obsidian', 'pair_jade', 'accent_lapis'))
     verify_gems(empty, '青屿', '白玉、青金', '', '7', ('pair_jade', 'pair_lapis'))
+
+# Pool settlement must agree with both the form tree and visible widgets.
+def verify_journal(path, numbers=None):
+    doc = PdfReader(path)
+    assert len(doc.pages) == 1 and not doc.attachments
+    assert '观星手记' in doc.pages[0].extract_text()
+    fields = doc.get_fields()
+    expected = dict.fromkeys(['traveller', 'post', 'memo', 'rolled', 'insight', 'investigate',
+                              'note', 'budget', 'paid', 'remaining'], '')
+    expected.update(observer='/Off', scribe='/Off')
+    if numbers:
+        assert int(numbers['paid']) + int(numbers['remaining']) == int(numbers['budget'])
+        expected.update(traveller='青屿', post='抄录员', scribe='/Yes', rolled='9', insight='9')
+        expected.update(numbers)
+    assert set(fields) == set(expected)
+    seen = set()
+    for ref in doc.pages[0]['/Annots']:
+        widget = ref.get_object()
+        assert widget['/Subtype'] == '/Widget'
+        field = widget.get('/Parent', ref).get_object()
+        name = field['/T']
+        assert name not in seen
+        seen.add(name)
+        value = expected[name]
+        assert (fields[name].get('/V') or '') == value, name
+        assert (widget.get('/V', field.get('/V')) or '') == value, name
+        assert not int(fields[name].get('/Ff', 0)) & 1
+        normal = widget['/AP']['/N']
+        if fields[name]['/FT'] == '/Btn':
+            assert widget['/AS'] == value
+            normal = normal[value]
+        assert normal.get_data(), name
+    assert seen == set(expected)
+    print(path, len(seen), 'widgets OK', 'filled' if numbers else 'blank')
+
+
+def verify_editor_cmap(path):
+    import re
+    doc = PdfReader(path)
+    fonts = doc.trailer['/Root']['/AcroForm']['/DR']['/Font']
+    generated = [fonts[k] for k in fonts if k.startswith('/TCWForm')]
+    assert len(generated) == 1
+    mapping = generated[0]['/ToUnicode'].get_data().decode('ascii')
+    char_to_code = {int(cp, 16): cid for cid, cp in re.findall(r'<([0-9A-F]{4})> <([0-9A-F]{4})>', mapping)}
+    text = '人月木山日水火文金青⼈'
+    assert len({char_to_code[ord(ch)] for ch in text}) == len(text)
+    return char_to_code
+
+
+def verify_editor_save(path):
+    # Check the new appearance stream as well as /V. Saving the text alone
+    # can succeed even if the reader substitutes a box for 人 (or a radical).
+    codes = verify_editor_cmap(path)
+    writer = PdfWriter(clone_from=path)
+    changes = {'traveller': '新人', 'remaining': '15'}
+    writer.update_page_form_field_values(None, changes, auto_regenerate=False)
+    stream = BytesIO()
+    writer.write(stream)
+    stream.seek(0)
+    edited = PdfReader(stream)
+    fields = edited.get_fields()
+    assert fields['paid']['/V'] == '16'
+    seen = set()
+    for ref in edited.pages[0]['/Annots']:
+        widget = ref.get_object()
+        name = widget.get('/Parent', ref).get_object()['/T']
+        if name in changes:
+            text = changes[name]
+            assert fields[name]['/V'] == text
+            encoded = ''.join(codes[ord(ch)] for ch in text)
+            data = widget['/AP']['/N'].get_data()
+            assert ('<' + encoded.lower() + '>').encode('ascii') in data.lower()
+            seen.add(name)
+    assert seen == set(changes)
+    print(path, 'external form edit and saved appearances OK')
+
+
+verify_journal('examples/cases/journal.pdf')
+refund = Path('output/studio/journal-refund.pdf')
+surplus = Path('output/studio/journal-surplus.pdf')
+if refund.exists() or surplus.exists():
+    verify_journal(refund, dict(investigate='4', note='35', budget='36', paid='36', remaining='0',
+                                memo='月亮落下时，山道的尽头亮起了一盏灯。'))
+    verify_journal(surplus, dict(investigate='2', note='17', budget='36', paid='16', remaining='20'))
+    verify_editor_save(surplus)
+for path in ['output/pdf/filled.pdf', 'output/pdf/wide.pdf']:
+    verify_editor_cmap(path)
+    print(path, 'independent Unicode mappings OK')

@@ -1,4 +1,5 @@
 import type { CharacterTest } from "../contracts";
+import { poolLabels } from "../pdfPlan";
 import type { TemplateField } from "../pdf";
 import { budgetLinks } from "../settlement";
 import { poolRules, rollRules } from "../mechanics";
@@ -367,8 +368,22 @@ export function projectIndex(
       pool.label,
       pool.id,
       ruleWhere(key),
-      "预算 " + pool.budget + (pool.spendAll ? " · 需分完" : ""),
-      pool.pricing ? "分段购点" : "",
+      (pool.budgetRecords ? "最终值预算 · 固定 " : "预算 ") +
+        pool.budget +
+        (pool.spendAll ? " · 需分完" : ""),
+      [
+        pool.pricing ? "分段购点" : "",
+        pool.limits || pool.targets?.some((t) => t.min !== undefined)
+          ? "分配范围 上下限"
+          : "",
+        ...(pool.budgetRecords ?? []).map(
+          (l) =>
+            "最终值来源 " +
+            (items.get(num(l.record) ?? "")?.label ?? l.record) +
+            " × " +
+            l.multiplier,
+        ),
+      ].join(" "),
     );
     if (pool.table) link(key, tableKey(pool.table), "分配来源", !pool.targets);
     else if (!pool.targets)
@@ -378,6 +393,16 @@ export function projectIndex(
     for (const t of pool.targets ?? []) link(key, num(t.skill), "可分配项目");
     for (const l of budgetLinks(pool))
       link(key, fieldKey(l.target), "预算来源");
+    for (const l of pool.budgetRecords ?? [])
+      link(key, num(l.record), "最终值预算");
+    for (const l of pool.limits ?? []) {
+      if (l.record) link(key, num(l.record), "单项范围");
+      if (l.table) link(key, tableKey(l.table), "整表范围", true);
+      if (l.when) {
+        link(key, fieldKey(l.when.source), "上下限条件");
+        link(key, rowKey(l.when.table, l.when.row), "上下限条件");
+      }
+    }
     for (const c of pool.jointCosts ?? [])
       link(key, poolKey(c.pool), "联合扣费");
   }
@@ -475,10 +500,13 @@ export function projectIndex(
     const pages = widget?.pages.length
       ? "第 " + widget.pages.join("、") + " 页 · "
       : "";
+    const metric = b?.type === "integer" ? b.poolValue : undefined;
     const source = b
-      ? fields.has(b.source)
-        ? fieldKey(b.source)
-        : num(b.source)
+      ? metric
+        ? poolKey(b.source)
+        : fields.has(b.source)
+          ? fieldKey(b.source)
+          : num(b.source)
       : undefined;
     const label = b ? (items.get(source ?? "")?.label ?? b.source) : "未绑定";
     add(
@@ -487,7 +515,7 @@ export function projectIndex(
       name,
       "",
       { panel: "PDF 映射", pdfField: name },
-      pages + label,
+      pages + label + (metric ? " · " + poolLabels[metric] : ""),
       b ? "已绑定" : "",
     );
     if (!b) continue;

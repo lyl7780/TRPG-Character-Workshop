@@ -33,4 +33,32 @@ export async function checkTableRolls(p) {
   await expect(p.getByText("试跑完成")).toBeVisible();
   await press("返回编辑器");
   await press("返回工程列表");
+
+  await press("从模板新建");
+  await press("选择通用 · 最终值预算与动态上下限");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByLabel("试跑骰点").selectOption("fixed");
+  await p.getByLabel("待用骰面").fill("5 4");
+  await p.getByRole("textbox", { name: "姓名", exact: true }).fill("闻潮");
+  await p.getByRole("button", { name: /^观星员/ }).click();
+  await press("掷骰");
+  await press("下一步");
+  await expect(p.locator(".allocation")).toContainText("44 / 44");
+  await press("给研习项目 · 调查分配至上限");
+  await press("给研习项目 · 记录分配至上限");
+  await press("上一步");
+  await p.getByRole("button", { name: /^抄录员/ }).click();
+  await press("下一步");
+  const pool = p.locator(".allocation");
+  await expect(pool).toContainText("-8 / 36");
+  await expect(pool).toContainText("超出上限 3 点");
+  await press("研习项目 · 调查退至上限");
+  await p.getByLabel("给研习项目 · 记录分配点数").fill("34");
+  await expect(pool).toContainText("0 / 36");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.getByText("试跑完成")).toBeVisible();
+  await press("返回编辑器");
+  await press("返回工程列表");
 }

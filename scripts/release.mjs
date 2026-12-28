@@ -1,3 +1,4 @@
+import { releaseBase } from "./versions.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -15,7 +16,7 @@ import { createServer } from "vite";
 const read = readFileSync;
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 const version = JSON.parse(read("package.json")).version;
-const base = "TCW-M2-" + version;
+const base = releaseBase(version);
 const dir = "output/studio/release";
 mkdirSync(dir, { recursive: true });
 mkdirSync("tmp", { recursive: true });

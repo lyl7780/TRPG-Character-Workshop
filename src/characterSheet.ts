@@ -210,11 +210,13 @@ export function visibleSections(
         const p = src.pool;
         if (!current) {
           const range = budgetRange(d.rules, p);
-          const value = range.error
-            ? "—"
-            : range.min === range.max
-              ? range.max
-              : String(range.min) + " – " + range.max;
+          const value = p.budgetRecords
+            ? "随最终值计算"
+            : range.error
+              ? "—"
+              : range.min === range.max
+                ? range.max
+                : String(range.min) + " – " + range.max;
           items.push({
             key,
             label: name,
@@ -222,7 +224,12 @@ export function visibleSections(
             empty: false,
           });
         } else {
-          const budget = fundedBudget(d.rules, p, current.rolls);
+          const budget = fundedBudget(
+            d.rules,
+            p,
+            current.rolls,
+            current.snapshot.values,
+          );
           if (budget === undefined) {
             items.push({
               key,

@@ -146,7 +146,7 @@ function App({ initial }: { initial?: Workspace }) {
     <header>
       <div>
         <img width="44" height="44" src="./logo.png" alt="" />
-        TRPG 车卡工坊<span className="tag">M2</span>
+        TRPG 车卡工坊<span className="tag">M3</span>
         <span className="space" />
         <small>
           <HardDrive size={16} />
@@ -237,7 +237,7 @@ function App({ initial }: { initial?: Workspace }) {
     <>
       {header}
       <main>
-        <div className="top">
+        <div className="top draftTitle">
           <button
             className="icon"
             aria-label="返回工作区"

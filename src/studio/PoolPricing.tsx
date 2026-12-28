@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { maxTiers } from "../contracts";
 import type { Pool } from "../mechanics";
+import { hasLimits } from "../settlement";
 import {
   affordable,
   costTo,
@@ -95,13 +96,24 @@ function PricingEditor({
       <div className="conditionBody">
         <b>
           {pool.label} ·{" "}
-          {pool.budgetRoll ? "预算 " + (budgets[0] ?? 0) + " – " : "共 "}
-          {pool.budget} 点{pool.budgetRoll && "，以下按最高预算试算"}
+          {pool.budgetRecords ? (
+            "预算随最终值变化，以下仅按规约上限 10000 点试算"
+          ) : (
+            <>
+              {pool.budgetRoll ? "预算 " + (budgets[0] ?? 0) + " – " : "共 "}
+              {pool.budget} 点{pool.budgetRoll && "，以下按最高预算试算"}
+            </>
+          )}
         </b>
         <small>
           每项从第 1
           级独立计价。基础值、骰点和其他池的投入不影响单价。退点时从最高已购等级开始，按原价返还。
         </small>
+        {hasLimits(pool) && (
+          <small>
+            这里按默认上限试算单项价格。应用价格后，可在「试分配」核对下限和前置选项。
+          </small>
+        )}
         <div className="row conditionHeading">
           <b>价格档位</b>
           <span className="space" />

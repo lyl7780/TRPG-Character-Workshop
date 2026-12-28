@@ -1,3 +1,4 @@
+import { releaseBase } from "./versions.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -110,7 +111,7 @@ export function prepareSite(bytes, expected, config) {
 
 export function releaseSite(version) {
   const dir = "output/studio/release";
-  const file = "TCW-M2-" + version + "-static.zip";
+  const file = releaseBase(version) + "-static.zip";
   const read = (key) => readFileSync(join(dir, key));
   if (!existsSync(join(dir, file)))
     throw Error("请先生成本版本的静态发行包。可运行 npm run release:static。");

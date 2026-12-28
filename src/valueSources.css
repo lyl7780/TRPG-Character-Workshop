@@ -56,6 +56,43 @@ button.budgetInfo:is(:hover, :focus-visible) {
 .limitHint {
   font-variant-numeric: tabular-nums;
 }
+.budgetWarning,
+.rankNotice {
+  color: var(--gold);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.budgetWarning {
+  background: #342b20;
+  padding: 11px 14px;
+  border: 1px solid #705738;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.budgetWarning small,
+.rankNotice small {
+  color: inherit;
+  display: block;
+}
+.rankNotice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.rankNotice button,
+.editor .rankNotice button {
+  padding: 6px 11px;
+  font-size: 13px;
+  color: var(--gold);
+  border-color: #836740;
+  background: #332c23;
+}
+.rankNotice button:is(:hover, :focus-visible) {
+  background: #493b2e;
+}
 dialog.sourceDialog {
   background: var(--bg);
   color: inherit;

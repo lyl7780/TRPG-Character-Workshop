@@ -381,7 +381,9 @@ export function Flow({
                   ))}
                 {poolRules(d.rules)
                   .filter(
-                    (pool) => pool.spendAll && (pool.budget || pool.budgetRoll),
+                    (pool) =>
+                      pool.spendAll &&
+                      (pool.budget || pool.budgetRoll || pool.budgetRecords),
                   )
                   .map((pool) => (
                     <small key={pool.id}>

@@ -94,7 +94,10 @@ export function bindTable(d: Definition, field: string, table: string) {
       (m) => m.selected?.field !== field,
     );
   d.pdf.bindings = d.pdf.bindings.filter(
-    (b) => b.source !== field || (b.type === "text" && !b.column),
+    (b) =>
+      b.source !== field ||
+      (b.type === "integer" && b.poolValue) ||
+      (b.type === "text" && !b.column),
   );
 }
 export function tableUses(d: Definition, table: Table) {
@@ -170,7 +173,7 @@ export function rowUses(d: Definition, table: Table, row: Row) {
       uses.push("条件 · " + m.label);
   for (const b of d.pdf.bindings)
     if (
-      (numeric && b.source === id) ||
+      (numeric && b.type === "integer" && !b.poolValue && b.source === id) ||
       (b.type === "checkbox" && match(b.source) && b.equals === id)
     )
       uses.push("PDF · " + b.field);

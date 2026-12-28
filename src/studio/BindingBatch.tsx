@@ -37,13 +37,15 @@ export function BindingBatch({ p, info, change, close }: Props) {
   const usedChecks = new Set(
     d.pdf.bindings.filter((b) => b.type === "checkbox").map(sourceId),
   );
-  const groups = ["掷骰", "文本", "数值项", "选择结果", "选项"].map((kind) => ({
-    kind,
-    rows:
-      kind === "选项"
-        ? sources.checks.filter((s) => !usedChecks.has(s.id))
-        : sources.texts.filter((s) => s.kind === kind && !usedText.has(s.id)),
-  }));
+  const groups = ["掷骰", "文本", "数值项", "选择结果", "选项", "点数池"].map(
+    (kind) => ({
+      kind,
+      rows:
+        kind === "选项"
+          ? sources.checks.filter((s) => !usedChecks.has(s.id))
+          : sources.texts.filter((s) => s.kind === kind && !usedText.has(s.id)),
+    }),
+  );
   const [group, setGroup] = useState(
     groups.find((g) => g.rows.length)?.kind ?? "文本",
   );

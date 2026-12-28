@@ -6,20 +6,29 @@ export type PaymentSource = JointCost & {
   label: string;
   remaining: number;
   ready: boolean;
+  unavailable?: "待掷骰" | "预算异常";
 };
 export function budgetLinks(p: PoolRule) {
   return p.budgetRoll ? [p.budgetRoll, ...(p.extraBudgetRolls ?? [])] : [];
 }
 
+export function hasLimits(pool: PoolRule) {
+  return !!pool.limits || !!pool.targets?.some((t) => t.min !== undefined);
+}
+export const hasLiveRules = (pool: PoolRule) =>
+  !!pool.budgetRecords || hasLimits(pool);
+export const usesLiveRules = (rules: Rules) =>
+  [rules.pool, ...(rules.extraPools ?? [])].some(hasLiveRules);
 export function hasSharedLedger(rules: Rules) {
   return [rules.pool, ...(rules.extraPools ?? [])].some(
-    (p) => p.extraBudgetRolls || p.jointCosts,
+    (p) => p.extraBudgetRolls || p.jointCosts || hasLiveRules(p),
   );
 }
 export function usesUnits(p: PoolRule) {
   return !!p.jointCosts?.some((c) => c.unit);
 }
 export function minimumBudgetSpec(rules: Rules) {
+  if (usesLiveRules(rules)) return "0.2.21";
   if ([rules.pool, ...(rules.extraPools ?? [])].some(usesUnits))
     return "0.2.19";
   return hasSharedLedger(rules) ? "0.2.10" : "0.2.7";
@@ -105,6 +114,8 @@ export function buyingLimit(
   cap: number,
   sources: PaymentSource[],
 ) {
+  // A previous selection can leave a debt. Never force a negative rank,
+  // and let the caller offer partial refunds even above the new ceiling.
   let money = costTo(pool, current) + left;
   for (const source of sources) {
     if (!source.ready) return current;
@@ -117,7 +128,7 @@ export function buyingLimit(
     if (source.basis === "rank") cap = Math.min(cap, bound);
     else money = Math.min(money, bound);
   }
-  return affordable(pool, money, cap);
+  return Math.max(0, affordable(pool, money, cap));
 }
 export function jointProblem(rules: Rules, pool: PoolRule) {
   const linked = pool.jointCosts;

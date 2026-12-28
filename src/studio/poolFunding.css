@@ -39,6 +39,77 @@
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
+.poolFunding .finalFunding {
+  margin: 0;
+}
+.poolRanges,
+.rangeRule,
+.previewScores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-block: 10px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--studioLine);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.poolRanges {
+  container-type: inline-size;
+}
+.rangeRule {
+  margin: 0;
+  background: #131b26;
+}
+.rangeFields {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+}
+.rangeFields .rankFields {
+  max-width: none;
+  width: 100%;
+  align-self: center;
+}
+.editor .rangeFields label,
+.editor .previewScores label {
+  margin: 0;
+  min-width: 0;
+}
+.editor .rangeFields select {
+  width: 100%;
+  min-width: 0;
+}
+.poolRanges b {
+  font-size: 14px;
+}
+.poolRanges .row button {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.editor .poolRanges .row .icon {
+  min-height: 30px;
+  width: 32px;
+  min-width: 32px;
+}
+.finalFormula {
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: #15282e;
+  color: #bde3d9;
+}
+.poolSettings .previewItem > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width:330px) {
+  .editor .rangeFields .rankEdge {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 .pointLimitsHelp {
   margin: 8px 0 12px;
   font-size: 13px;

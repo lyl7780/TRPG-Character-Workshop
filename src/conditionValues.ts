@@ -67,8 +67,9 @@ export function numericValue(
 ) {
   if (t.type === "remaining") {
     const pool = poolRules(d.rules).find((p) => p.id === t.source);
-    if (!pool || fundedBudget(d.rules, pool, draft.rolls) === undefined) return;
-    return balance(d.rules, draft, pool);
+    if (!pool || fundedBudget(d.rules, pool, draft.rolls, values) === undefined)
+      return;
+    return balance(d.rules, { ...draft, snapshot: { values } }, pool);
   }
   const value = Object.hasOwn(values, t.source) ? values[t.source] : undefined;
   return typeof value === "number" ? value : undefined;

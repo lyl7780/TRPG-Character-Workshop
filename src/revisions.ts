@@ -1,6 +1,6 @@
 import { type Draft, create } from "./engine";
 import type { Mod } from "./contracts";
-import { poolRules, type Rules } from "./mechanics";
+import { poolRules, fundedBudget, type Rules } from "./mechanics";
 import { incoming, paidFrom } from "./settlement";
 
 export type Stamp = { at: number; restoredFrom?: number };
@@ -38,6 +38,15 @@ export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
   next.fields.forEach((field, i) =>
     compare(field.label, old.fields[i]?.value, field.value),
   );
+  if (rules)
+    for (const pool of poolRules(rules)) {
+      if (!pool.budgetRecords) continue;
+      const budget = (draft: Draft) =>
+        draft.snapshot.route && !draft.snapshot.route.pools.includes(pool.id)
+          ? undefined
+          : fundedBudget(rules, pool, draft.rolls, draft.snapshot.values);
+      compare(pool.label + " · 预算", budget(before), budget(after));
+    }
   const priced = rules
     ? poolRules(rules).filter(
         (p) => p.pricing || p.jointCosts || incoming(rules, p.id).length,

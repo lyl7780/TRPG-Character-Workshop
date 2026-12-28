@@ -236,6 +236,8 @@
   gap: 8px;
 }
 .skillTargets > div {
+  flex-wrap: wrap;
+  min-width: 0;
   background: #131b26;
   border: 1px solid var(--studioLine);
   display: flex;
@@ -250,8 +252,9 @@
 }
 .skillTargets .studioCheck span {
   white-space: normal;
+  overflow-wrap: anywhere;
 }
-.editor .skillTargets label:last-child {
+.editor .poolSettings .rankEdge {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -259,11 +262,25 @@
   color: var(--dim);
   white-space: nowrap;
 }
-.editor .skillTargets input[type="number"] {
+.editor .poolSettings .rankEdge input[type="number"] {
   margin: 0;
   padding: 3px 5px;
   min-height: 30px;
-  width: 77px;
+  min-width: 0;
+  width: 100%;
+}
+.rankFields {
+  flex: 1 1 205px;
+  max-width: 280px;
+  min-width: 0;
+  margin-inline-start: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.editor .poolSettings .rankEdge {
+  margin: 0;
+  min-width: 0;
 }
 .skillTargets input:disabled {
   opacity: 0.4;

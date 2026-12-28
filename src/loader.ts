@@ -92,6 +92,8 @@ export function validate(d: Definition) {
         (!r.extraPools?.length &&
           !r.pool.budget &&
           !r.pool.targets &&
+          !r.pool.budgetRecords &&
+          !r.pool.limits &&
           !r.pool.budgetRoll &&
           !r.pool.extraBudgetRolls &&
           !r.pool.jointCosts &&
@@ -493,14 +495,23 @@ export function validate(d: Definition) {
       b.type === "checkbox"
         ? field(b.source)?.type === "choice" &&
             optionsFor(d, b.source).some((r) => r.id === b.equals)
-        : b.type === "integer"
-          ? !b.column && (skill(b.source) || field(b.source)?.type === "roll")
-          : native && field(b.source)?.type === "choice"
-            ? !b.column ||
-              sourceTable(d, b.source)?.columns.some(
-                (c) => c.id === b.column && c.shown !== false,
-              )
-            : !b.column && field(b.source)?.type === "text",
+        : b.poolValue
+          ? b.type === "integer" &&
+            !b.column &&
+            pools.some((p) => p.id === b.source) &&
+            d.pages.some((p) =>
+              p.components.some(
+                (c) => c.type === "pool" && c.bind === b.source,
+              ),
+            )
+          : b.type === "integer"
+            ? !b.column && (skill(b.source) || field(b.source)?.type === "roll")
+            : native && field(b.source)?.type === "choice"
+              ? !b.column ||
+                sourceTable(d, b.source)?.columns.some(
+                  (c) => c.id === b.column && c.shown !== false,
+                )
+              : !b.column && field(b.source)?.type === "text",
     );
   });
 }

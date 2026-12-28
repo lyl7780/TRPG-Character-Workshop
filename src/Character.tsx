@@ -452,7 +452,12 @@ export function Character({
                   <span className="space" />
                   <div>
                     {pools.map((pool) => {
-                      const budget = budgetFor(m.rules, pool, d.rolls);
+                      const budget = budgetFor(
+                        m.rules,
+                        pool,
+                        d.rolls,
+                        d.snapshot.values,
+                      );
                       return (
                         <small key={pool.id}>
                           {pool.label} {budget - balance(m.rules, d, pool)} /{" "}

@@ -233,9 +233,32 @@ export function cardUses(d: Definition, to: LinkTarget) {
         users.push("前置条件 · " + f.label);
     }
   if (to.kind === "pool")
-    for (const p of poolRules(d.rules))
-      if (p.jointCosts?.some((c) => c.pool === to.id))
-        users.push("联合扣费 · " + p.label);
+    for (const b of d.pdf.bindings)
+      if (b.type === "integer" && b.poolValue && b.source === to.id)
+        users.push("PDF · " + b.field);
+  for (const p of poolRules(d.rules)) {
+    if (to.kind === "pool" && p.jointCosts?.some((c) => c.pool === to.id))
+      users.push("联合扣费 · " + p.label);
+    if (
+      to.kind === "record" &&
+      p.budgetRecords?.some((l) => l.record === to.id)
+    )
+      users.push("最终值预算 · " + p.label);
+    if (
+      p.limits?.some(({ when, record, table }) => {
+        if (to.kind === "table")
+          return table === to.id || when?.table === to.id;
+        if (to.kind === "record") return record === to.id;
+        if (to.kind === "option")
+          return when?.table === to.table && when.row === to.id;
+        return (
+          (to.kind === "field" || to.kind === "choice") &&
+          when?.source === to.id
+        );
+      })
+    )
+      users.push("分配范围 · " + p.label);
+  }
   if (to.kind === "field") {
     for (const f of d.model.fields)
       if (f.type === "choice" && f.lookup?.roll === to.id)

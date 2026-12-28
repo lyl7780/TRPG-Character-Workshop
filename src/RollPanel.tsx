@@ -79,7 +79,13 @@ export function RollPanel({
   skill?: string;
   total?: string | number;
   rerollIssue: string;
-  budgets: { id: string; label: string; value?: number }[];
+  budgets: {
+    id: string;
+    label: string;
+    value?: number;
+    live: boolean;
+    invalid: boolean;
+  }[];
   records: RollRecord[];
   locked: boolean;
   editing: boolean;
@@ -155,11 +161,18 @@ export function RollPanel({
         <small className="budgetTrace" key={pool.id}>
           {result
             ? pool.value === undefined
-              ? pool.label + "预算 · 还需其他骰点"
+              ? pool.label +
+                (pool.invalid ? "预算 · 超出允许范围" : "预算 · 还需其他骰点")
               : pool.label + "预算 · " + pool.value + " 点"
             : "用于计算「" + pool.label + "」预算"}
+          {pool.live && " · 含数值项最终值"}
         </small>
       ))}
+      {canRetry && !rerollIssue && budgets.some((p) => p.live) && (
+        <small className="rollNote">
+          重掷会重新计算预算。若新预算不足，原投入会保留，完成前请退回超出的点数。
+        </small>
+      )}
       {canRetry && rerollIssue && (
         <small className="refundNotice">{rerollIssue}</small>
       )}

@@ -29,15 +29,16 @@ import {
 import { testLabel, testValue } from "./characterTests";
 import { filterInputs } from "./routes";
 import { lookupMatch } from "./lookup";
-import { choiceStatus } from "./choiceGroups";
+import { activeChoices, choiceStatus } from "./choiceGroups";
 import { exclusiveStatus } from "./exclusions";
 import "./choiceGroups.css";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
 import { RollPanel } from "./RollPanel";
 import { DeckPanel } from "./DeckPanel";
-import { pageRolls, poolRules, rerollProblem, fundedBudget } from "./mechanics";
-import { budgetLinks } from "./settlement";
+import { pageRolls, poolRules, rerollProblem, fundingRolls } from "./mechanics";
+import { hasLiveRules } from "./settlement";
+import { inspectBudget, poolIssues, visibleDraft } from "./sourceReport";
 import { Diff } from "./Character";
 import { useSourceDialog } from "./ValueSources";
 export function Summary({ ws }: { ws: Workspace }) {
@@ -537,6 +538,24 @@ export function PlayerFlow({
   const pools = poolRules(m.rules).filter(
     (p) => !active || active.pools.includes(p.id),
   );
+  const visible = visibleDraft(m, d);
+  const watched =
+    interactive && !review
+      ? pools.filter(
+          (p) =>
+            hasLiveRules(p) &&
+            !page?.components.some((c) => c.type === "pool" && c.bind === p.id),
+        )
+      : [];
+  const picks = watched.length ? activeChoices(m, visible) : visible;
+  const changes = watched.flatMap((pool) => {
+    const issues = poolIssues(m, visible, pool, picks, true);
+    if (!issues.length) return [];
+    const destination = m.pages.find((p) =>
+      p.components.some((c) => c.type === "pool" && c.bind === pool.id),
+    );
+    return [{ id: pool.id, issues, title: destination?.title ?? pool.label }];
+  });
   const { rolls, pending: unrolled, tables } = pageRolls(m, page, d.rolls);
   const onlyTable = tables.find((t) => t.size === rolls.length);
   const thresholdWarning = m.model.fields.some(
@@ -766,15 +785,20 @@ export function PlayerFlow({
                       rerollIssue={rerollProblem(m.rules, d, rule)}
                       budgets={pools
                         .filter((pool) =>
-                          budgetLinks(pool).some(
-                            (link) => link.target === rule.target,
+                          fundingRolls(m.rules, pool).some(
+                            (r) => r.target === rule.target,
                           ),
                         )
-                        .map((pool) => ({
-                          id: pool.id,
-                          label: pool.label,
-                          value: fundedBudget(m.rules, pool, d.rolls),
-                        }))}
+                        .map((pool) => {
+                          const report = inspectBudget(m, visible, pool);
+                          return {
+                            id: pool.id,
+                            label: pool.label,
+                            value: report.budget,
+                            live: !!pool.budgetRecords,
+                            invalid: !!report.issue && !report.missing.length,
+                          };
+                        })}
                       records={d.rolls.filter((v) => v.id === rule.id)}
                       locked={locked || failed}
                       editing={!!ws.editToken}
@@ -796,6 +820,17 @@ export function PlayerFlow({
               }
             })}
           </div>
+          {changes.map(({ id, title, issues }) => (
+            <div key={id} className="budgetWarning" role="status">
+              <b>请在「{title}」调整分配</b>
+              {issues.slice(0, 4).map((issue, i) => (
+                <small key={i}>{issue}</small>
+              ))}
+              {issues.length > 4 && (
+                <small>还有 {issues.length - 4} 项需要调整。</small>
+              )}
+            </div>
+          ))}
           {thresholdWarning && (
             <small className="quotaPending" aria-live="polite">
               {thresholdWarning}

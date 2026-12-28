@@ -73,7 +73,9 @@ export function modifierPlan(d: Definition, rows = numericRows(d)) {
     for (const r of rolls) limit += contributionRange(r, id)?.max ?? 0;
     for (const p of pools)
       if (eligible(d, p, id))
-        limit += limitFor(p, id, budgetRange(d.rules, p).max);
+        limit += p.limits?.some((l) => l.when)
+          ? budgetRange(d.rules, p).max
+          : limitFor(p, id, budgetRange(d.rules, p).max);
     return limit;
   }
   const path: string[] = [];

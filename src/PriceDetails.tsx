@@ -86,7 +86,13 @@ export function SpendHint({
   ranks: number[];
   left: number;
 }) {
-  if (!pool.pricing || !pool.spendAll || !left || !ranks.some(Boolean))
+  if (
+    !pool.pricing ||
+    !pool.spendAll ||
+    left <= 0 ||
+    ranks.some((rank, i) => rank > caps[i]) ||
+    !ranks.some(Boolean)
+  )
     return null;
   const best = spendable(pool, caps, left, ranks);
   if (best === left) return null;
@@ -146,7 +152,11 @@ export function JointSummary({ sources }: { sources: PaymentSource[] }) {
             {v.unit &&
               (v.unit.rounding === "floor" ? "，满一组才扣" : "，不足也算一组")}
           </span>
-          <b>{v.ready ? "剩余 " + v.remaining + " 点" : "待掷骰"}</b>
+          <b>
+            {v.ready
+              ? "剩余 " + v.remaining + " 点"
+              : (v.unavailable ?? "待掷骰")}
+          </b>
         </div>
       ))}
     </div>
@@ -185,7 +195,11 @@ export function JointPrice({
               </span>
             )}
             {!c.ready ? (
-              <span>还需完成预算掷骰</span>
+              <span>
+                {c.unavailable === "预算异常"
+                  ? "请调整预算来源数值或倍率"
+                  : "还需完成预算掷骰"}
+              </span>
             ) : (
               rank < cap && (
                 <span className={next > c.remaining ? "priceShort" : ""}>
@@ -245,7 +259,7 @@ export function PurchaseHistory({
                 <span>
                   {!own && owner.label + "联动 · "}
                   {!target && numericLabel(m, e.target) + " · "}
-                  {e.from} → {e.to} 级
+                  {e.from} → {e.to} {owner.pricing ? "级" : "点"}
                 </span>
                 <b className={delta < 0 ? "refunded" : ""}>
                   {delta
@@ -253,7 +267,9 @@ export function PurchaseHistory({
                     : "余额不变"}
                 </b>
               </div>
-              {own && <PriceBreakdown pool={pool} from={e.from} to={e.to} />}
+              {own && pool.pricing && (
+                <PriceBreakdown pool={pool} from={e.from} to={e.to} />
+              )}
               {own &&
                 e.charges?.map((c) => (
                   <small key={c.pool}>
@@ -265,17 +281,22 @@ export function PurchaseHistory({
                       : "余额不变"}
                   </small>
                 ))}
-              {hasSharedLedger(m.rules) && pool.budgetRoll && (
-                <small>
-                  当时预算 ·{" "}
-                  {fundedBudget(
-                    m.rules,
-                    pool,
-                    d.rolls.filter((r) => r.revision! < e.revision),
-                  )}{" "}
-                  点
-                </small>
+              {own && e.budgetAtPurchase !== undefined && (
+                <small>当时预算 · {e.budgetAtPurchase} 点</small>
               )}
+              {hasSharedLedger(m.rules) &&
+                pool.budgetRoll &&
+                !pool.budgetRecords && (
+                  <small>
+                    当时预算 ·{" "}
+                    {fundedBudget(
+                      m.rules,
+                      pool,
+                      d.rolls.filter((r) => r.revision! < e.revision),
+                    )}{" "}
+                    点
+                  </small>
+                )}
               {e.sourceAttempt !== undefined && (
                 <small>
                   预算依据 · 第 {e.sourceAttempt} 次掷骰后采用的结果

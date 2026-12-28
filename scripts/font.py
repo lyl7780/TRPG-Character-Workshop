@@ -40,13 +40,28 @@ for name in ['.notdef'] + sorted({cmap[c] for c in basic | extra}):
     glyphs[name] = pen.glyph()
 
 def build(filename, family, points):
-    mapping = {c: cmap[c] for c in sorted(points)}
-    order = ['.notdef'] + sorted(set(mapping.values()))
+    # PDF forms use an identity CID and a single ToUnicode value per glyph.
+    # If the font reuses a radical's glyph for a Chinese character, pdf-lib
+    # can export e.g. ⼈ (U+2F08) as the only mapping for 人 (U+4EBA).
+    # Keep every code point independently addressable for external editors.
+    mapping = {}
+    originals = {name: name for name in ['.notdef'] + sorted({cmap[c] for c in points})}
+    used = set()
+    for c in sorted(points):
+        name = cmap[c]
+        if name in used:
+            alias = f'alias{c:04X}'
+            originals[alias] = name
+            name = alias
+        used.add(name)
+        mapping[c] = name
+    order = list(originals)
+    assert len(order) == len(points) + 1
     builder = FontBuilder(1000, isTTF=True)
     builder.setupGlyphOrder(order)
     builder.setupCharacterMap(mapping)
-    builder.setupGlyf({name: glyphs[name] for name in order})
-    builder.setupHorizontalMetrics({name: source['hmtx'][name] for name in order})
+    builder.setupGlyf({name: glyphs[ref] for name, ref in originals.items()})
+    builder.setupHorizontalMetrics({name: source['hmtx'][ref] for name, ref in originals.items()})
     builder.setupHorizontalHeader(ascent=900, descent=-120)
     builder.setupNameTable({
         'familyName': family, 'styleName': 'Regular', 'fullName': family + ' Regular',

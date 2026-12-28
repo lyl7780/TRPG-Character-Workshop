@@ -11,7 +11,9 @@ import {
   rollRules,
   type Pool,
 } from "./mechanics";
-import { incoming, paidFrom } from "./settlement";
+import { activeChoices } from "./choiceGroups";
+import { boundsText, poolBounds } from "./limits";
+import { incoming, paidFrom, hasLimits } from "./settlement";
 import { PurchaseHistory } from "./PriceDetails";
 import {
   activePools,
@@ -105,7 +107,17 @@ export function ValueBreakdown({
                 incoming(m.rules, pool.id).length
                   ? " · 花费 " + paidFrom(m.rules, d, pool, skill.id) + " 点"
                   : "投入"}
+                {eligible(m, pool, skill.id) && hasLimits(pool) && (
+                  <small className="traceHint">
+                    {boundsText(
+                      m,
+                      pool,
+                      poolBounds(m, pool, activeChoices(m, d))(skill.id),
+                    )}
+                  </small>
+                )}
                 {eligible(m, pool, skill.id) &&
+                  !hasLimits(pool) &&
                   pool.targets?.some(
                     (t) => t.skill === skill.id && t.max !== undefined,
                   ) && (
@@ -146,7 +158,9 @@ function BudgetBreakdown({
   pool,
   jump,
 }: SourceData & { pool: Pool; jump: Jump }) {
-  const { inputs, budget, paid, remaining } = inspectBudget(def, draft, pool);
+  const { inputs, records, budget, paid, remaining, issue, missing } =
+    inspectBudget(def, draft, pool);
+  const unavailable = missing.length ? "待掷骰" : "预算异常";
   return (
     <>
       <h2 tabIndex={-1}>
@@ -171,9 +185,30 @@ function BudgetBreakdown({
             </dd>
           </div>
         ))}
+        {records.map(({ record, label, total, multiplier }) => (
+          <div key={"final-" + record}>
+            <dt>
+              <button
+                type="button"
+                className="sourceJump"
+                aria-label={"查看" + label + "的数值来源"}
+                onClick={() => jump(record)}
+              >
+                <span>{label}</span>
+                <ChevronRight size={15} />
+              </button>
+              <small className="traceHint">最终值 × {multiplier}</small>
+            </dt>
+            <dd>
+              {total === undefined || missing.length
+                ? unavailable
+                : total + " × " + multiplier + " ＝ " + total * multiplier}
+            </dd>
+          </div>
+        ))}
         <div>
           <dt>可用预算</dt>
-          <dd>{budget ?? "待掷骰"}</dd>
+          <dd>{budget ?? unavailable}</dd>
         </div>
         <div>
           <dt>已花费</dt>
@@ -181,13 +216,22 @@ function BudgetBreakdown({
         </div>
         <div>
           <dt>剩余点数</dt>
-          <dd>{remaining ?? "待掷骰"}</dd>
+          <dd>{remaining ?? unavailable}</dd>
         </div>
       </dl>
+      {issue && <small className="refundNotice">{issue}</small>}
+      {records.length > 0 && (
+        <div className="budgetNote">
+          <small>
+            按数值项最终值计入预算。基础值、骰点、投入和加值发生变化时同步重算。
+          </small>
+        </div>
+      )}
       {inputs.length > 0 && (
         <div className="budgetNote">
           <small>
-            预算取自已采用的骰点。数值项的基础值、投入和加值不计入骰点预算。
+            {records.length ? "骰点部分" : "预算"}
+            取自已采用的骰点。数值项的基础值、投入和加值不计入骰点预算。
           </small>
           {inputs.map(
             ({ target, label, total, comparison: c }) =>

@@ -8,11 +8,18 @@ import {
   selectedValue,
   type Picks,
 } from "./data";
-import type { Mod, Lock, Purchase, CardDraw } from "./contracts";
+import type { Mod, Lock, Purchase, CardDraw, ChoiceChange } from "./contracts";
 import { deckStatus, drawHand, verifyDraws, type DeckAction } from "./deck";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
-import { hasSharedLedger } from "./settlement";
+import {
+  hasSharedLedger,
+  hasLiveRules,
+  usesLiveRules,
+  paidFrom,
+} from "./settlement";
+import { fundingDependencies } from "./numberInputs";
+import { poolIssues } from "./sourceReport";
 import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
 import { failedChecks } from "./characterTests";
 import { exclusiveStatus, invalidExclusive } from "./exclusions";
@@ -77,6 +84,7 @@ export type Draft = Accounts &
     path: string[];
     rolls: RollRecord[];
     purchases?: Purchase[];
+    choiceChanges?: ChoiceChange[];
     draws?: CardDraw[];
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
@@ -84,7 +92,11 @@ export type Draft = Accounts &
 export function project(m: Mod, input: InputState) {
   const raw = activeChoices(m, input);
   const route = resolveRoute(m, raw, (state, prefix, test) => {
-    if (test.type === "record") return calculate(m, state, prefix).values;
+    if (
+      test.type === "record" ||
+      (test.type === "remaining" && usesLiveRules(m.rules))
+    )
+      return calculate(m, state, prefix).values;
     const field = m.model.fields.find((f) => f.id === test.source);
     const roll =
       field?.type === "roll"
@@ -159,7 +171,8 @@ function requiredProblems(m: Mod, d: Draft) {
   for (const pool of poolRules(m.rules)) {
     if (d.snapshot.route && !d.snapshot.route.pools.includes(pool.id)) continue;
     const left = balance(m.rules, d, pool);
-    if (pool.spendAll && left !== 0)
+    if (hasLiveRules(pool)) errors.push(...poolIssues(m, d, pool, active));
+    if (pool.spendAll && left > 0)
       errors.push("请分配剩余的 " + left + " 点" + pool.label);
   }
   return errors;
@@ -177,6 +190,7 @@ export function checkReview(m: Mod, d: Draft) {
   if (node.type === "end") return;
   if (
     !m.rules.validation.checks?.length &&
+    !usesLiveRules(m.rules) &&
     !d.snapshot.route &&
     !m.model.sheet &&
     !groupedFields(m).length &&
@@ -371,7 +385,8 @@ function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
   if (hasSharedLedger(m.rules)) return verifySharedPurchases(m, d, numericIds);
   if (
     d.rolls.some((v) => v.revision !== undefined) ||
-    d.purchases?.some((e) => e.charges)
+    d.choiceChanges ||
+    d.purchases?.some((e) => e.charges || e.budgetAtPurchase !== undefined)
   )
     throw Error("SAVE_PURCHASE_INVALID");
   const priced = new Map(
@@ -511,14 +526,21 @@ export function verifyDraft(m: Mod, d: Draft) {
     throw Error("SAVE_ALLOCATION_INVALID");
   for (const pool of pools) {
     const entries = account(m.rules, d, pool.id);
-    const budget = budgetFor(m.rules, pool, d.rolls);
+    const budget = pool.budgetRecords
+      ? 10000
+      : budgetFor(m.rules, pool, d.rolls);
     if (
-      balance(m.rules, d, pool) < 0 ||
+      (pool.budgetRecords
+        ? paidFrom(m.rules, d, pool) > 10000
+        : balance(m.rules, d, pool) < 0) ||
       Object.entries(entries).some(
         ([key, amount]) =>
           !numericIds.has(key) ||
           !eligible(m, pool, key) ||
-          amount > limitFor(pool, key, budget),
+          amount >
+            (pool.limits?.some((l) => l.when)
+              ? budget
+              : limitFor(pool, key, budget)),
       )
     )
       throw Error("SAVE_ALLOCATION_INVALID");
@@ -560,6 +582,12 @@ export function verifyDraft(m: Mod, d: Draft) {
   if (JSON.stringify(d.snapshot) !== JSON.stringify(project(m, d)))
     throw Error("SAVE_SNAPSHOT_INVALID");
   const choices = activeChoices(m, d);
+  if (
+    usesLiveRules(m.rules) &&
+    current(m, d).node.type === "end" &&
+    problems(m, d).length
+  )
+    throw Error("SAVE_ALLOCATION_INVALID");
   if (
     current(m, d).node.type === "end" &&
     m.model.fields.some(
@@ -801,7 +829,7 @@ export function dispatch(
         amount < 0
       )
         throw Error("ALLOCATION_INVALID");
-      const quote = quotePurchase(m.rules, d, rule, target, amount);
+      const quote = quotePurchase(m, d, rule, target, amount);
       if ((shared || rule.pricing) && quote.from !== amount) {
         const source = !shared && budgetSource(m.rules, rule);
         const sourceAttempt =
@@ -831,6 +859,18 @@ export function dispatch(
     req.action === "reroll"
   )
     applyLookups(m, d);
+  if (
+    (req.action === "choice.set" || req.action === "choice.clear") &&
+    usesLiveRules(m.rules) &&
+    fundingDependencies(m).fields.has(req.payload.target)
+  ) {
+    const field = req.payload.target;
+    (d.choiceChanges ??= []).push({
+      revision: d.revision + 1,
+      field,
+      rows: [...selectedIds(d, field)],
+    });
+  }
   d.snapshot = project(m, d);
   const after = d.snapshot.route?.nodes,
     before = old.snapshot.route?.nodes;
@@ -848,8 +888,12 @@ export function dispatch(
     }
   }
   if (
-    d.snapshot.remaining < 0 ||
-    d.snapshot.pools?.some((p) => p.remaining < 0)
+    (d.snapshot.remaining < 0 && !m.rules.pool.budgetRecords) ||
+    d.snapshot.pools?.some(
+      (p) =>
+        p.remaining < 0 &&
+        !poolRules(m.rules).find((v) => v.id === p.id)?.budgetRecords,
+    )
   )
     throw Error("POOL_INSUFFICIENT");
   const result = { revision: ++d.revision, node: d.node };

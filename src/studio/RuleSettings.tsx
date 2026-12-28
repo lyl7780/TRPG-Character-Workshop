@@ -2,9 +2,14 @@ import { useState } from "react";
 import { Plus, Dices, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { PointsInput } from "../PointsInput";
 import { limitText } from "../sourceReport";
+import { boundsText, poolBounds, rankIssue, allocationAdvice } from "../limits";
+import { PoolLimits, RankInput } from "./PoolLimits";
+import type { Picks } from "../data";
 import { spendable, totalCost } from "../pricing";
 import {
   budgetLinks,
+  hasLiveRules,
+  hasLimits,
   buyingLimit,
   incoming,
   shareFor,
@@ -22,10 +27,10 @@ import { PoolPricing } from "./PoolPricing";
 import {
   diceRange,
   budgetRange,
+  fundingRolls,
   possibleBudgets,
   poolProblem,
   eligible,
-  limitFor,
   originalDice,
   poolRules,
   rollRules,
@@ -568,6 +573,19 @@ export function RollSettings({
             用于「{pool.label}」预算 · 固定 {pool.budget} ＋ 采用结果 ×{" "}
             {budgetLinks(pool).find((link) => link.target === id)!.multiplier}
             {pool.extraBudgetRolls && " ＋ 其他骰点来源"}
+            {pool.budgetRecords && " ＋ 最终值来源"}
+          </small>
+        ))}
+      {poolRules(rules)
+        .filter(
+          (pool) =>
+            pool.budgetRecords &&
+            !budgetLinks(pool).some((l) => l.target === id) &&
+            fundingRolls(rules, pool).some((r) => r.target === id),
+        )
+        .map((pool) => (
+          <small key={pool.id}>
+            影响「{pool.label}」的最终值预算，采用的骰点变化时会重算。
           </small>
         ))}
     </div>
@@ -578,18 +596,25 @@ function PoolPreview({
   pool,
   p,
   payments = [],
+  choices = { inputs: {} },
 }: {
   pool: Pool;
   p: Project;
   payments?: PaymentSource[];
+  choices?: Picks;
 }) {
   const [spent, set] = useState<Record<string, number>>({});
   const left = pool.budget - totalCost(pool, spent);
+  const bounds = poolBounds(p.def, pool, choices);
   const sources = payments.map((c) => ({
     ...c,
     remaining: c.remaining - shareFor(spent, pool, c),
   }));
   const items = numericRows(p.def).filter((s) => eligible(p.def, pool, s.id));
+  const receives = !!incoming(p.def.rules, pool.id).length;
+  const advice = hasLiveRules(pool)
+    ? allocationAdvice(pool, items, bounds, spent, left, sources, receives)
+    : "";
   return (
     <div className="poolPreview">
       <div className="row">
@@ -608,25 +633,40 @@ function PoolPreview({
           : "只试算本池，调整预算、价格、数值项范围或离开页面后清空，不写入角色。"}
       </small>
       <JointSummary sources={sources} />
-      {pool.pricing && !incoming(p.def.rules, pool.id).length && (
+      {advice && (
+        <small className="priceShort" role="status">
+          {advice}
+        </small>
+      )}
+      {pool.pricing && !receives && !hasLiveRules(pool) && (
         <SpendHint
           pool={pool}
           left={left}
-          caps={items.map((s) => limitFor(pool, s.id))}
+          caps={items.map((s) =>
+            Math.min(bounds(s.id).max ?? pool.budget, pool.budget),
+          )}
           ranks={items.map((s) => spent[s.id] ?? 0)}
         />
       )}
       {items.map((s) => {
         const n = spent[s.id] ?? 0;
-        const cap = limitFor(pool, s.id);
-        const maximum = buyingLimit(pool, left, n, cap, sources);
+        const range = bounds(s.id);
+        const cap = Math.min(range.max ?? pool.budget, pool.budget);
+        const issue = rankIssue(pool, n, range);
+        const maximum =
+          range.min > (range.max ?? 10000)
+            ? 0
+            : buyingLimit(pool, left, n, cap, sources);
         return (
           <div key={s.id} className="previewItem">
             <div>
               <b>{numericLabel(p.def, s.id)}</b>
               <small className="limitHint">
-                {limitText(pool, s.id, n, maximum)}
+                {hasLimits(pool)
+                  ? boundsText(p.def, pool, range)
+                  : limitText(pool, s.id, n, maximum)}
               </small>
+              {issue && <small className="priceShort">{issue}</small>}
               <small>
                 基础 {s.base} ＋ {pool.pricing ? "等级" : "投入"} {n} ＝{" "}
                 {s.base + n}
@@ -660,7 +700,8 @@ export function PoolSettings({ p, change, id }: Props) {
   const pool = poolRules(rules).find((p) => p.id === id);
   if (!pool) return <small role="alert">找不到绑定的点数池。</small>;
   const link = pool.budgetRoll;
-  const complex = !!(pool.extraBudgetRolls || pool.jointCosts);
+  const live = hasLiveRules(pool);
+  const complex = !!(pool.extraBudgetRolls || pool.jointCosts || live);
   const receives = !!incoming(rules, id).length;
   const range = budgetRange(rules, pool);
   const low =
@@ -676,26 +717,51 @@ export function PoolSettings({ p, change, id }: Props) {
     tables.find((t) => t.id === (pool.table ?? tableId)) ?? tables[0];
   const skills = numericRows(p.def, pool.table, "allocation");
   const enabled = skills.filter((s) => eligible(p.def, pool, s.id));
-  const limited = pool.targets?.filter((v) => v.max !== undefined).length ?? 0;
-  function resetTargets(clear: boolean) {
+  const limited =
+    pool.targets?.filter((v) => v.max !== undefined || v.min !== undefined)
+      .length ?? 0;
+  const resetTargets = (clear: boolean) => {
+    const removals: string[] = [];
+    if (limited)
+      removals.push(
+        limited +
+          (pool.targets?.some((t) => t.min !== undefined)
+            ? " 项投入上下限"
+            : " 项投入上限"),
+      );
+    if (clear && pool.limits) removals.push("本池所有分配范围");
     if (
-      limited &&
+      removals.length &&
       !window.confirm(
-        (clear ? "取消所有勾选" : "恢复全部不限") +
+        (clear ? "取消所有勾选" : "恢复单项不限") +
           "会同时移除 " +
-          limited +
-          " 项投入上限。继续吗？",
+          removals.join("和") +
+          "。继续吗？",
       )
     )
       return;
     update((v) => {
-      if (clear) v.targets = [];
-      else delete v.targets;
+      if (clear) {
+        v.targets = [];
+        delete v.limits;
+      } else delete v.targets;
     });
-  }
-  const caps = enabled.map((s) => limitFor(pool, s.id, range.max));
+  };
+  const defaults = poolBounds(
+    p.def,
+    {
+      ...pool,
+      limits: pool.limits?.filter((l) => !l.when),
+    },
+    { inputs: {} },
+  );
+  const caps = enabled.map((s) =>
+    Math.min(range.max, defaults(s.id).max ?? range.max),
+  );
   const capacity =
-    !link && pool.spendAll ? spendable(pool, caps, pool.budget) : pool.budget;
+    !live && !link && pool.spendAll
+      ? spendable(pool, caps, pool.budget)
+      : pool.budget;
   function update(edit: (pool: PoolRule) => void) {
     change(({ def }) => {
       const r = def.rules;
@@ -707,6 +773,7 @@ export function PoolSettings({ p, change, id }: Props) {
       if (pool.budgetRoll) requireSpec(def, "0.2.7");
       if (pool.extraBudgetRolls || pool.jointCosts) requireSpec(def, "0.2.10");
       if (usesUnits(pool)) requireSpec(def, "0.2.19");
+      if (hasLiveRules(pool)) requireSpec(def, "0.2.21");
     });
   }
   return (
@@ -725,7 +792,7 @@ export function PoolSettings({ p, change, id }: Props) {
           />
         </label>
         <label>
-          {link ? "固定点数" : "可分配点数"}
+          {link || pool.budgetRecords ? "固定点数" : "可分配点数"}
           <input
             type="number"
             min={0}
@@ -764,9 +831,9 @@ export function PoolSettings({ p, change, id }: Props) {
             onChange={(e) => {
               const table = e.target.value;
               if (
-                pool.targets &&
+                (pool.targets || pool.limits) &&
                 !window.confirm(
-                  "切换数值表会重置本池的勾选范围与单项上限。继续吗？",
+                  "切换数值表会重置本池的勾选、上下限和条件范围。继续吗？",
                 )
               )
                 return;
@@ -774,6 +841,7 @@ export function PoolSettings({ p, change, id }: Props) {
                 if (table) v.table = table;
                 else delete v.table;
                 delete v.targets;
+                delete v.limits;
               });
             }}
           >
@@ -790,7 +858,7 @@ export function PoolSettings({ p, change, id }: Props) {
         pool={{
           ...pool,
           budget: range.max,
-          spendAll: pool.spendAll && !receives,
+          spendAll: pool.spendAll && !receives && !live,
         }}
         budgets={budgets}
         caps={caps}
@@ -845,9 +913,15 @@ export function PoolSettings({ p, change, id }: Props) {
       )}
       {preview && complex && enabled.length > 0 && !range.error && (
         <FundingPreview d={p.def} pool={pool}>
-          {(test, payments) => (
+          {(test, payments, choices) => (
             <PoolPreview
-              key={JSON.stringify([test, payments, skills.map((s) => s.id)])}
+              key={JSON.stringify([
+                test,
+                payments,
+                choices,
+                skills.map((s) => s.id),
+              ])}
+              choices={choices}
               pool={test}
               p={p}
               payments={payments}
@@ -869,13 +943,14 @@ export function PoolSettings({ p, change, id }: Props) {
           p={p}
         />
       )}
+      <PoolLimits d={p.def} pool={pool} update={update} />
       <div className="row">
         <b>
           可分配数值项 · {enabled.length} / {skills.length}
         </b>
         <span className="space" />
         <button disabled={!pool.targets} onClick={() => resetTargets(false)}>
-          全部不限
+          {pool.limits ? "全选并重置单项限制" : "全部不限"}
         </button>
         <button disabled={!enabled.length} onClick={() => resetTargets(true)}>
           清空选择
@@ -892,12 +967,17 @@ export function PoolSettings({ p, change, id }: Props) {
               ? "只允许勾选的数值项。在规则数据表新增记录后，请回这里勾选。"
               : "默认包含以后新增的数值项。"}
             {pool.pricing
-              ? "上限按本池买入的等级填写。"
-              : "上限按本池投入的点数填写。"}
-            基础值、其他池投入与额外加值另计。留空不设单项上限，填 0 禁止投入。
+              ? "上下限按本池买入的等级填写。"
+              : "上下限按本池投入的点数填写。"}
+            基础值、其他池投入与额外加值另计。留空沿用整表或全池范围，上限填 0
+            禁止投入。
             {limited > 0 && (
               <span className="traceHint">
-                已设置 {limited} 项上限。
+                已设置 {limited} 项
+                {pool.targets?.some((t) => t.min !== undefined)
+                  ? "上下限"
+                  : "上限"}
+                。
                 {pool.pricing
                   ? "只限制购买等级，花费按档位计算。"
                   : "允许投入的点数还受预算限制。"}
@@ -907,7 +987,8 @@ export function PoolSettings({ p, change, id }: Props) {
           <details className="pointLimitsHelp">
             <summary>怎样限制最终值，或按选项设置上下限？</summary>
             <small>
-              基础值为 10、本池上限为 3 时，单靠本池可加到 13。在「计算与条件 →
+              分配时生效的限制可用「添加分配范围」设置前置选项。基础值为
+              10、本池上限为 3 时，单靠本池可加到 13。在「计算与条件 →
               添加成卡校验」，可以要求最终值落在指定范围内。
             </small>
             <small>
@@ -928,12 +1009,18 @@ export function PoolSettings({ p, change, id }: Props) {
                       onChange={(e) => {
                         if (
                           !e.target.checked &&
-                          item?.max !== undefined &&
+                          (item?.max !== undefined ||
+                            item?.min !== undefined ||
+                            pool.limits?.some((l) => l.record === s.id)) &&
                           !window.confirm(
                             "取消勾选会移除「" +
                               s.name +
-                              "」的投入上限 " +
-                              item.max +
+                              "」的" +
+                              (item?.max !== undefined &&
+                              item.min === undefined &&
+                              !pool.limits?.some((l) => l.record === s.id)
+                                ? "投入上限 " + item.max
+                                : "投入上下限和对应的单项条件范围") +
                               "。继续吗？",
                           )
                         )
@@ -943,41 +1030,44 @@ export function PoolSettings({ p, change, id }: Props) {
                             skill: skill.id,
                           }));
                           if (e.target.checked) v.targets.push({ skill: s.id });
-                          else
+                          else {
                             v.targets = v.targets.filter(
                               (t) => t.skill !== s.id,
                             );
+                            if (v.limits) {
+                              v.limits = v.limits.filter(
+                                (l) => l.record !== s.id,
+                              );
+                              if (!v.limits.length) delete v.limits;
+                            }
+                          }
                         });
                       }}
                     />
                     <span>{numericLabel(p.def, s.id)}</span>
                   </label>
-                  <label>
-                    上限
-                    <input
-                      type="number"
-                      aria-label={s.name + "投入上限"}
-                      placeholder="不限"
-                      disabled={!checked}
-                      min={0}
-                      max={10000}
-                      value={item?.max ?? ""}
-                      onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) => {
-                        if (e.currentTarget.validity.badInput) return;
-                        update((v) => {
-                          v.targets ??= skills.map((skill) => ({
-                            skill: skill.id,
-                          }));
-                          const target = v.targets.find(
-                            (t) => t.skill === s.id,
-                          )!;
-                          if (e.target.value === "") delete target.max;
-                          else target.max = numeric(e.target.value);
-                        });
-                      }}
-                    />
-                  </label>
+                  <div className="rankFields">
+                    {(["min", "max"] as const).map((edge) => (
+                      <RankInput
+                        key={edge}
+                        label={s.name + "投入"}
+                        edge={edge}
+                        disabled={!checked}
+                        placeholder={pool.limits ? "沿用" : "不限"}
+                        value={item?.[edge]}
+                        save={(n) =>
+                          update((v) => {
+                            v.targets ??= skills.map((skill) => ({
+                              skill: skill.id,
+                            }));
+                            const t = v.targets.find((t) => t.skill === s.id)!;
+                            if (n === undefined) delete t[edge];
+                            else t[edge] = n;
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
                 </div>
               );
             })}
@@ -1018,6 +1108,7 @@ export function PoolSettings({ p, change, id }: Props) {
         }
       />
       {!link &&
+        !live &&
         !receives &&
         (!pool.budget ? (
           <small>当前为 0 点。填写可分配点数后，玩家就能加点。</small>

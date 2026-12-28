@@ -61,6 +61,8 @@ const fields: Record<string, string> = {
   skill: "数值项",
   budget: "固定点数",
   budgetRoll: "预算来源",
+  budgetRecords: "最终值预算",
+  limits: "分配范围与条件",
   extraBudgetRolls: "额外预算来源",
   pricing: "分段价格",
   spendAll: "必须用完",
@@ -85,6 +87,7 @@ const fields: Record<string, string> = {
   column: "来源列",
   equals: "勾选条件",
   readOnly: "只读",
+  poolValue: "输出的点数池数值",
 };
 const showValues = new Set([
   "base",

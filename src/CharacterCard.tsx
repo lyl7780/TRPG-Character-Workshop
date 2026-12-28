@@ -125,7 +125,7 @@ export function CharacterCard({
                       {button && <ChevronRight size={15} />}
                       {v.meter && (
                         <progress
-                          value={v.meter.remaining}
+                          value={Math.max(0, v.meter.remaining)}
                           max={v.meter.budget || 1}
                           aria-label={v.label + "剩余点数"}
                         />

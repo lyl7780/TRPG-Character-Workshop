@@ -359,6 +359,8 @@ export async function preparePdf(
         : "TCWFormSC-Regular",
   });
   const support = new Set(font.getCharacterSet());
+  // Fontkit includes the format 4 cmap end marker, which points to .notdef.
+  support.delete(0xffff);
   const dict = form.acroForm.dict;
   const resource = (parent: PDFDict, key: string) => {
     const name = PDFName.of(key);

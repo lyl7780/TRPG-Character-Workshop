@@ -1,5 +1,6 @@
 // Serve a fixed copy of the workshop and its worksheet on a separate local
 // origin. Rebuilding dist or replacing the kit does not change a live trial.
+import { previewVersion } from "./versions.mjs";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -101,10 +102,8 @@ function run() {
     version = JSON.parse(readFileSync("package.json", "utf8")).version,
     givenPort,
   ] = process.argv;
-  const match = /^\d+\.\d+\.\d+-alpha\.(\d{1,4})$/.exec(version);
-  if (!match) throw Error("请指定作者预览版版本号，如 0.2.0-alpha.31。");
-  const port =
-    givenPort === undefined ? 17300 + Number(match[1]) : Number(givenPort);
+  const info = previewVersion(version);
+  const port = givenPort === undefined ? info.port : Number(givenPort);
   if (
     !Number.isInteger(port) ||
     port < 1024 ||

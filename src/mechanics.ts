@@ -3,6 +3,7 @@ import { faceFor, pairSides, rollTargets } from "./dicePair";
 import { supports, type Definition, type Page } from "./contracts";
 import {
   firstUnspendable,
+  costTo,
   affordable,
   pricingProblem,
   reachable,
@@ -10,6 +11,8 @@ import {
 } from "./pricing";
 import {
   budgetLinks,
+  hasLiveRules,
+  hasLimits,
   minimumBudgetSpec,
   incoming,
   jointProblem,
@@ -18,6 +21,9 @@ import {
 } from "./settlement";
 import { budgetRollTotals, evaluateDice, type Roller } from "./dice";
 import { unitTotals } from "./unitTotals";
+import { usesSource } from "./formula";
+import { fundingProblem } from "./numberInputs";
+import { limitProblem, poolBounds } from "./limits";
 
 export type Rules = Definition["rules"];
 export type RollRule = Rules["roll"];
@@ -124,10 +130,16 @@ export function effectiveRoll(rule: RollRule, records: RollRecord[]) {
 export { account } from "./settlement";
 
 export function budgetsAllowed(d: Definition) {
+  if (
+    d.pdf.bindings.some((b) => b.type !== "checkbox" && b.poolValue) &&
+    !supports(d.manifest.specVersion, "0.2.21")
+  )
+    return false;
   return (
     supports(d.manifest.specVersion, minimumBudgetSpec(d.rules)) ||
     ![d.rules.pool, ...(d.rules.extraPools ?? [])].some(
-      (p) => p.budgetRoll || p.extraBudgetRolls || p.jointCosts,
+      (p) =>
+        p.budgetRoll || p.extraBudgetRolls || p.jointCosts || hasLiveRules(p),
     )
   );
 }
@@ -144,11 +156,77 @@ export function budgetInputs(rules: Rules, pool: PoolRule) {
   }));
 }
 
+export type Scores = Record<string, string | number>;
+export type FundState = Accounts & {
+  rolls?: RollRecord[];
+  snapshot?: { values: Scores };
+};
+
+// A die applied to a referenced row is not interchangeable with the row's
+// final score. Trace through conversion formulas but count a given die once.
+export function fundingRolls(rules: Rules, pool: PoolRule) {
+  const targets = new Set<string>(),
+    records = new Set<string>(),
+    seen = new Set<string>();
+  function collect(p: PoolRule) {
+    if (seen.has(p.id)) return;
+    seen.add(p.id);
+    for (const l of budgetLinks(p)) targets.add(l.target);
+    for (const l of p.budgetRecords ?? []) records.add(l.record);
+  }
+  collect(pool);
+  for (const record of records)
+    for (const r of rules.modifiers ?? []) {
+      if (r.target !== record) continue;
+      if (r.sourceRecord && usesSource(r)) records.add(r.sourceRecord);
+      const formula = r.when + " " + r.amount;
+      if (/\broll\b/.test(formula))
+        targets.add(r.rollTarget ?? rules.roll.target);
+      if (/\bremaining\b/.test(formula)) {
+        const payer = poolRules(rules).find(
+          (p) => p.id === (r.pool ?? rules.pool.id),
+        );
+        if (payer) collect(payer);
+      }
+    }
+  return rollRules(rules).filter(
+    (r) => targets.has(r.target) || rollTargets(r).some((k) => records.has(k)),
+  );
+}
+
+export function unavailableBudget(
+  rules: Rules,
+  pool: PoolRule,
+  rolls: RollRecord[],
+) {
+  return fundingRolls(rules, pool).some((r) => !effectiveRoll(r, rolls))
+    ? "待掷骰"
+    : "预算异常";
+}
+
 // The fixed part also waits for every die. An adopted zero is a valid result.
 export function fundedBudget(
   rules: Rules,
   pool: PoolRule,
   rolls: RollRecord[],
+  values?: Scores,
+  replacement?: { target: string; total: number },
+) {
+  if (
+    pool.budgetRecords &&
+    fundingRolls(rules, pool).some((r) => !effectiveRoll(r, rolls))
+  )
+    return;
+  return budgetFromValues(rules, pool, rolls, values, replacement);
+}
+
+// Studio may supply explicit hypothetical final values without rolling
+// their sources. Live quotes must go through fundedBudget above.
+export function budgetFromValues(
+  rules: Rules,
+  pool: PoolRule,
+  rolls: RollRecord[],
+  values?: Scores,
   replacement?: { target: string; total: number },
 ) {
   let sum = pool.budget;
@@ -161,10 +239,25 @@ export function fundedBudget(
     if (total === undefined) return;
     sum += total * multiplier;
   }
+  if (pool.budgetRecords) {
+    if (!values) return;
+    for (const { record, multiplier } of pool.budgetRecords) {
+      const value = values[record];
+      if (typeof value !== "number" || !Number.isSafeInteger(value)) return;
+      sum += value * multiplier;
+      if (!Number.isSafeInteger(sum)) return;
+    }
+    if (sum < 0 || sum > 10000) return;
+  }
   return sum;
 }
-export function budgetFor(rules: Rules, pool: PoolRule, rolls: RollRecord[]) {
-  return fundedBudget(rules, pool, rolls) ?? 0;
+export function budgetFor(
+  rules: Rules,
+  pool: PoolRule,
+  rolls: RollRecord[],
+  values?: Scores,
+) {
+  return fundedBudget(rules, pool, rolls, values) ?? 0;
 }
 export function budgetRange(rules: Rules, pool: PoolRule) {
   let min = pool.budget,
@@ -188,6 +281,9 @@ export function budgetRange(rules: Rules, pool: PoolRule) {
       throw Error(
         "预算最高为 " + max + " 点，超过 10000 点。请减少固定点数或倍率",
       );
+    // Final values depend on prior inputs, allocations and formulas. The
+    // contract bounds the resulting budget, not each die in isolation.
+    if (pool.budgetRecords) return { min: 0, max: 10000, error: "" };
     return { min, max, error: "" };
   } catch (e) {
     return { min: 0, max: 0, error: (e as Error).message };
@@ -195,7 +291,7 @@ export function budgetRange(rules: Rules, pool: PoolRule) {
 }
 
 export function possibleBudgets(rules: Rules, pool: PoolRule) {
-  if (budgetRange(rules, pool).error) return [];
+  if (pool.budgetRecords || budgetRange(rules, pool).error) return [];
   if (!pool.budgetRoll) return [pool.budget];
   // Bit n means a budget of n can occur. Convolve independent sources without
   // enumerating face combinations, keeping gaps (e.g. 2*d6 + 4*d6) intact.
@@ -223,11 +319,14 @@ export function rerollProblem(
   if (rule.keep === "highest") return "";
   const issues: string[] = [];
   for (const pool of poolRules(rules)) {
-    if (!budgetLinks(pool).some((link) => link.target === rule.target))
+    if (
+      pool.budgetRecords ||
+      !budgetLinks(pool).some((link) => link.target === rule.target)
+    )
       continue;
     const paid = paidFrom(rules, draft, pool);
     if (!paid) continue;
-    const safe = fundedBudget(rules, pool, draft.rolls ?? [], {
+    const safe = fundedBudget(rules, pool, draft.rolls ?? [], undefined, {
       target: rule.target,
       total: diceRange(rule.expression).min,
     });
@@ -240,26 +339,24 @@ export function rerollProblem(
     : "";
 }
 
-export function balance(
-  rules: Rules,
-  draft: Accounts & { rolls?: RollRecord[] },
-  pool: PoolRule,
-) {
+export function balance(rules: Rules, draft: FundState, pool: PoolRule) {
   return (
-    budgetFor(rules, pool, draft.rolls ?? []) - paidFrom(rules, draft, pool)
+    budgetFor(rules, pool, draft.rolls ?? [], draft.snapshot?.values) -
+    paidFrom(rules, draft, pool)
   );
 }
 
 export function paymentSources(
   rules: Rules,
-  draft: Accounts & { rolls: RollRecord[] },
+  draft: FundState & { rolls: RollRecord[] },
   pool: PoolRule,
 ): PaymentSource[] {
   if (!pool.jointCosts) return [];
   const pools = poolRules(rules);
   return pool.jointCosts.map((link) => {
     const payer = pools.find((p) => p.id === link.pool);
-    const budget = payer && fundedBudget(rules, payer, draft.rolls);
+    const budget =
+      payer && fundedBudget(rules, payer, draft.rolls, draft.snapshot?.values);
     return {
       ...link,
       label: payer?.label ?? "失效点数池",
@@ -268,6 +365,9 @@ export function paymentSources(
           ? budget - paidFrom(rules, draft, payer)
           : 0,
       ready: budget !== undefined,
+      ...(payer?.budgetRecords && budget === undefined
+        ? { unavailable: unavailableBudget(rules, payer, draft.rolls) }
+        : {}),
     };
   });
 }
@@ -293,19 +393,84 @@ export function eligible(def: Definition, pool: PoolRule, record: string) {
     return false;
   return !pool.targets || pool.targets.some((t) => t.skill === record);
 }
+// Bound simple final sources when the proof does not require guessing the
+// outcome of arbitrary formulas. Over-approximate possible option effects
+// and other pools; only reject when the whole interval is impossible.
+function knownFunding(def: Definition, pool: PoolRule) {
+  const { rules } = def;
+  if (!pool.budgetRecords) return budgetRange(rules, pool);
+  const raw = budgetRange(rules, { ...pool, budgetRecords: undefined });
+  if (raw.error) return raw;
+  const unknown = { min: 0, max: 10000, error: "" };
+  const rows = new Map(numericRows(def).map((r) => [r.id, r]));
+  const rolls = rollRules(rules),
+    pools = poolRules(rules);
+  let { min, max } = raw;
+  for (const { record, multiplier } of pool.budgetRecords) {
+    const row = rows.get(record);
+    if (!row || rules.modifiers?.some((r) => r.target === record))
+      return unknown;
+    let low = row.base,
+      high = row.base;
+    for (const r of rolls) {
+      let range;
+      try {
+        range = contributionRange(r, record);
+      } catch {
+        return unknown;
+      }
+      if (range) {
+        low += range.min;
+        high += range.max;
+      }
+    }
+    for (const e of rules.effects) {
+      if (e.target === record) {
+        low += Math.min(0, e.add);
+        high += Math.max(0, e.add);
+      }
+    }
+    for (const p of pools)
+      if (eligible(def, p, record)) {
+        const bound = budgetRange(rules, p);
+        if (bound.error || pricingProblem(p)) return unknown;
+        high += affordable(
+          p,
+          bound.max,
+          p.limits?.some((l) => l.when)
+            ? bound.max
+            : limitFor(p, record, bound.max),
+        );
+      }
+    min += low * multiplier;
+    max += high * multiplier;
+  }
+  if (max < 0 || min > 10000)
+    return {
+      min,
+      max,
+      error: "按当前数值和倍率，最终值预算始终超出 0 至 10000 点，请调整来源",
+    };
+  return { min: Math.max(0, min), max: Math.min(10000, max), error: "" };
+}
+
 export function poolProblem(def: Definition, pool: Pool) {
   if (!pool.label.trim()) return "请填写点数池名称";
   const caption = "「" + pool.label + "」";
-  const issue = pricingProblem(pool) || jointProblem(def.rules, pool);
+  const issue =
+    pricingProblem(pool) ||
+    jointProblem(def.rules, pool) ||
+    fundingProblem(def, pool);
   if (issue) return caption + issue;
-  const range = budgetRange(def.rules, pool);
+  const range = knownFunding(def, pool);
   if (range.error) return caption + range.error;
   const placed = def.pages.some((p) =>
     p.components.some((c) => c.type === "pool" && c.bind === pool.id),
   );
   if (
     !placed &&
-    (pool.budgetRoll ||
+    (hasLiveRules(pool) ||
+      pool.budgetRoll ||
       pool.jointCosts ||
       incoming(def.rules, pool.id).length ||
       (pool.spendAll && pool.budget > 0))
@@ -342,8 +507,62 @@ export function poolProblem(def: Definition, pool: Pool) {
   const buyers = incoming(def.rules, pool.id);
   if (!skills.length && !buyers.length)
     return "请为" + caption + "添加或勾选可分配的数值项";
-  if (buyers.length) return sharedPoolProblem(def, pool);
+  if (hasLimits(pool)) {
+    const message = limitProblem(def, pool, skills, range.max);
+    if (message) return caption + message;
+  }
+  // Do not invent a fixed budget or combine mutually exclusive conditions
+  // for the old static solver. Real budgets and limits are checked at play.
+  if (pool.limits?.some((l) => l.when)) return "";
+  if (pool.budgetRecords) {
+    if (pool.spendAll && !buyers.length) {
+      const bounds = poolBounds(def, pool, { inputs: {} });
+      const caps = skills.map((s) => bounds(s.id).max ?? range.max);
+      const ranks = skills.map((s) => bounds(s.id).min);
+      const mandatory = ranks.reduce((sum, n) => sum + costTo(pool, n), 0);
+      const capacity =
+        mandatory + spendable(pool, caps, range.max - mandatory, ranks);
+      if (capacity < range.min)
+        return (
+          caption +
+          "预算至少 " +
+          range.min +
+          " 点，当前范围最多能分配 " +
+          capacity +
+          " 点，请调整上限或价格"
+        );
+    }
+    return "";
+  }
+  if (hasLimits(pool) && pool.budgetRoll) {
+    const minimum = limitProblem(def, pool, skills, range.min);
+    if (minimum) return caption + "按最低骰点，" + minimum;
+  }
+  if (buyers.length)
+    return buyers.some(({ buyer }) => hasLiveRules(buyer)) || hasLimits(pool)
+      ? ""
+      : sharedPoolProblem(def, pool);
   if (!pool.spendAll) return "";
+  if (hasLimits(pool)) {
+    const limits = poolBounds(def, pool, { inputs: {} });
+    const ranks = skills.map((s) => limits(s.id).min),
+      caps = skills.map((s) => limits(s.id).max ?? range.max);
+    const minimum = ranks.reduce((n, r) => n + costTo(pool, r), 0);
+    const totals = possibleBudgets(def.rules, pool);
+    const mask = reachable(
+      pool,
+      caps,
+      Math.max(0, range.max - minimum),
+      0n,
+      ranks,
+    );
+    const gap = totals.find(
+      (n) => n < minimum || !(mask & (1n << BigInt(n - minimum))),
+    );
+    return gap === undefined
+      ? ""
+      : caption + "预算为 " + gap + " 点时无法同时满足投入范围并用完点数";
+  }
   if (pool.budgetRoll) {
     const gap = firstUnspendable(
       pool,

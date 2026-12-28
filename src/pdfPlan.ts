@@ -10,10 +10,20 @@ import type { Definition, Mod } from "./contracts";
 import type { TemplateField } from "./pdf";
 import { filePart } from "./fileName";
 import type { Draft } from "./engine";
-import { fieldsOnEveryRoute } from "./routes";
+import { mandatorySources } from "./routes";
+import { poolRules, fundedBudget } from "./mechanics";
+import { paidFrom } from "./settlement";
 import { visibleChoices } from "./choiceGroups";
 
 export type Binding = Definition["pdf"]["bindings"][number];
+export const poolLabels = {
+  budget: "预算",
+  paid: "已花费",
+  remaining: "剩余点数",
+} as const;
+export type PoolValue = keyof typeof poolLabels;
+export const poolValueKey = (id: string, key: PoolValue) =>
+  "pool:" + id + ":" + key;
 
 // A shared field is bound once, irrespective of its number of widgets.
 export function reviewBindings(
@@ -36,13 +46,15 @@ export function reviewBindings(
   const bound = new Set(matched.map((b) => b.field));
   const missing = fields.filter((f) => f.required && !bound.has(f.name));
   const common =
-    def && fields.some((f) => f.required) ? fieldsOnEveryRoute(def) : undefined;
+    def && fields.some((f) => f.required) ? mandatorySources(def) : undefined;
   const conflicts =
     common && def
       ? matched.flatMap((b) => {
           const field = byName.get(b.field)!;
-          return field.required &&
-            !common.has(b.source) &&
+          if (!field.required) return [];
+          if (b.type === "integer" && b.poolValue)
+            return common.pools?.has(b.source) ? [] : [field];
+          return !common.fields.has(b.source) &&
             def.model.fields.some((f) => f.id === b.source)
             ? [field]
             : [];
@@ -88,29 +100,51 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
   const confirmedEmpty = new Set(
     d.draws?.filter((hand) => !hand.rows.length).map((hand) => hand.field),
   );
+  const pools = new Map(poolRules(m.rules).map((p) => [p.id, p]));
+  const route = d.snapshot.route;
   return m.pdf.bindings.map((b) => {
-    const source = m.model.fields.find((f) => f.id === b.source);
     const checked = b.type === "checkbox";
+    const metric = b.type === "integer" ? b.poolValue : undefined;
+    const pool = metric ? pools.get(b.source) : undefined;
+    const source = metric
+      ? undefined
+      : m.model.fields.find((f) => f.id === b.source);
     const label = checked
       ? optionsFor(m, b.source).find((c) => c.id === b.equals)?.name
-      : b.column
-        ? source?.label +
-          " · " +
-          sourceTable(m, b.source)?.columns.find((c) => c.id === b.column)
-            ?.label
-        : (source?.label ?? numericLabel(m, b.source));
+      : metric && pool
+        ? pool.label + " · " + poolLabels[metric]
+        : b.column
+          ? source?.label +
+            " · " +
+            sourceTable(m, b.source)?.columns.find((c) => c.id === b.column)
+              ?.label
+          : (source?.label ?? numericLabel(m, b.source));
     const skipped = !!(
-      source &&
-      d.snapshot.route &&
-      !d.snapshot.route.fields.includes(source.id)
+      route &&
+      (metric
+        ? !route.pools.includes(b.source)
+        : source && !route.fields.includes(source.id))
     );
     const included = !skipped && !options.excluded.has(b.field);
     const editable = b.type === "text" && !b.readOnly;
+    function readPool() {
+      if (!pool) return;
+      const budget = fundedBudget(m.rules, pool, d.rolls, d.snapshot.values);
+      if (budget === undefined) return;
+      const paid = paidFrom(m.rules, d, pool);
+      return metric === "paid"
+        ? paid
+        : metric === "budget"
+          ? budget
+          : budget - paid;
+    }
     const original = !included
       ? undefined
-      : !checked && source?.type === "choice"
-        ? selectedText(m, active, b.source, b.column)
-        : d.snapshot.values[b.source];
+      : metric
+        ? readPool()
+        : !checked && source?.type === "choice"
+          ? selectedText(m, active, b.source, b.column)
+          : d.snapshot.values[b.source];
     const edit = included && editable ? options.edits.get(b.field) : undefined;
     const value = checked
       ? included && isSelected(active, b.source, b.equals)

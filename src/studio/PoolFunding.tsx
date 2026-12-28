@@ -1,11 +1,18 @@
 import { useState } from "react";
+import { useBudgetSamples } from "./BudgetSamples";
 import { Link2, Plus, Trash2 } from "lucide-react";
 import type { Definition } from "../contracts";
-import { numericLabel } from "../data";
+import {
+  numericLabel,
+  numericRows,
+  optionEntries,
+  selection,
+  type Picks,
+} from "../data";
 import { budgetRollTotals } from "../dice";
 import {
   budgetRange,
-  fundedBudget,
+  eligible,
   poolRules,
   rollRules,
   type Pool,
@@ -31,21 +38,170 @@ const unit = (v: string) =>
   Math.min(10000, Math.max(1, Math.round(Number(v) || 1)));
 const name = (d: Definition, key: string) =>
   d.model.fields.find((v) => v.id === key)?.label ?? key;
+function saveRolls(v: PoolRule, list: ReturnType<typeof budgetLinks>) {
+  if (list.length) v.budgetRoll = list[0];
+  else delete v.budgetRoll;
+  if (list.length > 1) v.extraBudgetRolls = list.slice(1);
+  else delete v.extraBudgetRolls;
+}
+function FinalFunding({ d, pool, update }: EditProps) {
+  const rows = numericRows(d);
+  const records = pool.budgetRecords ?? [];
+  const rolls = rollRules(d.rules);
+  const links = budgetLinks(pool);
+  const options = rows.filter((r) => !eligible(d, pool, r.id));
+  const free = options.find((row) => !records.some((s) => s.record === row.id));
+  if (!d.tables.collections || (!rows.length && !records.length)) return null;
+  function edit(i: number, record: string, multiplier: number) {
+    update((p) => {
+      const next = p.budgetRecords ?? [];
+      if (record) next[i] = { record, multiplier };
+      else next.splice(i, 1);
+      if (next.length) p.budgetRecords = next;
+      else delete p.budgetRecords;
+    });
+  }
+  return (
+    <div className="poolFunding finalFunding">
+      {(records.length ? records : [{ record: "", multiplier: 1 }]).map(
+        ({ record, multiplier }, i) => (
+          <div className="fundingRow" key={i}>
+            <label>
+              预算最终值来源{i > 0 ? " " + (i + 1) : ""}
+              <select
+                value={record}
+                onChange={(e) => edit(i, e.target.value, multiplier)}
+              >
+                {records.length <= 1 && <option value="">不使用最终值</option>}
+                {record && !rows.some((r) => r.id === record) && (
+                  <option value={record}>数值项已失效，请重新选择</option>
+                )}
+                {rows.map((r) => {
+                  const receives = eligible(d, pool, r.id);
+                  return (
+                    <option
+                      value={r.id}
+                      key={r.id}
+                      disabled={
+                        receives ||
+                        records.some((v, j) => i !== j && v.record === r.id)
+                      }
+                    >
+                      {numericLabel(d, r.id)}
+                      {receives ? "（本池可投）" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            {record && (
+              <label>
+                最终值倍率{i > 0 ? " " + (i + 1) : ""}
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={multiplier}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => edit(i, record, unit(e.target.value))}
+                />
+              </label>
+            )}
+            {records.length > 1 && (
+              <button
+                className="icon"
+                aria-label={"移除最终值来源 " + (i + 1)}
+                onClick={() => edit(i, "", 1)}
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
+          </div>
+        ),
+      )}
+      {records.length > 0 && free && records.length < 120 && (
+        <button
+          className="addFunding"
+          onClick={() => edit(records.length, free.id, 1)}
+        >
+          <Plus size={15} />
+          添加最终值来源
+        </button>
+      )}
+      {links.map(({ target, multiplier }, i) => {
+        const id = rolls.find((r) => r.target === target)?.skill;
+        if (
+          !id ||
+          !options.some((r) => r.id === id) ||
+          records.length >= 120 ||
+          records.some((r) => r.record === id)
+        )
+          return null;
+        return (
+          <button
+            key={i}
+            className="addFunding"
+            onClick={() =>
+              update((v) => {
+                saveRolls(
+                  v,
+                  budgetLinks(v).filter((l) => l.target !== target),
+                );
+                (v.budgetRecords ??= []).push({ record: id, multiplier });
+              })
+            }
+          >
+            改用「{numericLabel(d, id)}」最终值 × {multiplier}
+          </button>
+        );
+      })}
+      {records.length > 0 ? (
+        <small className="finalFormula">
+          预算 ＝ 固定 {pool.budget}
+          {links.map((l, i) => (
+            <span key={i}>
+              {" "}
+              ＋「{name(d, l.target)}」骰点 × {l.multiplier}
+            </span>
+          ))}
+          {records.map((v, i) => (
+            <span key={i}>
+              {" "}
+              ＋「{numericLabel(d, v.record)}」最终值 × {v.multiplier}
+            </span>
+          ))}
+          。改选、重掷或前面的投入变化时会重算。总预算须为 0 至 10000 点。
+        </small>
+      ) : (
+        <small>
+          最终值包含基础值、骰点、其他池投入和加值。标有「本池可投」的项目须先从分配范围移除，避免循环。
+        </small>
+      )}
+      {records.some((v) =>
+        links.some(
+          (l) => rolls.find((r) => r.target === l.target)?.skill === v.record,
+        ),
+      ) && (
+        <small role="alert">
+          同一骰点同时进入了原始骰点预算和最终值。若只需增强后的数值，请移除对应骰点来源。
+        </small>
+      )}
+    </div>
+  );
+}
 export function BudgetSettings({ d, pool, update }: EditProps) {
   const rolls = rollRules(d.rules);
   const links = budgetLinks(pool);
   const range = budgetRange(d.rules, pool);
   const free = rolls.find((r) => !links.some((l) => l.target === r.target));
-  if (!rolls.length && !links.length) return null;
+  if (!rolls.length && !links.length)
+    return <FinalFunding d={d} pool={pool} update={update} />;
   function edit(i: number, target: string, multiplier: number) {
     update((v) => {
       const list = budgetLinks(v);
       if (target) list[i] = { target, multiplier };
       else list.splice(i, 1);
-      if (list.length) v.budgetRoll = list[0];
-      else delete v.budgetRoll;
-      if (list.length > 1) v.extraBudgetRolls = list.slice(1);
-      else delete v.extraBudgetRolls;
+      saveRolls(v, list);
     });
   }
   return (
@@ -59,7 +215,11 @@ export function BudgetSettings({ d, pool, update }: EditProps) {
                 value={target}
                 onChange={(e) => edit(i, e.target.value, multiplier)}
               >
-                {links.length <= 1 && <option value="">只用固定点数</option>}
+                {links.length <= 1 && (
+                  <option value="">
+                    {pool.budgetRecords ? "不使用骰点" : "只用固定点数"}
+                  </option>
+                )}
                 {target && !rolls.some((r) => r.target === target) && (
                   <option value={target}>来源已失效，请重新选择</option>
                 )}
@@ -111,7 +271,7 @@ export function BudgetSettings({ d, pool, update }: EditProps) {
           添加预算来源
         </button>
       )}
-      {!!links.length && !range.error && (
+      {!!links.length && !pool.budgetRecords && !range.error && (
         <small className="budgetTrace">
           预算 {range.min} – {range.max} 点 ＝ 固定 {pool.budget}
           {links.map((v, i) => (
@@ -127,13 +287,16 @@ export function BudgetSettings({ d, pool, update }: EditProps) {
           。重掷后按采用的骰点重新计算。基础值、选项和条件加值都不计入预算。
         </small>
       )}
+      <FinalFunding d={d} pool={pool} update={update} />
       {links.length > 0 &&
+        !pool.budgetRecords &&
         links.some((v) =>
           rolls.some((r) => r.target === v.target && r.skill),
         ) && (
           <small className="fundingInputsNote">
             要用增强后的数值计算派生项，请在「条件加值」选择「引用数值项」，公式使用{" "}
-            <code>source</code>。当前点数池还不能用该最终值作预算。
+            <code>source</code>
+            。要将点数池改为按增强后的数值发点，请改用最终值来源，避免重复计入原骰点。
           </small>
         )}
     </div>
@@ -455,21 +618,26 @@ export function FundingPreview({
 }: {
   d: Definition;
   pool: Pool;
-  children: (sample: Pool, sources: PaymentSource[]) => React.ReactNode;
+  children: (
+    sample: Pool,
+    sources: PaymentSource[],
+    choices: Picks,
+  ) => React.ReactNode;
 }) {
   const [positions, set] = useState<Record<string, number>>({});
+  const [choices, choose] = useState<Record<string, string[]>>({});
   const pools = poolRules(d.rules);
   const linked = (pool.jointCosts ?? []).map((c) =>
     pools.find((p) => p.id === c.pool),
   );
   const all = [pool, ...linked.filter((p): p is Pool => !!p)];
-  if (linked.some((p) => !p) || all.some((p) => budgetRange(d.rules, p).error))
-    return <small>请先修复联合扣费池的预算设置。</small>;
+  const unavailable =
+    linked.some((p) => !p) || all.some((p) => budgetRange(d.rules, p).error);
   const selected = new Set(
     all.flatMap((p) => budgetLinks(p).map((v) => v.target)),
   );
   const sources = rollRules(d.rules)
-    .filter((r) => selected.has(r.target))
+    .filter((r) => !unavailable && selected.has(r.target))
     .map((r) => {
       const values = budgetRollTotals(r.expression);
       const index = Math.min(positions[r.id] ?? 0, values.length - 1);
@@ -482,14 +650,18 @@ export function FundingPreview({
         faces: [],
       };
     });
-  const total = (p: Pool) => fundedBudget(d.rules, p, sources) ?? 0;
-  const simulated = { ...pool, budget: total(pool) };
-  const payments = (pool.jointCosts ?? []).map((c, i) => ({
-    ...c,
-    label: linked[i]!.label,
-    ready: true,
-    remaining: total(linked[i]!),
-  }));
+  const { budget, payments, fields, invalid } = useBudgetSamples(
+    d,
+    pool,
+    all.slice(1),
+    sources,
+  );
+  if (unavailable) return <small>请先修复联合扣费池的预算设置。</small>;
+  const conditionFields = new Set(
+    pool.limits?.flatMap((l) => (l.when ? [l.when.source] : [])),
+  );
+  const options = optionEntries(d).filter((o) => conditionFields.has(o.field));
+  const simulated = { ...pool, budget: budget ?? 0 };
   return (
     <>
       {sources.map((v) => (
@@ -508,7 +680,42 @@ export function FundingPreview({
           />
         </label>
       ))}
-      {children(simulated, payments)}
+      {fields}
+      {[...conditionFields].map((field) => {
+        const f = selection(d, field);
+        if (!f) return null;
+        const multiple = (f.maxSelections ?? 1) > 1;
+        return (
+          <label key={field}>
+            模拟前置 · {f.label}
+            <select
+              multiple={multiple}
+              value={
+                multiple ? (choices[field] ?? []) : (choices[field]?.[0] ?? "")
+              }
+              onChange={(e) =>
+                choose({
+                  ...choices,
+                  [field]: Array.from(e.target.selectedOptions)
+                    .map((t) => t.value)
+                    .filter(Boolean),
+                })
+              }
+            >
+              {!multiple && <option value="">未选择</option>}
+              {options
+                .filter((o) => o.field === field)
+                .map((o) => (
+                  <option key={o.row} value={o.row}>
+                    {o.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        );
+      })}
+      {!invalid &&
+        children(simulated, payments, { inputs: {}, picks: choices })}
     </>
   );
 }

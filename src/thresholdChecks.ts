@@ -81,7 +81,13 @@ export function thresholdRange(d: Definition, f: Selection, t: NumericTest) {
     if (!eligible(d, pool, row.id)) continue;
     const range = budgetRange(d.rules, pool);
     if (range.error || pricingProblem(pool)) return;
-    high += affordable(pool, range.max, limitFor(pool, row.id, range.max));
+    high += affordable(
+      pool,
+      range.max,
+      pool.limits?.some((l) => l.when)
+        ? range.max
+        : limitFor(pool, row.id, range.max),
+    );
   }
   for (const roll of rolls) {
     try {

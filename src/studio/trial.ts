@@ -13,9 +13,9 @@ import { startTrace, addTraversal, type TestTrace } from "./caseCoverage";
 import {
   rollRules,
   poolRules,
-  balance,
   account,
-  budgetFor,
+  fundedBudget,
+  unavailableBudget,
 } from "../mechanics";
 import { incoming, paidFrom } from "../settlement";
 
@@ -278,18 +278,31 @@ function labels(mod: Mod, t: Trial) {
   ]);
 }
 function costs(mod: Mod, trial: Trial) {
-  const costs = new Map<string, { label: string; value: number }>();
+  const costs = new Map<string, { label: string; value: number | string }>();
   for (const pool of poolRules(mod.rules)) {
     const route = trial.draft.snapshot.route;
     if (route && !route.pools.includes(pool.id)) continue;
-    if (pool.budgetRoll)
+    // Preserve legacy case readings. For a live budget, distinguish missing
+    // dice and invalid totals from a real, spendable budget of zero.
+    const budget = fundedBudget(
+      mod.rules,
+      pool,
+      trial.draft.rolls,
+      trial.draft.snapshot.values,
+    );
+    const unavailable =
+      pool.budgetRecords && budget === undefined
+        ? unavailableBudget(mod.rules, pool, trial.draft.rolls)
+        : undefined;
+    if (pool.budgetRoll || pool.budgetRecords)
       costs.set(pool.id + ":budget:", {
         label: pool.label + " · 预算",
-        value: budgetFor(mod.rules, pool, trial.draft.rolls),
+        value: budget ?? unavailable ?? 0,
       });
     costs.set(pool.id, {
       label: pool.label + " · 余额",
-      value: balance(mod.rules, trial.draft, pool),
+      value:
+        unavailable ?? (budget ?? 0) - paidFrom(mod.rules, trial.draft, pool),
     });
     const links = incoming(mod.rules, pool.id);
     const grouped = links

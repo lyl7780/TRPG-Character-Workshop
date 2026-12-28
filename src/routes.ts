@@ -6,6 +6,7 @@ import { gatedFields } from "./prerequisites";
 import { thresholdFields, numberInputs } from "./thresholds";
 import { budgetLinks, incoming, hasSharedLedger } from "./settlement";
 import { matchesTest, testProblem } from "./characterTests";
+import { allocationInputs } from "./numberInputs";
 import {
   type Accounts,
   type RollRecord,
@@ -74,8 +75,9 @@ function analyzeBranches(d: Definition) {
   visit(d.flows.start);
   if (issues.length) return { issues };
   const guaranteed = new Map<string, Set<string>>();
-  const commonFields = new Set(d.model.fields.map((f) => f.id));
   const pools = poolRules(d.rules);
+  const commonFields = new Set(d.model.fields.map((f) => f.id));
+  const commonPools = new Set(pools.map((p) => p.id));
   // Linked balances may span several pages. Every completed route that uses
   // one of the two accounts must also include the other, in either order.
   // Otherwise the charge could disappear and reappear when switching arms.
@@ -99,6 +101,8 @@ function analyzeBranches(d: Definition) {
     if (node.type === "end") {
       for (const field of commonFields)
         if (!seen.has("field:" + field)) commonFields.delete(field);
+      for (const pool of commonPools)
+        if (!seen.has("pool:" + pool)) commonPools.delete(pool);
     }
     if (node.type === "branch") {
       if (!node.title.trim()) note(node, "请填写分支名称");
@@ -201,6 +205,32 @@ function analyzeBranches(d: Definition) {
               pool.label +
               "」缺少预算来源，请在每条路径的同页或更早放置骰点",
           );
+        for (const source of [
+          pool,
+          ...pools.filter((p) => pool.jointCosts?.some((l) => l.pool === p.id)),
+        ]) {
+          if (!source.budgetRecords && !source.limits?.length) continue;
+          const deps = allocationInputs(d, source, source.id === pool.id);
+          const missing = [
+            ...[...deps.fields]
+              .filter((id) => !seen.has("field:" + id))
+              .map(
+                (id) => d.model.fields.find((f) => f.id === id)?.label ?? id,
+              ),
+            ...[...deps.pools]
+              .filter((id) => !seen.has("pool:" + id))
+              .map((id) => pools.find((p) => p.id === id)?.label ?? id),
+          ];
+          if (missing.length)
+            note(
+              node,
+              "的「" +
+                pool.label +
+                "」缺少预算或分配范围的来源，请在每条路径的同页或更早放置「" +
+                missing.join("」、「") +
+                "」",
+            );
+        }
         if (future.size) {
           const payers = (pool.jointCosts ?? []).map((link) =>
             pools.find((v) => v.id === link.pool),
@@ -253,16 +283,20 @@ function analyzeBranches(d: Definition) {
     if (n.type !== "repair" && !done.has(n.id))
       note(n, "不在任何前进路径中，请连接后再试");
   }
-  return { issues, commonFields };
+  return { issues, commonFields, commonPools };
 }
 export function branchIssues(d: Definition) {
   return analyzeBranches(d).issues;
 }
 // A required PDF control cannot be cleared just because a route skipped the
 // question. Check the same guaranteed inputs at every possible completion.
+export function mandatorySources(d: Definition) {
+  const result = analyzeBranches(d);
+  if (result.issues.length || !result.commonFields) return;
+  return { fields: result.commonFields, pools: result.commonPools };
+}
 export function fieldsOnEveryRoute(d: Definition) {
-  const analysis = analyzeBranches(d);
-  return analysis.issues.length ? undefined : analysis.commonFields;
+  return mandatorySources(d)?.fields;
 }
 
 export function filterInputs(

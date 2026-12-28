@@ -3401,5 +3401,243 @@
         }
       ]
     }
+  },
+  "liveBudget": {
+    "name": "最终值预算与动态上下限",
+    "description": "选择不同职务，用加值后的灵感 × 4 分配研习点。回去改选或重掷，核对上限、差额和退款。",
+    "nameField": "name",
+    "subtitleField": "role",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "role",
+        "label": "随行职务",
+        "type": "choice",
+        "table": "posts",
+        "required": true
+      },
+      {
+        "id": "inspiration",
+        "label": "灵感骰点",
+        "type": "roll",
+        "required": true
+      }
+    ],
+    "tables": [
+      {
+        "id": "posts",
+        "name": "随行职务",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "observer",
+            "name": "观星员",
+            "description": "灵感加 2，调查可投入 2 至 5 点。"
+          },
+          {
+            "id": "scribe",
+            "name": "抄录员",
+            "description": "保持原有灵感，调查可投入 0 至 2 点。"
+          }
+        ]
+      },
+      {
+        "id": "traits",
+        "name": "旅人素质",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "insight",
+            "name": "灵感",
+            "base": 0,
+            "description": "取采用的骰点，再加上职务修正。"
+          }
+        ]
+      },
+      {
+        "id": "study",
+        "name": "研习项目",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "investigate",
+            "name": "调查",
+            "base": 2,
+            "description": "职务决定可投入的点数。基础值另计。"
+          },
+          {
+            "id": "note",
+            "name": "记录",
+            "base": 1,
+            "description": "沿用研习项目表的范围，至少投入 1 点。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "roll",
+          "target": "inspiration",
+          "expression": "2d6",
+          "numericTarget": "insight",
+          "rerolls": 1
+        }
+      ],
+      "pools": [
+        {
+          "id": "training",
+          "label": "研习点",
+          "budget": 0,
+          "budgetRecords": [
+            {
+              "record": "insight",
+              "multiplier": 4
+            }
+          ],
+          "table": "study",
+          "spendAll": true,
+          "limits": [
+            {
+              "table": "study",
+              "min": 1,
+              "max": 56
+            },
+            {
+              "record": "investigate",
+              "min": 2,
+              "max": 5,
+              "when": {
+                "source": "role",
+                "table": "posts",
+                "row": "observer",
+                "expected": true
+              }
+            },
+            {
+              "record": "investigate",
+              "min": 0,
+              "max": 2,
+              "when": {
+                "source": "role",
+                "table": "posts",
+                "row": "scribe",
+                "expected": true
+              }
+            }
+          ]
+        }
+      ],
+      "effects": [
+        {
+          "field": "role",
+          "source": "observer",
+          "target": "insight",
+          "add": 2
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "traveller",
+        "title": "旅人档案",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "role"
+          },
+          {
+            "type": "roll",
+            "bind": "inspiration"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "title": "旅途研习",
+        "components": [
+          {
+            "type": "pool",
+            "bind": "training"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对手记",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "start",
+          "title": "旅人档案",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "role"
+            },
+            {
+              "kind": "field",
+              "source": "inspiration"
+            },
+            {
+              "kind": "record",
+              "source": "insight"
+            }
+          ]
+        },
+        {
+          "id": "outcome",
+          "title": "研习结果",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "table",
+              "source": "study"
+            },
+            {
+              "kind": "pool",
+              "source": "training"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

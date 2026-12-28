@@ -1,6 +1,7 @@
 // Build a self-contained local exercise. The worksheet needs no preset and
 // never includes a completed solution or a participant's files.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { releaseBase } from "./versions.mjs";
 import { createHash } from "node:crypto";
 import { unzipSync, zipSync } from "fflate";
 import { resolve } from "node:path";
@@ -63,7 +64,7 @@ console.log(file, Buffer.byteLength(html), "bytes");
 // A participant can also receive a single complete ZIP to extract offline.
 if (process.argv.includes("--portable")) {
   const release = "output/studio/release/";
-  const win = "TCW-M2-" + version + "-windows-x64.zip";
+  const win = releaseBase(version) + "-windows-x64.zip";
   const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
   const binary = readFileSync(release + win);
   assert(

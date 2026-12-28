@@ -20,10 +20,13 @@ export function PointsInput({
 }) {
   // Let a player replace several digits while IndexedDB is committing a prior edit.
   const [text, setText] = useState<string>();
+  // An earlier choice may have reduced the budget or cap. In this state
+  // editing downwards is still legal, including a partial refund.
+  const editableMaximum = Math.max(value, max);
   const invalid =
     text !== undefined &&
     text !== "" &&
-    (!/^\d+$/.test(text) || Number(text) > max);
+    (!/^\d+$/.test(text) || Number(text) > editableMaximum);
   return (
     <div className="pointsInput">
       <div>
@@ -38,7 +41,7 @@ export function PointsInput({
         <input
           type="number"
           min={0}
-          max={max}
+          max={editableMaximum}
           step={1}
           inputMode="numeric"
           aria-label={"给" + name + (priced ? "购买等级" : "分配点数")}
@@ -53,7 +56,7 @@ export function PointsInput({
             if (priced && raw === "") return;
             if (raw !== "" && !/^\d+$/.test(raw)) return;
             const n = Number(raw);
-            if (n <= max && (n !== value || locked)) apply(n);
+            if (n <= editableMaximum && (n !== value || locked)) apply(n);
           }}
           onBlur={() => setText(undefined)}
           onKeyDown={(e) => {
@@ -71,7 +74,7 @@ export function PointsInput({
         <button
           aria-label={"给" + name + "分配至上限"}
           title={"分配至 " + max + (priced ? " 级" : " 点")}
-          disabled={locked || failed || value === max}
+          disabled={locked || failed || value >= max}
           onClick={() => apply(max)}
         >
           最大
@@ -86,7 +89,8 @@ export function PointsInput({
       </div>
       {invalid && (
         <small role="alert">
-          请填 0 至 {max} 的整数，已保留 {value} {priced ? "级" : "点"}
+          请填 0 至 {editableMaximum} 的整数，已保留 {value}{" "}
+          {priced ? "级" : "点"}
         </small>
       )}
     </div>

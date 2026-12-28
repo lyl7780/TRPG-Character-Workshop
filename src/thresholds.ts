@@ -1,13 +1,17 @@
-import type { Definition, NumericTest } from "./contracts";
+import type { Definition } from "./contracts";
 import { supports } from "./contracts";
 import { type Picks, type Selection } from "./data";
-import { rollRules, poolRules, eligible, effectiveRoll } from "./mechanics";
-import { budgetLinks, incoming } from "./settlement";
-import { usesSource } from "./formula";
+import {
+  rollRules,
+  effectiveRoll,
+  poolRules,
+  unavailableBudget,
+} from "./mechanics";
+import { numberInputs } from "./numberInputs";
+export { numberInputs } from "./numberInputs";
 import { calculate } from "./projection";
 import { matchesNumber, numericValue, testLabel } from "./conditionValues";
 import type { InputState } from "./routes";
-import { rollTargets } from "./dicePair";
 
 export type Threshold = NonNullable<Selection["thresholds"]>[number];
 export type ThresholdField = Selection & { thresholds: Threshold[] };
@@ -17,56 +21,6 @@ export const thresholdFields = (d: Definition) =>
   );
 export const thresholdsAllowed = (d: Definition) =>
   supports(d.manifest.specVersion, "0.2.14") || !thresholdFields(d).length;
-
-// Record the controls actually read by the formula, including a referenced
-// numeric row and any other pool that can charge the balance being tested.
-// A choice cannot supply its own qualification, even through a derived item.
-export function numberInputs(
-  d: Definition,
-  f: Selection,
-  tests: NumericTest[] = f.thresholds?.map((t) => t.test) ?? [],
-) {
-  const fields = new Set<string>(),
-    pools = new Set<string>(),
-    visited = new Set<string>();
-  if (!tests.length) return { fields, pools };
-  const accounts = poolRules(d.rules),
-    rolls = rollRules(d.rules);
-  function addPool(id: string, charges = false) {
-    const pool = accounts.find((p) => p.id === id);
-    if (!pool) return;
-    pools.add(pool.id);
-    for (const link of budgetLinks(pool)) fields.add(link.target);
-    if (charges)
-      for (const { buyer } of incoming(d.rules, id)) addPool(buyer.id);
-  }
-  function walk(id: string) {
-    if (visited.has(id)) return;
-    visited.add(id);
-    for (const e of d.rules.effects)
-      if (e.target === id && e.field) fields.add(e.field);
-    for (const r of rolls)
-      if (rollTargets(r).includes(id)) fields.add(r.target);
-    for (const p of accounts) if (eligible(d, p, id)) addPool(p.id);
-    for (const r of d.rules.modifiers ?? []) {
-      if (r.target !== id || r.selected?.field === f.id) continue;
-      if (r.selected) fields.add(r.selected.field);
-      const expr = r.when + " " + r.amount;
-      if (r.sourceRecord && usesSource(r)) walk(r.sourceRecord);
-      if (rolls.length && /\broll\b/.test(expr))
-        fields.add(r.rollTarget ?? d.rules.roll.target);
-      if (/\b(?:paid|remaining|spent)\b/.test(expr))
-        addPool(r.pool ?? d.rules.pool.id, /\b(?:paid|remaining)\b/.test(expr));
-    }
-  }
-  for (const t of tests) {
-    if (t.type === "roll") fields.add(t.source);
-    if (t.type === "remaining") addPool(t.source, true);
-    if (t.type === "record") walk(t.source);
-  }
-  fields.delete(f.id);
-  return { fields, pools };
-}
 
 export function thresholdStatus(
   d: Definition,
@@ -96,7 +50,13 @@ export function thresholdStatus(
       if (field?.required) pending.set(field.id, field.label);
     }
   }
-  const scores = f.thresholds.some((t) => t.test.type === "record")
+  const pools = poolRules(d.rules);
+  const scores = f.thresholds.some(
+    (t) =>
+      t.test.type === "record" ||
+      (t.test.type === "remaining" &&
+        pools.some((p) => p.id === t.test.source && p.budgetRecords)),
+  )
     ? calculate(d, base).values
     : values;
   const blocked = new Map<string, string>(),
@@ -118,13 +78,20 @@ export function thresholdStatus(
     const wait = test.type === "record" ? missing.get(test.source) : undefined;
     const value = wait ? undefined : numericValue(d, base, scores, test);
     const ok = matchesNumber(value, test);
+    const account =
+      value === undefined && test.type === "remaining"
+        ? pools.find((p) => p.id === test.source)
+        : undefined;
+    const unknown = account?.budgetRecords
+      ? unavailableBudget(d.rules, account, base.rolls)
+      : "等待掷骰";
     const label =
       testLabel(d, test) +
       " · " +
       (wait
         ? "请先掷出「" + pending.get(wait) + "」"
         : value === undefined
-          ? "等待掷骰"
+          ? unknown
           : (test.type === "record" ? "选前 " : "当前 ") + value);
     checks.push({ ok, label, hint, rows });
     for (const id of rows) {

@@ -5,14 +5,27 @@ import {
   account,
   paymentSources,
   eligible,
-  limitFor,
   sourceName,
   type Pool,
 } from "./mechanics";
 import { PointsInput } from "./PointsInput";
 import { inspectBudget, limitText, visibleDraft } from "./sourceReport";
 import { useSourceDialog } from "./ValueSources";
-import { buyingLimit, incoming, shareFor } from "./settlement";
+import { activeChoices } from "./choiceGroups";
+import {
+  boundsText,
+  poolBounds,
+  rankIssue,
+  rankUnit,
+  allocationAdvice,
+} from "./limits";
+import {
+  buyingLimit,
+  incoming,
+  shareFor,
+  hasLimits,
+  hasLiveRules,
+} from "./settlement";
 import {
   PriceSummary,
   PurchaseHistory,
@@ -37,15 +50,38 @@ export function Allocation({
 }) {
   const { mod: m } = ws;
   const d = visibleDraft(m, ws.draft);
-  const { inputs, budget = 0, remaining: left = 0 } = inspectBudget(m, d, pool);
+  const report = inspectBudget(m, d, pool);
+  const {
+    inputs,
+    records,
+    budget = 0,
+    remaining: left = 0,
+    paid,
+    issue,
+    missing,
+  } = report;
   const { open, dialog } = useSourceDialog({ def: m, draft: ws.draft });
-  const waitingFor = inputs.filter((v) => v.total === undefined);
-  const waiting = !!waitingFor.length;
+  const waiting = report.budget === undefined;
+  const limited = hasLimits(pool);
+  const bounds = poolBounds(m, pool, pool.limits ? activeChoices(m, d) : d);
+  const capFor = (id: string) => Math.min(budget, bounds(id).max ?? budget);
   const sources = paymentSources(m.rules, d, pool);
   const blocked = waiting || sources.some((s) => !s.ready);
   const buyers = incoming(m.rules, pool.id);
   const ledger = account(m.rules, d, pool.id);
   const items = d.snapshot.skills.filter((x) => eligible(m, pool, x.id));
+  const advice =
+    hasLiveRules(pool) && !blocked
+      ? allocationAdvice(
+          pool,
+          items,
+          bounds,
+          ledger,
+          left,
+          sources,
+          !!buyers.length,
+        )
+      : "";
   const linked = new Map<string, typeof items>();
   for (const row of d.snapshot.skills) {
     for (const source of row.sources) {
@@ -73,15 +109,17 @@ export function Allocation({
         </button>
         <span className="space" />
         <strong aria-live="polite">
-          {waiting ? "待掷骰" : left + " / " + budget}
+          {waiting
+            ? missing.length
+              ? "待掷骰"
+              : "预算异常"
+            : left + " / " + budget}
         </strong>
       </div>
-      {!!inputs.length && (
+      {(!!inputs.length || !!records.length) && (
         <small className="budgetTrace">
           {waiting
-            ? "请先投掷「" +
-              waitingFor.map((v) => v.label).join("」「") +
-              "」，再分配点数。"
+            ? issue + (missing.length ? "，再分配点数。" : "。")
             : "预算 " +
               budget +
               " ＝ 固定 " +
@@ -90,6 +128,17 @@ export function Allocation({
                 .map(
                   (v) =>
                     " ＋「" + v.label + "」" + v.total + " × " + v.multiplier,
+                )
+                .join("") +
+              records
+                .map(
+                  (v) =>
+                    " ＋「" +
+                    v.label +
+                    "」最终值 " +
+                    v.total +
+                    " × " +
+                    v.multiplier,
                 )
                 .join("")}
           {!waiting &&
@@ -103,6 +152,22 @@ export function Allocation({
                   </span>
                 ),
             )}
+        </small>
+      )}
+      {left < 0 && (
+        <div className="budgetWarning" role="status">
+          预算 {budget} 点，已花 {paid} 点，还需退回 {-left}{" "}
+          点。已保留原投入，请自行选择从哪些项目退回。
+        </div>
+      )}
+      {waiting && paid > 0 && (
+        <div className="budgetWarning" role="status">
+          已保留原投入 {paid} 点。预算恢复前只能退回点数。
+        </div>
+      )}
+      {advice && (
+        <small className="refundNotice" role="status">
+          {advice}
         </small>
       )}
       <JointSummary sources={sources} />
@@ -125,11 +190,11 @@ export function Allocation({
           <small className="purchaseNote">
             填写本池购买的等级，每项独立计价。
           </small>
-          {!buyers.length && (
+          {!buyers.length && !hasLiveRules(pool) && (
             <SpendHint
               pool={pool}
               left={left}
-              caps={items.map((x) => limitFor(pool, x.id, budget))}
+              caps={items.map((x) => capFor(x.id))}
               ranks={items.map((x) => ledger[x.id] ?? 0)}
             />
           )}
@@ -137,14 +202,33 @@ export function Allocation({
       )}
       {items.map((x) => {
         const value = ledger[x.id] ?? 0;
-        const cap = limitFor(pool, x.id, budget);
-        const maximum = buyingLimit(pool, left, value, cap, sources);
-        const hint = limitText(
-          pool,
-          x.id,
-          value,
-          blocked ? undefined : maximum,
-        );
+        const range = bounds(x.id);
+        const cap = capFor(x.id);
+        const conflict = range.min > (range.max ?? 10000);
+        const maximum =
+          blocked || conflict
+            ? 0
+            : buyingLimit(pool, left, value, cap, sources);
+        const problem = limited ? rankIssue(pool, value, range) : "";
+        const name = numericLabel(m, x.id);
+        const apply = (amount: number) =>
+          send({
+            action: "allocation.set",
+            payload: { pool: pool.id, target: x.id, amount },
+          });
+        const hint = limited
+          ? [
+              boundsText(m, pool, range),
+              !blocked && !conflict && value <= maximum
+                ? "还可" +
+                  (pool.pricing ? "买 " : "投 ") +
+                  (maximum - value) +
+                  rankUnit(pool)
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : limitText(pool, x.id, value, blocked ? undefined : maximum);
         const related = linked.get(x.id);
         const results = related && (
           <small className="relatedTotals">
@@ -158,24 +242,45 @@ export function Allocation({
         return (
           <div className="skill" key={x.id}>
             <div className="row">
-              <strong>{numericLabel(m, x.id)}</strong>
-              {hint && <small className="limitHint">{hint}</small>}
-              <span className="space" />
+              <div className="allocationTitle">
+                <strong>{name}</strong>
+                {hint && <small className="limitHint">{hint}</small>}
+              </div>
               <PointsInput
-                name={numericLabel(m, x.id)}
+                name={name}
                 value={value}
-                locked={locked || blocked}
-                failed={failed || blocked}
+                locked={locked}
+                failed={failed || ((blocked || conflict) && !value)}
                 priced={!!pool.pricing}
                 max={maximum}
-                apply={(amount) =>
-                  send({
-                    action: "allocation.set",
-                    payload: { pool: pool.id, target: x.id, amount },
-                  })
-                }
+                apply={apply}
               />
             </div>
+            {!!problem && (
+              <div className="rankNotice">
+                <small>{problem}</small>
+                {!conflict && value < range.min && range.min <= maximum && (
+                  <button
+                    type="button"
+                    disabled={locked || failed}
+                    aria-label={name + "补到下限"}
+                    onClick={() => apply(range.min)}
+                  >
+                    补到下限
+                  </button>
+                )}
+                {!conflict && range.max !== undefined && value > range.max && (
+                  <button
+                    type="button"
+                    disabled={locked || failed}
+                    aria-label={name + "退至上限"}
+                    onClick={() => apply(range.max!)}
+                  >
+                    退至上限
+                  </button>
+                )}
+              </div>
+            )}
             <RankPrice pool={pool} rank={value} cap={cap} left={left} />
             <JointPrice pool={pool} rank={value} cap={cap} sources={sources} />
             <p>{x.description}</p>

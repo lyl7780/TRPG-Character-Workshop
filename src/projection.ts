@@ -31,12 +31,8 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     }
   }
   const selected = selectionKeys(m, d);
-  const balances = pools.map((p) => ({
-    id: p.id,
-    label: p.label,
-    remaining: !route || route.pools.includes(p.id) ? balance(rules, d, p) : 0,
-  }));
-  const remaining = balances[0]?.remaining ?? 0;
+  const balances = new Map<string, number>();
+  const evaluating = new Set<string>();
   const rows = numericRows(m);
   const byId = new Map(rows.map((row) => [row.id, row]));
   type Contribution = Definition["rules"]["effects"][number] & {
@@ -50,7 +46,27 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
       total: number;
     }
   >();
-  for (const [id, { steps }] of modifierPlan(m, rows)) {
+  const plan = modifierPlan(m, rows);
+  // Resolve a budget on demand. A formula may read a different pool's
+  // remaining points before that pool's funding row in declaration order.
+  function available(id: string): number {
+    const cached = balances.get(id);
+    if (cached !== undefined) return cached;
+    const pool = pools.find((p) => p.id === id);
+    if (!pool || (route && !route.pools.includes(id))) return 0;
+    const scores: Record<string, number> = {};
+    for (const link of pool.budgetRecords ?? [])
+      scores[link.record] = compute(link.record);
+    const n = balance(rules, { ...d, snapshot: { values: scores } }, pool);
+    balances.set(id, n);
+    return n;
+  }
+  function compute(id: string): number {
+    const known = computed.get(id);
+    if (known) return known.total;
+    if (evaluating.has(id)) throw Error("预算循环引用，请更换数值来源");
+    evaluating.add(id);
+    const { steps } = plan.get(id)!;
     const s = byId.get(id)!;
     const spent = pools.reduce(
       (sum, p) => sum + (account(rules, d, p.id)[s.id] ?? 0),
@@ -90,12 +106,14 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
       const pool = pools.find((p) => p.id === poolId);
       const ranks = account(rules, d, poolId)[s.id] ?? 0;
       const context = {
-        source: read ? computed.get(read)!.total : 0,
+        source: read ? compute(read) : 0,
         base: s.base,
         bonus,
         spent: ranks,
         paid: pool ? paidFrom(rules, d, pool, s.id) : 0,
-        remaining: balances.find((p) => p.id === poolId)?.remaining ?? 0,
+        remaining: /\bremaining\b/.test(rule.when + " " + rule.amount)
+          ? available(poolId)
+          : 0,
         roll: results.get(rule.rollTarget ?? rules.roll.target)?.total ?? 0,
       };
       const add = evaluate(context, selected);
@@ -109,7 +127,16 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     }
     const total = s.base + spent + sources.reduce((n, e) => n + e.add, 0);
     computed.set(id, { ...s, spent, sources, total });
+    evaluating.delete(id);
+    return total;
   }
+  for (const id of plan.keys()) compute(id);
+  const accounts = pools.map(({ id, label }) => ({
+    id,
+    label,
+    remaining: available(id),
+  }));
+  const remaining = accounts[0]?.remaining ?? 0;
   const skills = rows.map((row) => {
     const item = computed.get(row.id)!;
     values[row.id] = item.total;
@@ -120,7 +147,7 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     values,
     skills,
     remaining,
-    ...(balances.length > 1 ? { pools: balances } : {}),
+    ...(accounts.length > 1 ? { pools: accounts } : {}),
     ...(m.tables.collections
       ? {
           displayName: m.model.nameField

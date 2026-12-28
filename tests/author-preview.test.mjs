@@ -6,7 +6,16 @@ import { once } from "node:events";
 import { strToU8, zipSync } from "fflate";
 import { trialFiles, trialServer } from "../scripts/author-preview.mjs";
 
+import { previewVersion, releaseBase } from "../scripts/versions.mjs";
+
 const version = "0.2.0-alpha.31";
+test("M3 kits use distinct origins without changing existing M2 kits", () => {
+  assert.equal(previewVersion(version).port, 17331);
+  assert.equal(previewVersion("0.3.0-alpha.31").port, 27331);
+  assert.equal(releaseBase(version), "TCW-M2-" + version);
+  assert.equal(releaseBase("0.3.0-alpha.1"), "TCW-M3-0.3.0-alpha.1");
+  assert.throws(() => previewVersion("../0.3.0-alpha.1"), /版本/);
+});
 const hash = (b) => createHash("sha256").update(b).digest("hex");
 function kit(change = () => {}, seal = () => {}) {
   const site = {
