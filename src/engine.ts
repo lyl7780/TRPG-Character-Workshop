@@ -20,7 +20,12 @@ import {
 } from "./settlement";
 import { fundingDependencies } from "./numberInputs";
 import { poolIssues } from "./sourceReport";
-import { quotePurchase, setRanks, verifySharedPurchases } from "./purchases";
+import {
+  quotePurchase,
+  quoteRelease,
+  setRanks,
+  verifySharedPurchases,
+} from "./purchases";
 import { failedChecks } from "./characterTests";
 import { exclusiveStatus, invalidExclusive } from "./exclusions";
 import { controlSources } from "./prerequisites";
@@ -68,6 +73,7 @@ export type Action =
       action: "allocation.set";
       payload: { pool: string; target: string; amount: number };
     }
+  | { action: "allocation.release"; payload: { pool: string } }
   | { action: "exit"; payload: { port: string } };
 export type Request = Action & {
   draftId: string;
@@ -170,8 +176,10 @@ function requiredProblems(m: Mod, d: Draft) {
   }
   for (const pool of poolRules(m.rules)) {
     if (d.snapshot.route && !d.snapshot.route.pools.includes(pool.id)) continue;
+    if (hasLiveRules(pool) || d.snapshot.suspended?.includes(pool.id))
+      errors.push(...poolIssues(m, d, pool, active));
+    if (d.snapshot.suspended?.includes(pool.id)) continue;
     const left = balance(m.rules, d, pool);
-    if (hasLiveRules(pool)) errors.push(...poolIssues(m, d, pool, active));
     if (pool.spendAll && left > 0)
       errors.push("请分配剩余的 " + left + " 点" + pool.label);
   }
@@ -386,7 +394,9 @@ function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
   if (
     d.rolls.some((v) => v.revision !== undefined) ||
     d.choiceChanges ||
-    d.purchases?.some((e) => e.charges || e.budgetAtPurchase !== undefined)
+    d.purchases?.some(
+      (e) => e.release || e.charges || e.budgetAtPurchase !== undefined,
+    )
   )
     throw Error("SAVE_PURCHASE_INVALID");
   const priced = new Map(
@@ -815,6 +825,25 @@ export function dispatch(
         if (problem) throw Error(problem);
       }
       recordRoll(r);
+      break;
+    }
+    case "allocation.release": {
+      const { pool } = req.payload;
+      const rule = poolRules(m.rules).find((p) => p.id === pool);
+      if (
+        !rule ||
+        !allows("pool", pool) ||
+        !d.snapshot.suspended?.includes(pool)
+      )
+        throw Error("只能在分配页面退回已暂停的点数池");
+      for (const row of quoteRelease(m, d, rule)) {
+        (d.purchases ??= []).push({
+          ...row,
+          actionId: req.actionId,
+          revision: d.revision + 1,
+        });
+        setRanks(m.rules, d, pool, row.target, 0);
+      }
       break;
     }
     case "allocation.set": {

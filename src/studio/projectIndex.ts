@@ -2,6 +2,8 @@ import type { CharacterTest } from "../contracts";
 import { poolLabels } from "../pdfPlan";
 import type { TemplateField } from "../pdf";
 import { budgetLinks } from "../settlement";
+import { usesPool } from "../formula";
+import { conditionText } from "../limits";
 import { poolRules, rollRules } from "../mechanics";
 import { results, rollTargets } from "../dicePair";
 import { controlNames } from "./components";
@@ -373,6 +375,7 @@ export function projectIndex(
         (pool.spendAll ? " · 需分完" : ""),
       [
         pool.pricing ? "分段购点" : "",
+        pool.activeWhen ? "启用条件 " + conditionText(d, pool.activeWhen) : "",
         pool.limits || pool.targets?.some((t) => t.min !== undefined)
           ? "分配范围 上下限"
           : "",
@@ -395,6 +398,14 @@ export function projectIndex(
       link(key, fieldKey(l.target), "预算来源");
     for (const l of pool.budgetRecords ?? [])
       link(key, num(l.record), "最终值预算");
+    if (pool.activeWhen) {
+      link(key, fieldKey(pool.activeWhen.source), "点数池启用条件");
+      link(
+        key,
+        rowKey(pool.activeWhen.table, pool.activeWhen.row),
+        "点数池启用条件",
+      );
+    }
     for (const l of pool.limits ?? []) {
       if (l.record) link(key, num(l.record), "单项范围");
       if (l.table) link(key, tableKey(l.table), "整表范围", true);
@@ -443,7 +454,7 @@ export function projectIndex(
     }
     if (m.rollTarget || /\broll\b/.test(expr))
       link(key, fieldKey(m.rollTarget ?? d.rules.roll.target), "掷骰来源");
-    if (m.pool || /\b(spent|paid|remaining)\b/.test(expr))
+    if (m.pool || usesPool(m))
       link(key, poolKey(m.pool ?? d.rules.pool.id), "点数来源");
   }
   for (const [i, r] of (d.rules.validation.checks ?? []).entries()) {

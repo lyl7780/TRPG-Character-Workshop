@@ -333,3 +333,49 @@ if refund.exists() or surplus.exists():
 for path in ['output/pdf/filled.pdf', 'output/pdf/wide.pdf']:
     verify_editor_cmap(path)
     print(path, 'independent Unicode mappings OK')
+
+
+def verify_expedition(path, role=None):
+    doc = PdfReader(path)
+    assert len(doc.pages) == 1 and not doc.attachments
+    assert '旅团调令' in doc.pages[0].extract_text()
+    fields = doc.get_fields()
+    expected = dict.fromkeys(['traveller', 'role', 'survey', 'note'], '')
+    if role:
+        expected.update(traveller='青屿', role=role,
+                        survey='15' if role == '勘察员' else '12',
+                        note='5' if role == '勘察员' else '6')
+    for pool, values in [('general', (2, 2, 0)), ('special', (3, 3, 0)),
+                         ('office', (1, 1, 0)),
+                         ('hours', (4, 4, 0) if role == '勘察员' else (4, 2, 2))]:
+        skip = (not role or (pool == 'special' and role == '记录员')
+                or (pool == 'office' and role == '勘察员'))
+        for metric, value in zip(['budget', 'paid', 'remaining'], values):
+            expected[pool+'_'+metric] = '' if skip else str(value)
+    assert set(fields) == set(expected)
+    seen = set()
+    for ref in doc.pages[0]['/Annots']:
+        widget = ref.get_object()
+        field = widget.get('/Parent', ref).get_object()
+        name = field['/T']
+        assert name not in seen
+        seen.add(name)
+        assert (fields[name].get('/V') or '') == expected[name], name
+        assert (widget.get('/V', field.get('/V')) or '') == expected[name], name
+        assert not int(fields[name].get('/Ff', 0)) & 1
+        normal = widget['/AP']['/N'].get_data()
+        assert normal, name
+        if not expected[name]:
+            import re
+            # An empty value must not hide a previous value in its appearance.
+            assert not re.search(rb'(<[0-9a-fA-F]+>|\\([^)]+\\))\\s*Tj', normal), name
+    assert seen == set(expected)
+    print(path, len(seen), 'widgets OK', role or 'blank')
+
+
+verify_expedition('examples/cases/expedition.pdf')
+before = Path('output/studio/expedition-observer.pdf')
+after = Path('output/studio/expedition-scribe.pdf')
+if before.exists() or after.exists():
+    verify_expedition(before, '勘察员')
+    verify_expedition(after, '记录员')

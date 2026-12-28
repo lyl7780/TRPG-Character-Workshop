@@ -1,8 +1,15 @@
 import type { Definition, NumericTest } from "./contracts";
-import { selection, numericRows, numericLabel, type Selection } from "./data";
+import {
+  selection,
+  optionsFor,
+  numericRows,
+  numericLabel,
+  type Selection,
+} from "./data";
+import { gateFields, gateConflict } from "./poolActivation";
 import { rollRules, poolRules, eligible, type PoolRule } from "./mechanics";
 import { budgetLinks, incoming } from "./settlement";
-import { usesSource } from "./formula";
+import { usesSource, usesPool } from "./formula";
 import { rollTargets } from "./dicePair";
 
 // Record the controls actually read by the formula, including a referenced
@@ -26,6 +33,7 @@ export function numberInputs(
     if (!pool) return;
     if (!pools.has(pool.id)) {
       pools.add(pool.id);
+      for (const field of gateFields(d.rules, pool)) fields.add(field);
       for (const link of budgetLinks(pool)) fields.add(link.target);
       for (const link of pool.budgetRecords ?? []) walk(link.record);
     }
@@ -47,7 +55,7 @@ export function numberInputs(
       if (r.sourceRecord && usesSource(r)) walk(r.sourceRecord);
       if (rolls.length && /\broll\b/.test(expr))
         fields.add(r.rollTarget ?? d.rules.roll.target);
-      if (/\b(?:paid|remaining|spent)\b/.test(expr))
+      if (usesPool(r))
         addPool(r.pool ?? d.rules.pool.id, /\b(?:paid|remaining)\b/.test(expr));
     }
   }
@@ -75,6 +83,7 @@ export function allocationInputs(
       source: record,
     })) ?? [],
   );
+  for (const field of gateFields(d.rules, p)) result.fields.add(field);
   if (includeLimits)
     for (const limit of p.limits ?? [])
       if (limit.when) result.fields.add(limit.when.source);
@@ -98,7 +107,8 @@ export function fundingDependencies(d: Definition) {
   const fields = new Set<string>(),
     pools = new Set<string>();
   for (const p of poolRules(d.rules)) {
-    if (!p.budgetRecords && !p.limits?.some((l) => l.when)) continue;
+    if (!p.activeWhen && !p.budgetRecords && !p.limits?.some((l) => l.when))
+      continue;
     const inputs = allocationInputs(d, p);
     for (const id of inputs.pools) pools.add(id);
     for (const id of inputs.fields) {
@@ -110,7 +120,21 @@ export function fundingDependencies(d: Definition) {
 }
 
 export function fundingProblem(d: Definition, p: PoolRule) {
-  if (!p.budgetRecords && !p.limits?.some((l) => l.when)) return "";
+  const w = p.activeWhen;
+  if (
+    w &&
+    (selection(d, w.source)?.table !== w.table ||
+      !optionsFor(d, w.source).some((row) => row.id === w.row))
+  )
+    return "启用条件的前置选项已失效或已归档，请重新选择";
+  if (
+    !p.budgetRecords &&
+    !p.limits?.some((l) => l.when) &&
+    !gateFields(d.rules, p).size
+  )
+    return "";
+  const conflict = gateConflict(d, p);
+  if (conflict) return conflict;
   const numbers = new Set(numericRows(d).map((row) => row.id)),
     seen = new Set<string>();
   for (const { record, multiplier } of p.budgetRecords ?? []) {
@@ -128,13 +152,13 @@ export function fundingProblem(d: Definition, p: PoolRule) {
   }
   const inputs = allocationInputs(d, p);
   if (inputs.pools.has(p.id))
-    return "分配循环引用 · 预算或范围条件直接或间接依赖本池，请更换来源";
+    return "分配循环引用 · 预算、范围或启用条件直接或间接依赖本池，请更换来源";
   for (const { buyer } of incoming(d.rules, p.id))
     if (inputs.pools.has(buyer.id))
       return (
         "分配循环引用 · 「" +
         buyer.label +
-        "」向本池扣费，不能同时决定本池的预算或范围"
+        "」向本池扣费，不能同时决定本池的预算、范围或启用条件"
       );
   return "";
 }

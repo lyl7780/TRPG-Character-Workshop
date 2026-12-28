@@ -2,6 +2,7 @@ import type { Definition, CharacterTest, NumericTest } from "./contracts";
 import { numericLabel, numericRows, optionsFor, selection } from "./data";
 import { balance, fundedBudget, poolRules } from "./mechanics";
 import type { InputState } from "./routes";
+import { poolPauses } from "./poolActivation";
 
 export const operators = {
   gte: "≥",
@@ -66,6 +67,7 @@ export function numericValue(
   t: NumericTest,
 ) {
   if (t.type === "remaining") {
+    if (poolPauses(d.rules, draft).has(t.source)) return;
     const pool = poolRules(d.rules).find((p) => p.id === t.source);
     if (!pool || fundedBudget(d.rules, pool, draft.rolls, values) === undefined)
       return;

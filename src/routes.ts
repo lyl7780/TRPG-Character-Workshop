@@ -7,6 +7,7 @@ import { thresholdFields, numberInputs } from "./thresholds";
 import { budgetLinks, incoming, hasSharedLedger } from "./settlement";
 import { matchesTest, testProblem } from "./characterTests";
 import { allocationInputs } from "./numberInputs";
+import { poolPauses } from "./poolActivation";
 import {
   type Accounts,
   type RollRecord,
@@ -77,7 +78,10 @@ function analyzeBranches(d: Definition) {
   const guaranteed = new Map<string, Set<string>>();
   const pools = poolRules(d.rules);
   const commonFields = new Set(d.model.fields.map((f) => f.id));
-  const commonPools = new Set(pools.map((p) => p.id));
+  const gatedPools = poolPauses(d.rules);
+  const commonPools = new Set(
+    pools.filter((p) => !gatedPools.has(p.id)).map((p) => p.id),
+  );
   // Linked balances may span several pages. Every completed route that uses
   // one of the two accounts must also include the other, in either order.
   // Otherwise the charge could disappear and reappear when switching arms.
@@ -209,7 +213,12 @@ function analyzeBranches(d: Definition) {
           pool,
           ...pools.filter((p) => pool.jointCosts?.some((l) => l.pool === p.id)),
         ]) {
-          if (!source.budgetRecords && !source.limits?.length) continue;
+          if (
+            !source.budgetRecords &&
+            !source.limits?.length &&
+            !gatedPools.has(source.id)
+          )
+            continue;
           const deps = allocationInputs(d, source, source.id === pool.id);
           const missing = [
             ...[...deps.fields]
@@ -226,7 +235,9 @@ function analyzeBranches(d: Definition) {
               node,
               "的「" +
                 pool.label +
-                "」缺少预算或分配范围的来源，请在每条路径的同页或更早放置「" +
+                (gatedPools.has(source.id)
+                  ? "」缺少启用条件或分配规则的来源，请在每条路径的同页或更早放置「"
+                  : "」缺少预算或分配范围的来源，请在每条路径的同页或更早放置「") +
                 missing.join("」、「") +
                 "」",
             );

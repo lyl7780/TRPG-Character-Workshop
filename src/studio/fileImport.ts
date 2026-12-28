@@ -94,6 +94,7 @@ const labels: Record<string, string> = {
   groupBy: "联动与名额",
   budget: "预算",
   poolValue: "点数池数值",
+  activeWhen: "点数池启用条件",
   budgetRecords: "最终值预算来源",
   limits: "范围",
   multiplier: "倍率",

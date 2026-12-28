@@ -70,6 +70,12 @@ button.budgetInfo:is(:hover, :focus-visible) {
   border-radius: 10px;
   margin: 12px 0;
 }
+.budgetWarning button {
+  margin-top: 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .budgetWarning small,
 .rankNotice small {
   color: inherit;

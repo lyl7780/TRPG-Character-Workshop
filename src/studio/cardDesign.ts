@@ -245,6 +245,12 @@ export function cardUses(d: Definition, to: LinkTarget) {
     )
       users.push("最终值预算 · " + p.label);
     if (
+      p.activeWhen &&
+      ((to.kind === "table" && p.activeWhen.table === to.id) ||
+        reads({ type: "option", ...p.activeWhen }, to))
+    )
+      users.push("点数池启用条件 · " + p.label);
+    if (
       p.limits?.some(({ when, record, table }) => {
         if (to.kind === "table")
           return table === to.id || when?.table === to.id;

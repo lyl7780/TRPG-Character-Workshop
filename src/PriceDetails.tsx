@@ -254,9 +254,10 @@ export function PurchaseHistory({
             ? e.delta
             : e.charges!.find((c) => c.pool === pool.id)!.delta;
           return (
-            <li key={e.actionId}>
+            <li key={JSON.stringify([e.actionId, e.target])}>
               <div>
                 <span>
+                  {e.release && "暂停退回 · "}
                   {!own && owner.label + "联动 · "}
                   {!target && numericLabel(m, e.target) + " · "}
                   {e.from} → {e.to} {owner.pricing ? "级" : "点"}
@@ -285,6 +286,7 @@ export function PurchaseHistory({
                 <small>当时预算 · {e.budgetAtPurchase} 点</small>
               )}
               {hasSharedLedger(m.rules) &&
+                !e.release &&
                 pool.budgetRoll &&
                 !pool.budgetRecords && (
                   <small>

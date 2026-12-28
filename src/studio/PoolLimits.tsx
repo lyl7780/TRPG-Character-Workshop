@@ -1,7 +1,13 @@
 import { Plus, Trash2 } from "lucide-react";
 import type { Definition } from "../contracts";
-import { optionEntries, numericLabel, numericRows } from "../data";
-import type { PoolLimit } from "../limits";
+import {
+  optionEntries,
+  numericLabel,
+  numericRows,
+  optionKey,
+  selection,
+} from "../data";
+import type { PoolLimit, LimitWhen } from "../limits";
 import { eligible, type PoolRule } from "../mechanics";
 
 type Props = {
@@ -54,6 +60,102 @@ export function RankInput({
 
 // Selections carry both field and table. A later rebind cannot accidentally
 // activate an unrelated record sharing its local row ID.
+function ConditionPicker({
+  d,
+  options,
+  value,
+  save,
+  gate = false,
+}: {
+  d: Definition;
+  options: ReturnType<typeof optionEntries>;
+  value?: LimitWhen;
+  save: (w?: LimitWhen) => void;
+  gate?: boolean;
+}) {
+  const selected = value ? optionKey(value.source, value.row) : "";
+  const valid =
+    !value ||
+    (selection(d, value.source)?.table === value.table &&
+      options.some((o) => o.key === selected));
+  return (
+    <>
+      <label>
+        {gate ? "点数池启用条件" : "前置选项"}
+        <select
+          value={valid ? selected : "invalid"}
+          onChange={(e) => {
+            const option = options.find((o) => o.key === e.target.value);
+            const field = option && selection(d, option.field);
+            save(
+              option && field?.table
+                ? {
+                    source: field.id,
+                    table: field.table,
+                    row: option.row,
+                    expected: value?.expected ?? true,
+                  }
+                : undefined,
+            );
+          }}
+        >
+          <option value="">{gate ? "始终启用" : "始终生效"}</option>
+          {!valid && <option value="invalid">选项已失效，请重新选择</option>}
+          {options.map((o) => (
+            <option key={o.key} value={o.key}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {value && (
+        <label>
+          {gate ? "启用方式" : "生效条件"}
+          <select
+            value={value.expected ? "yes" : "no"}
+            onChange={(e) =>
+              save({ ...value, expected: e.target.value === "yes" })
+            }
+          >
+            <option value="yes">包含该项时</option>
+            <option value="no">不包含该项时</option>
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
+export function PoolSwitch({ d, pool, update }: Props) {
+  if (!d.tables.collections) return null;
+  const options = optionEntries(d);
+  if (!options.length && !pool.activeWhen) return null;
+  return (
+    <>
+      <div className="rangeFields">
+        <ConditionPicker
+          gate
+          d={d}
+          options={options}
+          value={pool.activeWhen}
+          save={(value) =>
+            update((p) => {
+              if (value) p.activeWhen = value;
+              else delete p.activeWhen;
+            })
+          }
+        />
+      </div>
+      {pool.activeWhen && (
+        <small>
+          {!pool.activeWhen.expected && "未选择时也会启用。"}
+          条件不满足时暂停本池和依赖它扣费的点数池。玩家可以恢复原选项，或确认退回暂停的投入。
+        </small>
+      )}
+    </>
+  );
+}
+
 export function PoolLimits({ d, pool, update }: Props) {
   const items = numericRows(d).filter((r) => eligible(d, pool, r.id));
   const ids = new Set(items.map((i) => i.id));
@@ -99,17 +201,6 @@ export function PoolLimits({ d, pool, update }: Props) {
         const stale =
           (l.record && !ids.has(l.record)) ||
           (l.table && !tables.some((t) => t.id === l.table));
-        const selected = l.when ? l.when.source + ":" + l.when.row : "";
-        const valid = options.some(
-          (o) =>
-            o.key === selected &&
-            d.model.fields.some(
-              (f) =>
-                f.type === "choice" &&
-                f.id === o.field &&
-                f.table === l.when?.table,
-            ),
-        );
         return (
           <div className="rangeRule" key={i} role="group" aria-label={title}>
             <div className="row">
@@ -157,57 +248,17 @@ export function PoolLimits({ d, pool, update }: Props) {
                   ))}
                 </select>
               </label>
-              <label>
-                前置选项
-                <select
-                  value={l.when && !valid ? "invalid" : selected}
-                  onChange={(e) => {
-                    const option = options.find(
-                      (o) => o.key === e.target.value,
-                    );
-                    const f = d.model.fields.find(
-                      (f) => f.id === option?.field,
-                    );
-                    edit(i, (rule) => {
-                      if (!option || f?.type !== "choice" || !f.table)
-                        delete rule.when;
-                      else
-                        rule.when = {
-                          source: f.id,
-                          table: f.table,
-                          row: option.row,
-                          expected: rule.when?.expected ?? true,
-                        };
-                    });
-                  }}
-                >
-                  <option value="">始终生效</option>
-                  {l.when && !valid && (
-                    <option value="invalid">选项已失效，请重新选择</option>
-                  )}
-                  {options.map((o) => (
-                    <option key={o.key} value={o.key}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {l.when && (
-                <label>
-                  生效条件
-                  <select
-                    value={l.when.expected ? "yes" : "no"}
-                    onChange={(e) =>
-                      edit(i, (r) => {
-                        r.when!.expected = e.target.value === "yes";
-                      })
-                    }
-                  >
-                    <option value="yes">包含该项时</option>
-                    <option value="no">不包含该项时</option>
-                  </select>
-                </label>
-              )}
+              <ConditionPicker
+                d={d}
+                options={options}
+                value={l.when}
+                save={(value) =>
+                  edit(i, (rule) => {
+                    if (value) rule.when = value;
+                    else delete rule.when;
+                  })
+                }
+              />
               <div className="rankFields">
                 {(["min", "max"] as const).map((edge) => (
                   <RankInput

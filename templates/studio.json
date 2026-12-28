@@ -3639,5 +3639,242 @@
         }
       ]
     }
+  },
+  "conditionalPools": {
+    "name": "按选择启用点数池",
+    "description": "切换岗位，通用点继续生效，专修点和工时可恢复或退回。试试把同一项目的投入分到两个池。",
+    "nameField": "name",
+    "subtitleField": "role",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "role",
+        "label": "随行岗位",
+        "type": "choice",
+        "table": "posts",
+        "required": true
+      }
+    ],
+    "tables": [
+      {
+        "id": "posts",
+        "name": "旅团岗位",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "observer",
+            "name": "勘察员",
+            "description": "获得 3 点专修点。每个项目每 2 点占用 2 工时，不足 2 点也按一组计算。"
+          },
+          {
+            "id": "scribe",
+            "name": "记录员",
+            "description": "获得 1 点文书点，投入记录时占用 2 工时。"
+          }
+        ]
+      },
+      {
+        "id": "study",
+        "name": "旅团技能",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "survey",
+            "name": "勘察",
+            "base": 10,
+            "description": "可用通用点和专修点。换岗时通用点仍然生效。"
+          },
+          {
+            "id": "note",
+            "name": "记录",
+            "base": 5,
+            "description": "两种岗位都可以提升记录。各池的投入单独结算。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [
+        {
+          "id": "general",
+          "label": "通用点",
+          "budget": 2,
+          "table": "study",
+          "spendAll": true
+        },
+        {
+          "id": "special",
+          "label": "专修点",
+          "budget": 3,
+          "table": "study",
+          "activeWhen": {
+            "source": "role",
+            "table": "posts",
+            "row": "observer",
+            "expected": true
+          },
+          "jointCosts": [
+            {
+              "pool": "hours",
+              "basis": "rank",
+              "cost": 2,
+              "unit": {
+                "size": 2,
+                "rounding": "ceil"
+              }
+            }
+          ],
+          "spendAll": true
+        },
+        {
+          "id": "office",
+          "label": "文书点",
+          "budget": 1,
+          "table": "study",
+          "activeWhen": {
+            "source": "role",
+            "table": "posts",
+            "row": "scribe",
+            "expected": true
+          },
+          "targets": [
+            {
+              "record": "note",
+              "min": 1,
+              "max": 1
+            }
+          ],
+          "jointCosts": [
+            {
+              "pool": "hours",
+              "basis": "rank",
+              "cost": 2
+            }
+          ],
+          "spendAll": true
+        },
+        {
+          "id": "hours",
+          "label": "工时",
+          "budget": 4,
+          "targets": [],
+          "spendAll": false
+        }
+      ],
+      "effects": [],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "identity",
+        "title": "选择岗位",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "role"
+          }
+        ]
+      },
+      {
+        "id": "train",
+        "title": "分配训练",
+        "components": [
+          {
+            "type": "pool",
+            "bind": "general"
+          },
+          {
+            "type": "pool",
+            "bind": "special"
+          },
+          {
+            "type": "pool",
+            "bind": "office"
+          },
+          {
+            "type": "pool",
+            "bind": "hours"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对分配",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "namePlate",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "record",
+          "title": "旅团档案",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "role"
+            },
+            {
+              "kind": "table",
+              "source": "study"
+            }
+          ]
+        },
+        {
+          "id": "balances",
+          "title": "剩余点数",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "pool",
+              "source": "general"
+            },
+            {
+              "kind": "pool",
+              "source": "special"
+            },
+            {
+              "kind": "pool",
+              "source": "office"
+            },
+            {
+              "kind": "pool",
+              "source": "hours"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -1,7 +1,7 @@
 import type { Definition } from "./contracts";
 import type { Draft } from "./engine";
 import { numericLabel, type Picks } from "./data";
-import { poolBounds, rankIssue } from "./limits";
+import { poolBounds, rankIssue, rankUnit } from "./limits";
 import {
   budgetInputs,
   effectiveRoll,
@@ -13,7 +13,9 @@ import {
   type Pool,
   type PoolRule,
 } from "./mechanics";
-import { paidFrom, hasLimits } from "./settlement";
+import { paidFrom, hasLimits, account, shareFor } from "./settlement";
+import { poolEnabled } from "./poolActivation";
+import { totalCost } from "./pricing";
 import { filterInputs } from "./routes";
 
 // Read the accepted projection. An inactive branch can still have purchases
@@ -34,10 +36,7 @@ export function visibleDraft(def: Definition, draft: Draft) {
   };
 }
 export function activePools(def: Definition, draft: Draft) {
-  const route = draft.snapshot.route;
-  return poolRules(def.rules).filter(
-    (p) => !route || route.pools.includes(p.id),
-  );
+  return poolRules(def.rules).filter((p) => poolEnabled(draft.snapshot, p.id));
 }
 
 export function inspectBudget(def: Definition, d: Draft, pool: PoolRule) {
@@ -74,23 +73,44 @@ export function inspectBudget(def: Definition, d: Draft, pool: PoolRule) {
     .map(
       (r) => def.model.fields.find((f) => f.id === r.target)?.label ?? r.target,
     );
-  const budget = fundedBudget(def.rules, pool, d.rolls, d.snapshot.values);
-  const issue =
-    budget !== undefined
+  const enabled = poolEnabled(d.snapshot, pool.id);
+  const budget = enabled
+    ? fundedBudget(def.rules, pool, d.rolls, d.snapshot.values)
+    : undefined;
+  const issue = !enabled
+    ? "点数池已暂停"
+    : budget !== undefined
       ? ""
       : missing.length
         ? "请先投掷「" + missing.join("」「") + "」"
         : "预算超出 0 至 10000 点，请调整来源数值或倍率";
   const paid = paidFrom(def.rules, d, pool);
+  const held = d.snapshot.suspended
+    ? paid -
+      paidFrom(def.rules, d, pool, undefined, new Set(d.snapshot.suspended))
+    : 0;
   return {
     inputs,
     records,
     missing,
     issue,
     budget,
-    paid,
+    paid: paid - held,
+    held,
     remaining: budget === undefined ? undefined : budget - paid,
   };
+}
+
+export function pausedSpending(def: Definition, d: Draft, pool: Pool) {
+  const ledger = account(def.rules, d, pool.id);
+  const items = d.snapshot.skills.filter((row) => ledger[row.id] > 0);
+  const pools = poolRules(def.rules);
+  const charges = (pool.jointCosts ?? []).flatMap((link) => {
+    const amount = shareFor(ledger, pool, link);
+    const label = pools.find((p) => p.id === link.pool)?.label;
+    return amount ? ["「" + label + "」" + amount + " 点"] : [];
+  });
+  return { ledger, items, total: totalCost(pool, ledger), charges };
 }
 
 // The same explanations are shown on the source page, at allocation and
@@ -103,7 +123,35 @@ export function poolIssues(
   changedOnly = false,
 ) {
   const errors: string[] = [];
-  const { budget, paid, issue } = inspectBudget(def, d, pool);
+  if (d.snapshot.suspended?.includes(pool.id)) {
+    const { ledger, items, total, charges } = pausedSpending(def, d, pool);
+    if (!items.length) return [];
+    const impact = changedOnly
+      ? items
+          .slice(0, 3)
+          .map(
+            (row) =>
+              numericLabel(def, row.id) + " " + ledger[row.id] + rankUnit(pool),
+          )
+          .join("、") +
+        (items.length > 3 ? "等" : "") +
+        "。"
+      : "";
+    return [
+      "「" +
+        pool.label +
+        "」已暂停，" +
+        items.length +
+        " 项投入共 " +
+        total +
+        " 点待处理。" +
+        impact +
+        (charges.length ? "联合扣费暂留" + charges.join("、") + "。" : "") +
+        "请恢复前置选择或退回本池投入。",
+    ];
+  }
+  const { budget, paid: spent, held, issue } = inspectBudget(def, d, pool);
+  const paid = spent + held;
   const caption = "「" + pool.label + "」";
   if (issue) {
     if (!changedOnly || paid) errors.push(caption + issue);
@@ -113,7 +161,8 @@ export function poolIssues(
         "预算 " +
         budget +
         " 点，已花 " +
-        paid +
+        spent +
+        (held ? " 点，暂留 " + held : "") +
         " 点，还需退回 " +
         (paid - budget) +
         " 点",

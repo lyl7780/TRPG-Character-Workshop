@@ -197,6 +197,8 @@ function parse(text: string, field: string, sourceLimit: number): Expr {
   return expression;
 }
 
+export const usesPool = (rule: Pick<Modifier, "when" | "amount">) =>
+  /\b(?:paid|spent|remaining)\b/.test(rule.when + " " + rule.amount);
 export const usesSource = (rule: Modifier) =>
   /\bsource\b/.test(rule.when + " " + rule.amount);
 

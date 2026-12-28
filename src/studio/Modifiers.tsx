@@ -1,4 +1,5 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
+import { poolPauses } from "../poolActivation";
 import { useState } from "react";
 import { contribution, dieKeys, pairSides } from "../dicePair";
 import { affordable, costTo, spendable, usesPaid } from "../pricing";
@@ -23,10 +24,11 @@ import {
   type Inputs,
   type Modifier,
   compileModifier,
+  usesPool,
   usesSource,
 } from "../formula";
 import { DerivedBatch } from "./DerivedBatch";
-import { poolBounds, boundsText } from "../limits";
+import { poolBounds, boundsText, conditionText } from "../limits";
 import { useBudgetSamples } from "./BudgetSamples";
 import { budgetLinks, buyingLimit, incoming, hasLimits } from "../settlement";
 import { ConditionEditor } from "./ConditionEditor";
@@ -122,24 +124,28 @@ function RuleEditor({
   const pool = dynamic
     ? { ...configured, budget: Math.min(10000, samples.budget ?? 0) }
     : configured;
-  const receives = pool && incoming(rules, pool.id).length > 0;
-  const joint = receives ? Math.min(pool.budget, jointSpent) : 0;
-  const charges = samples.payments;
   const selectedRow = options.find((o) => o.key === test);
-  const bounds =
-    pool &&
-    poolBounds(p.def, pool, {
-      inputs: selectedRow ? { [selectedRow.field]: selectedRow.row } : {},
-    });
+  const choices = {
+    inputs: selectedRow ? { [selectedRow.field]: selectedRow.row } : {},
+  };
+  const paused = poolPauses(rules, choices);
+  const blocker = pool && paused.get(pool.id);
+  const buyers = pool ? incoming(rules, pool.id) : [];
+  const receives = buyers.length > 0;
+  const canCharge =
+    !blocker && buyers.some(({ buyer }) => !paused.has(buyer.id));
+  const joint = canCharge ? Math.min(pool.budget, jointSpent) : 0;
+  const charges = samples.payments;
+  const bounds = pool && poolBounds(p.def, pool, choices);
   const cap = (id: string) =>
     Math.min(pool.budget, bounds(id).max ?? pool.budget);
   const maximum =
     pool && eligible(p.def, pool, rule.target)
       ? buyingLimit(pool, pool.budget - joint, 0, cap(rule.target), charges)
       : 0;
-  const points = Math.min(spent, maximum);
+  const points = blocker ? 0 : Math.min(spent, maximum);
   const paid = pool ? costTo(pool, points) + joint : 0;
-  const rest = (pool?.budget ?? 0) - paid;
+  const rest = blocker ? 0 : (pool?.budget ?? 0) - paid;
   const caps = pool
     ? numbers
         .filter(
@@ -227,7 +233,10 @@ function RuleEditor({
     if (readsSource && (!referenced || referenced.id === rule.target))
       return <span role="alert">请选择其他数值项作为引用来源</span>;
     try {
-      const add = compileModifier(rule)(inputs, testKeys);
+      const evaluate = compileModifier(rule);
+      if (blocker && usesPool(rule))
+        return <output>点数池已暂停 · 未触发</output>;
+      const add = evaluate(inputs, testKeys);
       return (
         <output>
           {add === undefined ? "未触发" : "触发 " + (add >= 0 ? "+" : "") + add}{" "}
@@ -388,6 +397,7 @@ function RuleEditor({
         labels={labels}
         available={available}
         inputs={inputs}
+        paused={!!blocker}
         options={testKeys}
         choice={options.find((o) => o.key === selected)?.label}
         target={numericLabel(p.def, rule.target)}
@@ -503,6 +513,7 @@ function RuleEditor({
             <label>
               本项联合扣费
               <input
+                disabled={!canCharge}
                 type="number"
                 min="0"
                 max={pool.budget}
@@ -522,7 +533,7 @@ function RuleEditor({
             {pool?.pricing ? "模拟等级" : "模拟投入"}
             <input
               type="number"
-              disabled={!maximum}
+              disabled={!maximum || !!blocker}
               value={points}
               min={0}
               max={maximum}
@@ -554,6 +565,12 @@ function RuleEditor({
             </label>
           )}
         </div>
+        {blocker?.activeWhen && (
+          <small className="refundNotice">
+            「{pool.label}」已暂停。{conditionText(p.def, blocker.activeWhen)}
+            时启用。涉及多个选择时请在试跑中核对。
+          </small>
+        )}
         <small>
           基础 {skill?.base} · 选项加值 {bonus}
           {source.pair && <> · 双骰总和 {previewRoll}（任一项为 0 表示未掷）</>}
@@ -580,7 +597,7 @@ function RuleEditor({
               {simulated.length > 1 ? "逐项合计，" : ""}0 表示未掷）
             </>
           )}
-          {pool && <> · 剩余 {inputs.remaining}</>}
+          {pool && !blocker && <> · 剩余 {inputs.remaining}</>}
           。仅试算当前选项、所选的骰点和点数池及本条加值。
           {(receives || charges.length > 0) &&
             "各池实际分配和联合扣费请在试跑中核对。"}

@@ -83,6 +83,7 @@ export const specVersions = [
   "0.2.19",
   "0.2.20",
   "0.2.21",
+  "0.2.22",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -173,7 +174,14 @@ export type CardSection = CardLayout["sections"][number];
 export type CardItem = Static<typeof sheetEntry>;
 const funding = obj({ target: id, multiplier: positive });
 const rankRange = { min: T.Optional(amount), max: T.Optional(amount) };
+const poolCondition = obj({
+  source: id,
+  table: id,
+  row: id,
+  expected: T.Boolean(),
+});
 const poolFunding = {
+  activeWhen: T.Optional(poolCondition),
   budgetRecords: T.Optional(list(obj({ record: id, multiplier: positive }))),
   limits: T.Optional(
     list(
@@ -181,9 +189,7 @@ const poolFunding = {
         ...rankRange,
         table: T.Optional(id),
         record: T.Optional(id),
-        when: T.Optional(
-          obj({ source: id, table: id, row: id, expected: T.Boolean() }),
-        ),
+        when: T.Optional(poolCondition),
       }),
       500,
     ),
@@ -580,6 +586,7 @@ export const checkRequest = ajv.compile(
     payload("deck.redraw", { target: id }),
     payload("deck.swap", { target: id, row: id }),
     payload("allocation.set", { pool: id, target: id, amount }),
+    payload("allocation.release", { pool: id }),
     payload("exit", { port: id }),
     payload("edit.jump", { target: id }),
     payload("check.return", { target: id }),
@@ -590,6 +597,7 @@ const costChange = T.Integer({ minimum: -10000, maximum: 10000 });
 const choiceChange = obj({ field: id, revision, rows: optionalRows(id) });
 export type ChoiceChange = Static<typeof choiceChange>;
 const purchase = obj({
+  release: flag,
   budgetAtPurchase: T.Optional(amount),
   actionId: text,
   revision,
@@ -651,6 +659,7 @@ export const checkSave = ajv.compile(
       obj({ signature: T.String(), result: obj({ revision, node: id }) }),
     ),
     snapshot: obj({
+      suspended: T.Optional(list(id, 120)),
       route: T.Optional(
         obj({
           nodes: list(id),

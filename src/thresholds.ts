@@ -12,6 +12,7 @@ export { numberInputs } from "./numberInputs";
 import { calculate } from "./projection";
 import { matchesNumber, numericValue, testLabel } from "./conditionValues";
 import type { InputState } from "./routes";
+import { poolPauses } from "./poolActivation";
 
 export type Threshold = NonNullable<Selection["thresholds"]>[number];
 export type ThresholdField = Selection & { thresholds: Threshold[] };
@@ -82,9 +83,12 @@ export function thresholdStatus(
       value === undefined && test.type === "remaining"
         ? pools.find((p) => p.id === test.source)
         : undefined;
-    const unknown = account?.budgetRecords
-      ? unavailableBudget(d.rules, account, base.rolls)
-      : "等待掷骰";
+    const unknown =
+      account && poolPauses(d.rules, base).has(account.id)
+        ? "点数池已暂停"
+        : account?.budgetRecords
+          ? unavailableBudget(d.rules, account, base.rolls)
+          : "等待掷骰";
     const label =
       testLabel(d, test) +
       " · " +

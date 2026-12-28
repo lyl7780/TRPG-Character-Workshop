@@ -11,6 +11,7 @@ import type { TemplateField } from "./pdf";
 import { filePart } from "./fileName";
 import type { Draft } from "./engine";
 import { mandatorySources } from "./routes";
+import { poolEnabled } from "./poolActivation";
 import { poolRules, fundedBudget } from "./mechanics";
 import { paidFrom } from "./settlement";
 import { visibleChoices } from "./choiceGroups";
@@ -119,12 +120,9 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
             sourceTable(m, b.source)?.columns.find((c) => c.id === b.column)
               ?.label
           : (source?.label ?? numericLabel(m, b.source));
-    const skipped = !!(
-      route &&
-      (metric
-        ? !route.pools.includes(b.source)
-        : source && !route.fields.includes(source.id))
-    );
+    const skipped = metric
+      ? !poolEnabled(d.snapshot, b.source)
+      : !!(route && source && !route.fields.includes(source.id));
     const included = !skipped && !options.excluded.has(b.field);
     const editable = b.type === "text" && !b.readOnly;
     function readPool() {
@@ -133,7 +131,9 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
       if (budget === undefined) return;
       const paid = paidFrom(m.rules, d, pool);
       return metric === "paid"
-        ? paid
+        ? d.snapshot.suspended
+          ? paidFrom(m.rules, d, pool, undefined, new Set(d.snapshot.suspended))
+          : paid
         : metric === "budget"
           ? budget
           : budget - paid;

@@ -279,9 +279,25 @@ function labels(mod: Mod, t: Trial) {
 }
 function costs(mod: Mod, trial: Trial) {
   const costs = new Map<string, { label: string; value: number | string }>();
+  const paused = new Set(trial.draft.snapshot.suspended);
   for (const pool of poolRules(mod.rules)) {
-    const route = trial.draft.snapshot.route;
-    if (route && !route.pools.includes(pool.id)) continue;
+    const view = trial.draft.snapshot;
+    if (view.route && !view.route.pools.includes(pool.id)) continue;
+    if (view.suspended?.includes(pool.id)) {
+      const ledger = account(mod.rules, trial.draft, pool.id);
+      const held = Object.values(ledger).some(Boolean);
+      costs.set(pool.id, {
+        label: pool.label + " · 状态",
+        value: held ? "暂停，待退回" : "暂停",
+      });
+      for (const [id, n] of Object.entries(ledger))
+        if (n)
+          costs.set(pool.id + ":paused:" + id, {
+            label: pool.label + " · " + numericLabel(mod, id) + "暂停投入",
+            value: n,
+          });
+      continue;
+    }
     // Preserve legacy case readings. For a live budget, distinguish missing
     // dice and invalid totals from a real, spendable budget of zero.
     const budget = fundedBudget(
@@ -306,7 +322,7 @@ function costs(mod: Mod, trial: Trial) {
     });
     const links = incoming(mod.rules, pool.id);
     const grouped = links
-      .filter(({ link }) => link.unit)
+      .filter(({ link, buyer }) => link.unit && !paused.has(buyer.id))
       .map(({ buyer }) => account(mod.rules, trial.draft, buyer.id));
     const targets = new Set(
       [pool, ...links.map((v) => v.buyer)].flatMap((p) =>
@@ -314,7 +330,15 @@ function costs(mod: Mod, trial: Trial) {
       ),
     );
     for (const id of targets) {
-      const value = paidFrom(mod.rules, trial.draft, pool, id);
+      const value = paidFrom(mod.rules, trial.draft, pool, id, paused);
+      if (paused.size) {
+        const held = paidFrom(mod.rules, trial.draft, pool, id) - value;
+        if (held)
+          costs.set(pool.id + ":hold:" + id, {
+            label: pool.label + " · " + numericLabel(mod, id) + "暂留",
+            value: held,
+          });
+      }
       // A purchased rank below the first charge threshold has a measured
       // cost of zero. Keep that distinct from an absent field or payer.
       if (value || grouped.some((ledger) => (ledger[id] ?? 0) > 0))

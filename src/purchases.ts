@@ -6,6 +6,7 @@ import { applyLookups } from "./lookup";
 import { optionsFor, selectedIds, selection, type Picks } from "./data";
 import { fundingDependencies } from "./numberInputs";
 import { poolBounds } from "./limits";
+import { poolPauses, releaseTargets } from "./poolActivation";
 import { usesLiveRules, account, changeCost, paidFrom } from "./settlement";
 import {
   eligible,
@@ -34,6 +35,13 @@ export function quotePurchase(
   to: number,
 ) {
   const rules = m.rules;
+  const gates = poolPauses(rules);
+  const choices =
+    pool.limits || gates.has(pool.id) ? activeChoices(m, draft) : draft;
+  if (gates.has(pool.id) && poolPauses(rules, choices).has(pool.id))
+    throw Error(
+      "「" + pool.label + "」已暂停，请恢复前置选择或确认退回本池投入。",
+    );
   const budget = fundedBudget(rules, pool, draft.rolls, draft.snapshot?.values);
   const from = account(rules, draft, pool.id)[target] ?? 0;
   const { delta, charges } = changeCost(pool, from, to);
@@ -49,11 +57,7 @@ export function quotePurchase(
       );
     if (delta > budget - paidFrom(rules, draft, pool))
       throw Error("POOL_INSUFFICIENT");
-    const range = poolBounds(
-      m,
-      pool,
-      pool.limits ? activeChoices(m, draft) : draft,
-    )(target);
+    const range = poolBounds(m, pool, choices)(target);
     if (to > (range.max ?? budget) || range.min > (range.max ?? 10000))
       throw Error("ALLOCATION_LIMIT");
   }
@@ -88,6 +92,42 @@ export function quotePurchase(
       ? { budgetAtPurchase: budget }
       : {}),
   };
+}
+
+// A suspended account has no spendable budget. Reverse each target's
+// cumulative price and companion charges without issuing a fresh grant.
+// Compute the whole group before writing any rows, also during recovery.
+export function quoteRelease(m: Mod, draft: Funds, pool: Pool) {
+  if (!poolPauses(m.rules, activeChoices(m, draft)).has(pool.id))
+    throw Error("只能退回已暂停的点数池");
+  const ledger = account(m.rules, draft, pool.id);
+  const targets = releaseTargets(ledger);
+  if (!targets.length) throw Error("本池没有待退回的投入");
+  return targets.map((target) => ({
+    target,
+    from: ledger[target],
+    to: 0,
+    pool: pool.id,
+    release: true as const,
+    ...changeCost(pool, ledger[target], 0),
+  }));
+}
+
+function sameQuote(
+  entry: Purchase,
+  quote: Pick<Purchase, "from" | "delta" | "charges" | "budgetAtPurchase">,
+) {
+  return (
+    entry.from === quote.from &&
+    entry.delta === quote.delta &&
+    entry.budgetAtPurchase === quote.budgetAtPurchase &&
+    entry.charges?.length === quote.charges?.length &&
+    !entry.charges?.some(
+      (c, j) =>
+        c.pool !== quote.charges?.[j]?.pool ||
+        c.delta !== quote.charges?.[j]?.delta,
+    )
+  );
 }
 
 export function setRanks(
@@ -190,7 +230,9 @@ export function verifySharedPurchases(
     }
     before(until);
   }
-  for (const entry of d.purchases ?? []) {
+  const purchases = d.purchases ?? [];
+  for (let index = 0; index < purchases.length; index++) {
+    const entry = purchases[index];
     const { from, to, actionId, revision, target } = entry;
     advance(revision);
     const pool = pools.find((p) => p.id === entry.pool);
@@ -206,6 +248,35 @@ export function verifySharedPurchases(
       !eligible(m, pool, target)
     )
       return fail();
+    if (entry.release) {
+      let expected: ReturnType<typeof quoteRelease>;
+      try {
+        expected = quoteRelease(m, funds, pool);
+      } catch {
+        return fail();
+      }
+      for (const [offset, quote] of expected.entries()) {
+        const row = purchases[index + offset];
+        if (
+          !row?.release ||
+          row.actionId !== actionId ||
+          row.revision !== revision ||
+          row.pool !== pool.id ||
+          row.target !== quote.target ||
+          row.to !== 0 ||
+          row.sourceAttempt !== undefined ||
+          !sameQuote(row, quote)
+        )
+          return fail();
+      }
+      for (const row of expected)
+        setRanks(m.rules, funds, pool.id, row.target, 0);
+      index += expected.length - 1;
+      delete funds.snapshot;
+      prior = revision;
+      seen.add(actionId);
+      continue;
+    }
     let quote: Pick<
       Purchase,
       "from" | "delta" | "charges" | "budgetAtPurchase"
@@ -226,18 +297,7 @@ export function verifySharedPurchases(
     } catch {
       return fail();
     }
-    if (
-      entry.budgetAtPurchase !== quote.budgetAtPurchase ||
-      from !== quote.from ||
-      entry.delta !== quote.delta ||
-      entry.charges?.length !== quote.charges?.length ||
-      entry.charges?.some(
-        (c, j) =>
-          c.pool !== quote.charges?.[j]?.pool ||
-          c.delta !== quote.charges?.[j]?.delta,
-      )
-    )
-      fail();
+    if (!sameQuote(entry, quote)) fail();
     setRanks(m.rules, funds, pool.id, target, to);
     if (upstream.has(pool.id)) delete funds.snapshot;
     prior = revision;

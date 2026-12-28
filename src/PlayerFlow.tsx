@@ -34,6 +34,8 @@ import { exclusiveStatus } from "./exclusions";
 import "./choiceGroups.css";
 import type { Workspace } from "./storage";
 import { Allocation } from "./Allocation";
+import { poolPauses } from "./poolActivation";
+import { PausedAllocation } from "./PausedAllocation";
 import { RollPanel } from "./RollPanel";
 import { DeckPanel } from "./DeckPanel";
 import { pageRolls, poolRules, rerollProblem, fundingRolls } from "./mechanics";
@@ -543,18 +545,38 @@ export function PlayerFlow({
     interactive && !review
       ? pools.filter(
           (p) =>
-            hasLiveRules(p) &&
+            (hasLiveRules(p) || d.snapshot.suspended?.includes(p.id)) &&
             !page?.components.some((c) => c.type === "pool" && c.bind === p.id),
         )
       : [];
-  const picks = watched.length ? activeChoices(m, visible) : visible;
+  const picks =
+    watched.length || d.snapshot.suspended
+      ? activeChoices(m, visible)
+      : visible;
+  const reasons = d.snapshot.suspended ? poolPauses(m.rules, picks) : undefined;
   const changes = watched.flatMap((pool) => {
     const issues = poolIssues(m, visible, pool, picks, true);
     if (!issues.length) return [];
-    const destination = m.pages.find((p) =>
-      p.components.some((c) => c.type === "pool" && c.bind === pool.id),
+    const pages = new Set(
+      m.pages
+        .filter((p) =>
+          p.components.some((c) => c.type === "pool" && c.bind === pool.id),
+        )
+        .map((p) => p.id),
     );
-    return [{ id: pool.id, issues, title: destination?.title ?? pool.label }];
+    const destination = steps.find((s) =>
+      m.flows.nodes.some(
+        (n) => n.id === s.id && n.type === "page" && pages.has(n.page),
+      ),
+    );
+    return [
+      {
+        id: pool.id,
+        issues,
+        destination,
+        title: destination?.title ?? pool.label,
+      },
+    ];
   });
   const { rolls, pending: unrolled, tables } = pageRolls(m, page, d.rolls);
   const onlyTable = tables.find((t) => t.size === rolls.length);
@@ -784,10 +806,12 @@ export function PlayerFlow({
                       }
                       rerollIssue={rerollProblem(m.rules, d, rule)}
                       budgets={pools
-                        .filter((pool) =>
-                          fundingRolls(m.rules, pool).some(
-                            (r) => r.target === rule.target,
-                          ),
+                        .filter(
+                          (pool) =>
+                            !d.snapshot.suspended?.includes(pool.id) &&
+                            fundingRolls(m.rules, pool).some(
+                              (r) => r.target === rule.target,
+                            ),
                         )
                         .map((pool) => {
                           const report = inspectBudget(m, visible, pool);
@@ -807,6 +831,17 @@ export function PlayerFlow({
                   );
                 }
                 case "pool":
+                  if (d.snapshot.suspended?.includes(target))
+                    return (
+                      <PausedAllocation
+                        key={node.id + ":paused:" + target}
+                        reason={reasons?.get(target)}
+                        ws={ws}
+                        pool={pools.find((p) => p.id === target)!}
+                        disabled={locked || failed}
+                        send={send}
+                      />
+                    );
                   return (
                     <Allocation
                       key={node.id + ":pool:" + target}
@@ -820,7 +855,7 @@ export function PlayerFlow({
               }
             })}
           </div>
-          {changes.map(({ id, title, issues }) => (
+          {changes.map(({ id, title, issues, destination }) => (
             <div key={id} className="budgetWarning" role="status">
               <b>请在「{title}」调整分配</b>
               {issues.slice(0, 4).map((issue, i) => (
@@ -828,6 +863,21 @@ export function PlayerFlow({
               ))}
               {issues.length > 4 && (
                 <small>还有 {issues.length - 4} 项需要调整。</small>
+              )}
+              {ws.editToken && destination && (
+                <button
+                  type="button"
+                  disabled={locked || failed}
+                  onClick={() =>
+                    send({
+                      action: "edit.jump",
+                      payload: { target: destination.id },
+                    })
+                  }
+                >
+                  前往{title}
+                  <ArrowRight size={15} />
+                </button>
               )}
             </div>
           ))}

@@ -3,7 +3,7 @@ import { Plus, Dices, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { PointsInput } from "../PointsInput";
 import { limitText } from "../sourceReport";
 import { boundsText, poolBounds, rankIssue, allocationAdvice } from "../limits";
-import { PoolLimits, RankInput } from "./PoolLimits";
+import { PoolLimits, PoolSwitch, RankInput } from "./PoolLimits";
 import type { Picks } from "../data";
 import { spendable, totalCost } from "../pricing";
 import {
@@ -773,7 +773,8 @@ export function PoolSettings({ p, change, id }: Props) {
       if (pool.budgetRoll) requireSpec(def, "0.2.7");
       if (pool.extraBudgetRolls || pool.jointCosts) requireSpec(def, "0.2.10");
       if (usesUnits(pool)) requireSpec(def, "0.2.19");
-      if (hasLiveRules(pool)) requireSpec(def, "0.2.21");
+      if (pool.activeWhen) requireSpec(def, "0.2.22");
+      else if (hasLiveRules(pool)) requireSpec(def, "0.2.21");
     });
   }
   return (
@@ -807,6 +808,7 @@ export function PoolSettings({ p, change, id }: Props) {
           />
         </label>
       </div>
+      <PoolSwitch d={p.def} pool={pool} update={update} />
       <BudgetSettings
         d={p.def}
         pool={pool}

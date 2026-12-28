@@ -12,7 +12,7 @@ import {
   type Pool,
 } from "./mechanics";
 import { activeChoices } from "./choiceGroups";
-import { boundsText, poolBounds } from "./limits";
+import { boundsText, poolBounds, conditionText } from "./limits";
 import { incoming, paidFrom, hasLimits } from "./settlement";
 import { PurchaseHistory } from "./PriceDetails";
 import {
@@ -46,6 +46,8 @@ export function ValueBreakdown({
   jump,
 }: SourceData & { skill: Skill; pools: Pool[]; jump: Jump }) {
   const stats = rollRules(m.rules);
+  const paused = new Set(d.snapshot.suspended);
+  const spent = (p: Pool) => paidFrom(m.rules, d, p, skill.id, paused);
   return (
     <>
       <h2 tabIndex={-1}>
@@ -93,11 +95,7 @@ export function ValueBreakdown({
           </div>
         ))}
         {pools
-          .filter(
-            (pool) =>
-              eligible(m, pool, skill.id) ||
-              paidFrom(m.rules, d, pool, skill.id) > 0,
-          )
+          .filter((pool) => eligible(m, pool, skill.id) || spent(pool) > 0)
           .map((pool) => (
             <div key={pool.id}>
               <dt>
@@ -105,7 +103,7 @@ export function ValueBreakdown({
                 {pool.pricing ||
                 pool.jointCosts ||
                 incoming(m.rules, pool.id).length
-                  ? " · 花费 " + paidFrom(m.rules, d, pool, skill.id) + " 点"
+                  ? " · 花费 " + spent(pool) + " 点"
                   : "投入"}
                 {eligible(m, pool, skill.id) && hasLimits(pool) && (
                   <small className="traceHint">
@@ -158,7 +156,7 @@ function BudgetBreakdown({
   pool,
   jump,
 }: SourceData & { pool: Pool; jump: Jump }) {
-  const { inputs, records, budget, paid, remaining, issue, missing } =
+  const { inputs, records, budget, paid, held, remaining, issue, missing } =
     inspectBudget(def, draft, pool);
   const unavailable = missing.length ? "待掷骰" : "预算异常";
   return (
@@ -214,11 +212,22 @@ function BudgetBreakdown({
           <dt>已花费</dt>
           <dd>{paid}</dd>
         </div>
+        {held > 0 && (
+          <div>
+            <dt>暂停投入暂留</dt>
+            <dd>{held}</dd>
+          </div>
+        )}
         <div>
           <dt>剩余点数</dt>
           <dd>{remaining ?? unavailable}</dd>
         </div>
       </dl>
+      {pool.activeWhen && (
+        <small className="traceHint">
+          启用条件 · {conditionText(def, pool.activeWhen)}
+        </small>
+      )}
       {issue && <small className="refundNotice">{issue}</small>}
       {records.length > 0 && (
         <div className="budgetNote">

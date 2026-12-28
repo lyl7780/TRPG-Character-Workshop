@@ -501,6 +501,86 @@ export function journal(): Exercise {
   };
 }
 
+export function expedition(): Exercise {
+  const project = starter("按选择启用点数池");
+  project.template = new Uint8Array(
+    readFileSync("examples/cases/expedition.pdf"),
+  );
+  const { pdf } = project.def;
+  pdf.mode = "editable";
+  pdf.bindings = [
+    { field: "traveller", source: "name", type: "text" },
+    { field: "role", source: "role", type: "text" },
+    { field: "survey", source: "survey", type: "integer" },
+    { field: "note", source: "note", type: "integer" },
+    ...["general", "special", "office", "hours"].flatMap((source) =>
+      (["budget", "paid", "remaining"] as const).map((poolValue) => ({
+        field: source + "_" + poolValue,
+        source,
+        poolValue,
+        type: "integer" as const,
+      })),
+    ),
+  ];
+  const observer = pick("role", "observer"),
+    scribe = pick("role", "scribe");
+  const common = [observer, next, pay("survey", 2, "general")];
+  const split = [
+    ...common,
+    pay("survey", 2, "special"),
+    pay("note", 1, "special"),
+    back,
+    scribe,
+  ];
+  return {
+    key: "expedition",
+    name: "按选择启用点数池",
+    modName: "旅团调令",
+    project,
+    change:
+      "修订后，勘察最多使用 2 点专修点，记录员的记录额外加 1。核对原岗位恢复、换岗退回与通用点保留。",
+    routes: [
+      {
+        name: "勘察员 · 两池提升勘察",
+        input: "",
+        actions: [...common, pay("survey", 3, "special"), next, next],
+        expect: { survey: 15, note: 5 },
+        after: "中断",
+      },
+      {
+        name: "转任记录员 · 退回两项投入",
+        input: "",
+        actions: [
+          ...split,
+          next,
+          { action: "allocation.release", payload: { pool: "special" } },
+          pay("note", 1, "office"),
+          next,
+          next,
+        ],
+        expect: { survey: 12, note: 6 },
+        after: "变化",
+      },
+      {
+        name: "恢复勘察员 · 免去重新分配",
+        input: "",
+        actions: [...split, observer, next, next, next],
+        expect: { survey: 14, note: 6 },
+        after: "一致",
+      },
+    ],
+    revise: (p) => {
+      p.def.rules.extraPools![0].limits = [{ record: "survey", max: 2 }];
+      p.def.rules.effects.push({
+        field: "role",
+        source: "scribe",
+        target: "note",
+        add: 1,
+      });
+    },
+  };
+}
+
 export const exercises = [
   paths,
   buying,
@@ -510,6 +590,7 @@ export const exercises = [
   grouped,
   swapping,
   journal,
+  expedition,
 ];
 
 function record(mod: Mod, route: Route) {

@@ -61,4 +61,55 @@ export async function checkTableRolls(p) {
   await expect(p.getByText("试跑完成")).toBeVisible();
   await press("返回编辑器");
   await press("返回工程列表");
+  await checkConditionalPools(p, press);
+}
+
+async function checkConditionalPools(p, press) {
+  const group = (name) => p.getByRole("group", { name, exact: true });
+  const common = group("通用点");
+  const special = group("专修点");
+  const hours = group("工时");
+  const office = group("文书点").getByLabel("给记录分配点数");
+  const switchTo = async (job) => {
+    await press("上一步");
+    await p.getByRole("button", { name: job }).click();
+    await press("下一步");
+  };
+
+  await press("从模板新建");
+  await press("选择通用 · 按选择启用点数池");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByRole("textbox", { name: "姓名", exact: true }).fill("归舟");
+  await p.getByRole("button", { name: /^勘察员/ }).click();
+  await press("下一步");
+  await common.getByLabel("给勘察分配点数").fill("2");
+  await special.getByLabel("给勘察分配点数").fill("2");
+  await special.getByLabel("给记录分配点数").fill("1");
+  await expect(hours).toContainText("0 / 4");
+  await switchTo(/^记录员/);
+  await expect(special).toContainText("暂留「工时」4 点");
+  await expect(special).toContainText("当前值 12");
+  await expect(office).toHaveAttribute("max", "0");
+  await switchTo(/^勘察员/);
+  await expect(special.getByLabel("给勘察分配点数")).toHaveValue("2");
+  await expect(special.getByLabel("给记录分配点数")).toHaveValue("1");
+  await switchTo(/^记录员/);
+
+  let review;
+  p.once("dialog", async (dialog) => {
+    review = dialog.message();
+    await dialog.accept();
+  });
+  await press("退回「专修点」全部投入");
+  expect(review).toMatch(/共 3 点.*释放「工时」4 点/);
+  await expect(hours).toContainText("4 / 4");
+  await expect(common.getByLabel("给勘察分配点数")).toHaveValue("2");
+  await office.fill("1");
+  await expect(hours).toContainText("2 / 4");
+  await press("下一步");
+  await press("完成试跑");
+  await expect(p.getByText("试跑完成")).toBeVisible();
+  await press("返回编辑器");
+  await press("返回工程列表");
 }

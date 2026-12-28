@@ -61,6 +61,7 @@ const fields: Record<string, string> = {
   skill: "数值项",
   budget: "固定点数",
   budgetRoll: "预算来源",
+  activeWhen: "点数池启用条件",
   budgetRecords: "最终值预算",
   limits: "分配范围与条件",
   extraBudgetRolls: "额外预算来源",

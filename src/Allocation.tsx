@@ -14,6 +14,7 @@ import { useSourceDialog } from "./ValueSources";
 import { activeChoices } from "./choiceGroups";
 import {
   boundsText,
+  conditionText,
   poolBounds,
   rankIssue,
   rankUnit,
@@ -57,6 +58,7 @@ export function Allocation({
     budget = 0,
     remaining: left = 0,
     paid,
+    held,
     issue,
     missing,
   } = report;
@@ -116,6 +118,11 @@ export function Allocation({
             : left + " / " + budget}
         </strong>
       </div>
+      {pool.activeWhen && (
+        <small className="budgetTrace">
+          启用条件 · {conditionText(m, pool.activeWhen)}
+        </small>
+      )}
       {(!!inputs.length || !!records.length) && (
         <small className="budgetTrace">
           {waiting
@@ -156,13 +163,13 @@ export function Allocation({
       )}
       {left < 0 && (
         <div className="budgetWarning" role="status">
-          预算 {budget} 点，已花 {paid} 点，还需退回 {-left}{" "}
-          点。已保留原投入，请自行选择从哪些项目退回。
+          预算 {budget} 点，已花 {paid} 点{held > 0 && "，暂留 " + held + " 点"}
+          ，还需退回 {-left} 点。已保留原投入，请自行选择从哪些项目退回。
         </div>
       )}
-      {waiting && paid > 0 && (
+      {waiting && paid + held > 0 && (
         <div className="budgetWarning" role="status">
-          已保留原投入 {paid} 点。预算恢复前只能退回点数。
+          已保留原投入 {paid + held} 点。预算恢复前只能退回点数。
         </div>
       )}
       {advice && (
@@ -175,7 +182,12 @@ export function Allocation({
         <div className="jointSummary">
           {buyers.map(({ buyer, link }) => (
             <div key={buyer.id}>
-              <span>「{buyer.label}」联合扣费</span>
+              <span>
+                「{buyer.label}」
+                {d.snapshot.suspended?.includes(buyer.id)
+                  ? "已暂停 · 暂留"
+                  : "联合扣费"}
+              </span>
               <b>{shareFor(account(m.rules, d, buyer.id), buyer, link)} 点</b>
             </div>
           ))}

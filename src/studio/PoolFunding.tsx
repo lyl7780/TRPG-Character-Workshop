@@ -9,6 +9,8 @@ import {
   selection,
   type Picks,
 } from "../data";
+import { gateFields, poolPauses } from "../poolActivation";
+import { conditionText } from "../limits";
 import { budgetRollTotals } from "../dice";
 import {
   budgetRange,
@@ -660,7 +662,10 @@ export function FundingPreview({
   const conditionFields = new Set(
     pool.limits?.flatMap((l) => (l.when ? [l.when.source] : [])),
   );
+  for (const id of gateFields(d.rules, pool)) conditionFields.add(id);
   const options = optionEntries(d).filter((o) => conditionFields.has(o.field));
+  const state = { inputs: {}, picks: choices };
+  const paused = poolPauses(d.rules, state).get(pool.id);
   const simulated = { ...pool, budget: budget ?? 0 };
   return (
     <>
@@ -714,8 +719,17 @@ export function FundingPreview({
           </label>
         );
       })}
-      {!invalid &&
-        children(simulated, payments, { inputs: {}, picks: choices })}
+      {paused?.activeWhen ? (
+        <small className="refundNotice" role="status">
+          试分配已暂停。
+          {paused.id !== pool.id
+            ? "联合扣费需要「" + paused.label + "」。"
+            : ""}
+          {conditionText(d, paused.activeWhen)}时启用。
+        </small>
+      ) : (
+        !invalid && children(simulated, payments, state)
+      )}
     </>
   );
 }

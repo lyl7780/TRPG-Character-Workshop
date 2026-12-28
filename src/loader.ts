@@ -92,6 +92,7 @@ export function validate(d: Definition) {
         (!r.extraPools?.length &&
           !r.pool.budget &&
           !r.pool.targets &&
+          !r.pool.activeWhen &&
           !r.pool.budgetRecords &&
           !r.pool.limits &&
           !r.pool.budgetRoll &&

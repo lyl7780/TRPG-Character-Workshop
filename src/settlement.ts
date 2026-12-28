@@ -16,7 +16,7 @@ export function hasLimits(pool: PoolRule) {
   return !!pool.limits || !!pool.targets?.some((t) => t.min !== undefined);
 }
 export const hasLiveRules = (pool: PoolRule) =>
-  !!pool.budgetRecords || hasLimits(pool);
+  !!pool.activeWhen || !!pool.budgetRecords || hasLimits(pool);
 export const usesLiveRules = (rules: Rules) =>
   [rules.pool, ...(rules.extraPools ?? [])].some(hasLiveRules);
 export function hasSharedLedger(rules: Rules) {
@@ -28,6 +28,8 @@ export function usesUnits(p: PoolRule) {
   return !!p.jointCosts?.some((c) => c.unit);
 }
 export function minimumBudgetSpec(rules: Rules) {
+  if ([rules.pool, ...(rules.extraPools ?? [])].some((p) => p.activeWhen))
+    return "0.2.22";
   if (usesLiveRules(rules)) return "0.2.21";
   if ([rules.pool, ...(rules.extraPools ?? [])].some(usesUnits))
     return "0.2.19";
@@ -94,6 +96,7 @@ export function paidFrom(
   d: Accounts,
   pool: PoolRule,
   target?: string,
+  suspended?: ReadonlySet<string>,
 ) {
   const own = account(rules, d, pool.id);
   let paid =
@@ -101,7 +104,8 @@ export function paidFrom(
       ? totalCost(pool, own)
       : costTo(pool, own[target] ?? 0);
   for (const { buyer, link } of incoming(rules, pool.id))
-    paid += shareFor(account(rules, d, buyer.id), buyer, link, target);
+    if (!suspended?.has(buyer.id))
+      paid += shareFor(account(rules, d, buyer.id), buyer, link, target);
   return paid;
 }
 

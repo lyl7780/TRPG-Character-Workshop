@@ -1,6 +1,7 @@
 import type { ActiveRoute, CharacterTest, Definition } from "./contracts";
 import { supports } from "./contracts";
 import { visibleChoices } from "./choiceGroups";
+import { poolEnabled } from "./poolActivation";
 import type { Draft } from "./engine";
 import { isSelected, selection } from "./data";
 import { matchesNumber, numericValue, testProblem } from "./conditionValues";
@@ -21,22 +22,28 @@ export const minimumCardSpec = (d: Definition) =>
   d.model.fields.some((f) => f.type === "choice" && f.lookup)
     ? "0.2.9"
     : "0.2.8";
-export function testOnRoute(t: CharacterTest, route?: ActiveRoute) {
-  return (
-    !route ||
-    t.type === "record" ||
-    (t.type === "remaining" ? route.pools : route.fields).includes(t.source)
-  );
+export function testOnRoute(
+  t: CharacterTest,
+  route?: ActiveRoute,
+  suspended?: readonly string[],
+) {
+  if (t.type === "remaining")
+    return poolEnabled({ route, suspended }, t.source);
+  return !route || t.type === "record" || route.fields.includes(t.source);
 }
 type TestData = Pick<
   Draft,
   "inputs" | "picks" | "rolls" | "ledger" | "allocations"
 > & {
-  snapshot: { values: Record<string, string | number>; route?: ActiveRoute };
+  snapshot: {
+    values: Record<string, string | number>;
+    route?: ActiveRoute;
+    suspended?: string[];
+  };
 };
 
 export function testValue(d: Definition, draft: TestData, t: CharacterTest) {
-  if (!testOnRoute(t, draft.snapshot.route)) return;
+  if (!testOnRoute(t, draft.snapshot.route, draft.snapshot.suspended)) return;
   if (t.type === "option") {
     if (selection(d, t.source)?.table !== t.table) return;
     return isSelected(visibleChoices(d, draft), t.source, t.row);
@@ -48,7 +55,12 @@ export function testValue(d: Definition, draft: TestData, t: CharacterTest) {
       : undefined;
     return !!String(value ?? "").trim();
   }
-  return numericValue(d, draft, values, t);
+  return numericValue(
+    d,
+    t.type === "remaining" ? visibleChoices(d, draft) : draft,
+    values,
+    t,
+  );
 }
 export function matchesTest(d: Definition, draft: TestData, t?: CharacterTest) {
   if (!t) return true;
@@ -59,7 +71,7 @@ export function matchesTest(d: Definition, draft: TestData, t?: CharacterTest) {
 export function failedChecks(d: Definition, draft: Draft) {
   return (d.rules.validation.checks ?? []).filter(
     (r) =>
-      testOnRoute(r.test, draft.snapshot.route) &&
+      testOnRoute(r.test, draft.snapshot.route, draft.snapshot.suspended) &&
       matchesTest(d, draft, r.when) &&
       !matchesTest(d, draft, r.test),
   );

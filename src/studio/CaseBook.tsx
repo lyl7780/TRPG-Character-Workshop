@@ -826,6 +826,7 @@ const actionLabels = {
   "deck.redraw": "重抽",
   "deck.swap": "单张换牌",
   "allocation.set": "调整点数",
+  "allocation.release": "退回暂停的投入",
   exit: "切换步骤",
   "check.return": "返回调整",
   "edit.jump": "跳转",

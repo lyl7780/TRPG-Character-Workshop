@@ -193,6 +193,8 @@ export function visibleSections(
     for (const item of section.items) {
       if (single && (item.kind === "table" || items.length)) break;
       if (items.length >= remainingItems) break;
+      if (item.kind === "pool" && snapshot?.suspended?.includes(item.source))
+        continue;
       const route = snapshot?.route;
       if (
         route &&

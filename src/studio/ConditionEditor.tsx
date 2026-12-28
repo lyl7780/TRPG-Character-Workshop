@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   compileModifier,
+  usesPool,
   usesSource,
   type Inputs,
   type Modifier,
@@ -34,6 +35,7 @@ type Props = {
   labels: MetricLabels;
   available: Metric[];
   inputs: Inputs;
+  paused?: boolean;
   options: ReadonlySet<string>;
   change: (fields: Partial<Modifier>) => void;
 };
@@ -79,6 +81,7 @@ function Builder({
   labels,
   available,
   inputs,
+  paused,
   options,
   change,
   close,
@@ -127,9 +130,14 @@ function Builder({
     patch = writeSimple(rule, draft);
     if (usesSource({ ...rule, ...patch }) && !available.includes("source"))
       throw Error("请先选择其他数值项作为引用来源");
-    const add = compileModifier({ ...rule, ...patch })(inputs, options);
-    result =
-      add === undefined ? "未触发" : "触发 " + (add >= 0 ? "+" : "") + add;
+    const evaluate = compileModifier({ ...rule, ...patch });
+    const disabled = paused && usesPool(patch);
+    const add = disabled ? undefined : evaluate(inputs, options);
+    result = disabled
+      ? "点数池已暂停 · 未触发"
+      : add === undefined
+        ? "未触发"
+        : "触发 " + (add >= 0 ? "+" : "") + add;
   } catch (e) {
     problem = (e as Error).message;
   }

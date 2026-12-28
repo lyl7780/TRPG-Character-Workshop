@@ -137,7 +137,7 @@ try {
   ).toBeVisible();
   assert.deepEqual(errors, []);
   console.log(
-    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, final-value budgets, conditional limits and refunds, character card, final checks, branching, spotlight, dice lookup, multi-source budgets, joint purchases, grouped charges, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, single-card exchanges, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial, version comparison, export and blank project",
+    "Empty catalog passed · build, static ZIP, selection, tiered pricing, linked results, table rolls, roll budgets, final-value budgets, conditional limits and refunds, conditional pools with held charges and reactivation, character card, final checks, branching, spotlight, dice lookup, multi-source budgets, joint purchases, grouped charges, linked lists, category quotas, mutual exclusions, choice prerequisites, numeric thresholds, tagged dice, finite decks, weighted draws, single-card exchanges, saved trial cases, project diagnostics and recovery, PDF component batches and paged character cards, local install from trial, version comparison, export and blank project",
   );
 } finally {
   await browser?.close();

@@ -1,9 +1,11 @@
 import type { ActiveRoute, Definition } from "./contracts";
 import type { InputState } from "./routes";
 import { optionKey, numericRows, selectedValue, selectionKeys } from "./data";
+import { usesPool } from "./formula";
 import { modifierPlan } from "./derivation";
 import { balance, effectiveRoll, poolRules, rollRules } from "./mechanics";
 import { account, paidFrom } from "./settlement";
+import { poolPauses } from "./poolActivation";
 import { contribution } from "./dicePair";
 import type { RollRecord } from "./mechanics";
 
@@ -31,6 +33,15 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     }
   }
   const selected = selectionKeys(m, d);
+  const pauses = poolPauses(rules, d);
+  const suspended = new Set(
+    pools
+      .filter((p) => pauses.has(p.id) && (!route || route.pools.includes(p.id)))
+      .map((p) => p.id),
+  );
+  const contributing = suspended.size
+    ? pools.filter((p) => !suspended.has(p.id))
+    : pools;
   const balances = new Map<string, number>();
   const evaluating = new Set<string>();
   const rows = numericRows(m);
@@ -53,7 +64,8 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     const cached = balances.get(id);
     if (cached !== undefined) return cached;
     const pool = pools.find((p) => p.id === id);
-    if (!pool || (route && !route.pools.includes(id))) return 0;
+    if (!pool || suspended.has(id) || (route && !route.pools.includes(id)))
+      return 0;
     const scores: Record<string, number> = {};
     for (const link of pool.budgetRecords ?? [])
       scores[link.record] = compute(link.record);
@@ -68,7 +80,7 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     evaluating.add(id);
     const { steps } = plan.get(id)!;
     const s = byId.get(id)!;
-    const spent = pools.reduce(
+    const spent = contributing.reduce(
       (sum, p) => sum + (account(rules, d, p.id)[s.id] ?? 0),
       0,
     );
@@ -86,20 +98,20 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     }
     for (const { rule, read, evaluate } of steps) {
       const poolId = rule.pool ?? rules.pool.id;
+      const expression = rule.when + " " + rule.amount;
+      if (
+        !rules.inactivePool &&
+        (suspended.has(poolId) || (route && !route.pools.includes(poolId))) &&
+        usesPool(rule)
+      )
+        continue;
       if (route) {
-        const expression = rule.when + " " + rule.amount;
         if (rule.selected && !route.fields.includes(rule.selected.field))
           continue;
         if (
           !rules.inactiveRoll &&
           /\broll\b/.test(expression) &&
           !route.fields.includes(rule.rollTarget ?? rules.roll.target)
-        )
-          continue;
-        if (
-          !rules.inactivePool &&
-          /\b(?:paid|spent|remaining)\b/.test(expression) &&
-          !route.pools.includes(poolId)
         )
           continue;
       }
@@ -110,7 +122,8 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
         base: s.base,
         bonus,
         spent: ranks,
-        paid: pool ? paidFrom(rules, d, pool, s.id) : 0,
+        // Reserved charges reduce available money, but cannot grant a bonus.
+        paid: pool ? paidFrom(rules, d, pool, s.id, suspended) : 0,
         remaining: /\bremaining\b/.test(rule.when + " " + rule.amount)
           ? available(poolId)
           : 0,
@@ -144,6 +157,7 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
   });
   return {
     ...(route ? { route } : {}),
+    ...(suspended.size ? { suspended: [...suspended] } : {}),
     values,
     skills,
     remaining,
