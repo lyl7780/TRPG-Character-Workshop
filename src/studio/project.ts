@@ -39,6 +39,7 @@ import {
 } from "../characterTests";
 import { sheetIssues } from "../characterSheet";
 import { branchIssues, forward } from "../routes";
+import { kind } from "../flowLabels";
 import { subflowIssues, subflowsAllowed, callingPages } from "../subflows";
 import { lookupProblem } from "../lookup";
 import { groupProblem, groupsAllowed } from "../choiceGroups";
@@ -66,14 +67,7 @@ export function requireSpec(
   if (!supports(d.manifest.specVersion, version))
     d.manifest.specVersion = version;
 }
-export const kind = {
-  page: "展示页面",
-  notice: "流程说明",
-  branch: "条件分支",
-  validate: "完成校验",
-  repair: "修复问题",
-  end: "创建完成",
-};
+export { kind } from "../flowLabels";
 export const ports: Record<string, string> = {
   confirm: "确认",
   back: "返回",

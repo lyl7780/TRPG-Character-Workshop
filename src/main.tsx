@@ -227,6 +227,10 @@ function App({ initial }: { initial?: Workspace }) {
             readOnly={lock === "other"}
             back={home}
             edit={() => open(() => beginEdit(ws))}
+            migrated={(next) => {
+              window.scrollTo(0, 0);
+              void open(async () => next);
+            }}
             restore={(number) => open(() => restoreRevision(ws, number))}
           />
         </main>

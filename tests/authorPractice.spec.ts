@@ -1,6 +1,6 @@
 import { test, expect, chromium, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
-import { practiceURL } from "./practicePage";
+import { checkDescriptionUpdate, practiceURL } from "./practicePage";
 import { btn, panel, studioServer } from "./studioHelpers";
 
 studioServer();
@@ -209,7 +209,7 @@ test("exercise handout, Studio, separate player, update and five-file review wor
     ).toContainText("沿山脊寻找灯塔。");
     await click(player, "角色仓库");
     await player.getByRole("button", { name: /芦笙.*1\.0\.0/ }).click();
-    expect(await player.locator(".characterPage").innerText()).toBe(original);
+    await checkDescriptionUpdate(player, original);
 
     await kit.locator("#review").click();
     const summary = kit.locator("#summary");

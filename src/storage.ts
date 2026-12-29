@@ -9,7 +9,8 @@ import {
   current,
   verifyDraft,
 } from "./engine";
-import type { Mod } from "./contracts";
+import type { Lock, Mod } from "./contracts";
+import { isUpgrade, compareVersions, previewMigration } from "./migration";
 import { loadMod } from "./loader";
 import { randomFace, evaluateDice, type DiceRecord } from "./dice";
 import {
@@ -40,6 +41,7 @@ type Organizer = {
   favorite: boolean;
   alias?: string;
   tags?: string[];
+  migratedFrom?: { rule: string; version: number };
 };
 const defaults: Organizer = { location: "current", favorite: false };
 
@@ -175,18 +177,20 @@ async function indexPackages() {
 }
 
 function compareEntries(a: Entry, b: Entry) {
-  return (
-    a.id.localeCompare(b.id) ||
-    b.version.localeCompare(a.version, "en", { numeric: true })
-  );
+  return a.id.localeCompare(b.id) || compareVersions(b.version, a.version);
 }
-export async function packageIndex(id: string) {
-  const warnings = await indexPackages();
+// A player preview only queries locally installed releases. Never fetch
+// an upgrade from the network or touch the active character on discovery.
+export async function installedVersions(id: string) {
   const entries = await db.catalog
     .where("[id+version]")
     .between([id, Dexie.minKey], [id, Dexie.maxKey])
     .toArray();
-  return { entries: entries.sort(compareEntries), warnings };
+  return entries.sort(compareEntries);
+}
+export async function packageIndex(id: string) {
+  const warnings = await indexPackages();
+  return { entries: await installedVersions(id), warnings };
 }
 
 // Only the counts go to Studio. Never transfer the character contents or
@@ -346,7 +350,11 @@ export async function start(digest: string): Promise<Workspace> {
   );
   return { mod, draft, version: 0 };
 }
-export async function backup(id: string, includeRules: boolean) {
+export async function backup(
+  id: string,
+  includeRules: boolean,
+  expected?: Workspace,
+) {
   return db.transaction(
     "r",
     db.drafts,
@@ -363,6 +371,7 @@ export async function backup(id: string, includeRules: boolean) {
         : undefined;
       if (includeRules && !bytes) throw Error("MOD_LOCK");
       const j = await db.journals.get(id);
+      if (expected) checkOriginal(expected, head, pending, j);
       const ancestors =
         includeRules && head
           ? pending
@@ -479,6 +488,93 @@ async function loadState(ws: Workspace) {
   )
     throw Error("SAVE_REV_CONFLICT");
   return { id, head, journal, draft };
+}
+function checkOriginal(
+  ws: Workspace,
+  head: Draft | undefined,
+  pending: Draft | undefined,
+  journal: Journal | undefined,
+): asserts head is Draft {
+  if (
+    ws.editToken ||
+    pending ||
+    journal?.editToken ||
+    !head ||
+    head.draftId !== ws.draft.draftId ||
+    head.lock.digest !== ws.mod.lock.digest ||
+    ws.version !== numberOf(head, journal) ||
+    head.revision !== ws.draft.revision
+  )
+    throw Error("原角色已变化或正在编辑，请重新打开后再预览。");
+}
+
+// The dialog never supplies character data. Rebuild the result from the
+// persisted head under a single transaction before inserting the new ID.
+export async function createMigration(
+  ws: Workspace,
+  lock: Lock,
+  status: "ready" | "repair",
+): Promise<Workspace> {
+  const lost = "目标规则包已移除或内容改变，请重新打开预览。";
+  const data = await db.packages.get(lock.digest);
+  if (!data || !isUpgrade(ws.mod.lock, lock)) throw Error(lost);
+  const mod = await loadMod(data);
+  if (
+    mod.lock.digest !== lock.digest ||
+    mod.lock.id !== lock.id ||
+    mod.lock.version !== lock.version
+  )
+    throw Error(lost);
+  return db.transaction(
+    "rw",
+    [...characterTables, db.catalog, db.packages, db.active],
+    async () => {
+      const id = ws.draft.draftId;
+      if ((await db.organizer.get(id))?.location === "trash")
+        throw Error("原角色已移入回收站，请先还原。");
+      const head = await db.versions.get(id);
+      checkOriginal(
+        ws,
+        head,
+        await db.drafts.get(id),
+        await db.journals.get(id),
+      );
+      const current = await db.packages.get(lock.digest);
+      if (
+        !current ||
+        current.length !== data.length ||
+        current.some((v, i) => v !== data[i]) ||
+        !(await db.catalog.get(lock.digest)) ||
+        (await db.packages.get(head.lock.digest)) === undefined
+      )
+        throw Error(lost);
+      const result = previewMigration(ws.mod, head, mod);
+      if (result.status !== status) throw Error("预览结果已变化，请重新核对。");
+      const final = status === "ready";
+      const newId = await insertCopy(result.draft, final);
+      const used = new Set((await db.organizer.toArray()).map((o) => o.alias));
+      const title =
+        Array.from(characterName(head.snapshot)).slice(0, 24).join("") +
+        " · 新版副本";
+      let alias = title,
+        copy = 1;
+      while (used.has(alias)) alias = title + " " + ++copy;
+      await db.organizer.add(
+        {
+          ...defaults,
+          alias,
+          migratedFrom: { rule: head.lock.version, version: ws.version },
+        },
+        newId,
+      );
+      await db.active.put(newId, "last");
+      return {
+        mod,
+        draft: { ...result.draft, draftId: newId },
+        version: final ? 1 : 0,
+      };
+    },
+  );
 }
 export async function beginEdit(ws: Workspace): Promise<Workspace> {
   return db.transaction("rw", characterTables, async () => {

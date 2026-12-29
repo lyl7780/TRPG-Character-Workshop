@@ -68,6 +68,8 @@ export function Warehouse({
         characterName(c.draft.snapshot),
         entry(c)?.name,
         c.draft.lock.id,
+        c.draft.lock.version,
+        c.migratedFrom?.rule,
         ...(c.tags ?? []),
       ]
         .join(" ")
@@ -174,6 +176,12 @@ export function Warehouse({
                     <small>
                       {rule?.name ?? c.draft.lock.id} · v{c.draft.lock.version}
                     </small>
+                    {c.migratedFrom && (
+                      <small>
+                        来自规则 v{c.migratedFrom.rule} · V
+                        {c.migratedFrom.version}
+                      </small>
+                    )}
                     {c.draft.subflow && (
                       <small title={callProgress(c.draft, rule)}>
                         {callProgress(c.draft, rule)}

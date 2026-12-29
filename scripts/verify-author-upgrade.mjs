@@ -202,6 +202,119 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.3" && previewVersion(version).stage === 3) {
+    // Write the source character with the preceding player, without
+    // importing any character data or opening the user's real origin.
+    await back();
+    const packages = unzipSync(
+      readFileSync("output/studio/渡口行记-角色迁移对照-" + version + ".zip"),
+    );
+    const visit = (name, route) =>
+      p.goto(new URL("/?test=" + name + "#/" + route, p.url()).href);
+    const install = async (v) => {
+      const name = "渡口行记-" + v + ".trpgmod";
+      await expect(button("导入规则包")).toBeEnabled();
+      await p.getByLabel("规则包文件").setInputFiles({
+        name,
+        mimeType: "application/zip",
+        buffer: Buffer.from(packages[name]),
+      });
+      await click("确认安装");
+      await expect(p.getByRole("dialog")).toHaveCount(0);
+    };
+    const entry = (v) =>
+      p.locator(".openSheet").filter({ hasText: "渡口行记 · v" + v });
+    const card = p.locator(".characterCard");
+    const open = "预览新版规则",
+      make = "创建新版副本",
+      yes = "确认并返回";
+    async function record(v) {
+      await entry(v)
+        .locator("..")
+        .getByRole("button", { name: "备份角色" })
+        .click();
+      const bytes = await download("完整备份（含规则包）");
+      assert.deepEqual(
+        bytes["mods/base.trpgmod"],
+        packages["渡口行记-" + v + ".trpgmod"],
+      );
+      const read = (path) => JSON.parse(strFromU8(bytes[path + ".json"]));
+      const { characterId, version } = read("manifest");
+      assert.equal(version, 1);
+      return {
+        characterId,
+        role: read("character"),
+        lock: read("dependencies"),
+        summary: read("snapshot/summary"),
+        flow: read("state/flow"),
+      };
+    }
+    const before = "1.0.0",
+      after = "1.3.0";
+    await visit("write", "rules");
+    await install(before);
+    await click("开始车卡");
+    await p.getByRole("textbox", { name: "姓名" }).fill("青屿");
+    await click("打开子流程 · 行前准备");
+    await p.getByRole("textbox", { name: /旅途代号/ }).fill("青鹭");
+    await click("下一步", "打开子流程 · 沿途交流");
+    for (const title of ["海湾语", "河谷语", "沙原语"])
+      await p.getByRole("button", { name: new RegExp("^" + title) }).click();
+    await click(yes, "下一步");
+    await p.getByLabel("给传译分配点数").fill("2");
+    await p.getByLabel("给向导分配点数").fill("1");
+    await click(yes, "下一步", "保存角色");
+    await expect(card).toContainText(/传译\s*8/);
+    await click("返回工作区", "角色仓库");
+    const source = await record(before);
+    await click("规则库");
+    await install(after);
+    await click("角色仓库");
+    await entry(before).click();
+    await expect(card).toContainText(/向导\s*5/);
+    await expect(button(open)).toHaveCount(0);
+    await serve(version);
+    await visit("preview", "characters");
+    await entry(before).click();
+    await click(open);
+    await expect(button(make)).toBeEnabled();
+    await click("取消", "返回工作区", "角色仓库");
+    await expect(p.locator(".openSheet")).toHaveCount(1);
+    assert.deepEqual(await record(before), source);
+    await entry(before).click();
+    await click(open, make);
+    await expect(card).toContainText(/传译\s*10/);
+    await expect(card).toContainText(/向导\s*7/);
+    await click("返回工作区", "角色仓库");
+    const copy = await record(after);
+    assert.notEqual(copy.characterId, source.characterId);
+    assert.deepEqual(
+      copy.role.purchases.map((r) => r.charges[0].delta),
+      [2, 1],
+    );
+    assert.deepEqual(copy.role.ledger, source.role.ledger);
+    assert.deepEqual(copy.role.picks, source.role.picks);
+    await serve(previous);
+    await visit("reopen", "characters");
+    await expect(p.locator(".openSheet")).toHaveCount(2);
+    for (const [v, payload] of [
+      [before, source],
+      [after, copy],
+    ]) {
+      assert.deepEqual(await record(v), payload);
+      await entry(v).click();
+      await expect(card).toContainText(v === before ? /传译\s*8/ : /传译\s*10/);
+      await expect(card).toContainText(
+        v === before ? "剩余 0 / 6" : "剩余 3 / 6",
+      );
+      await click("返回工作区", "角色仓库");
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      channel,
+      "旧版从空白角色完成两层子流程，新版取消迁移后与原档一致，创建独立副本后回旧版核对两份存档和原包通过",
+    );
+  }
   if (checkForward) {
     await back();
     await serve(version);

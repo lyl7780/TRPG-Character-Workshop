@@ -385,7 +385,11 @@ def verify_crossing(path, choice=None):
     """Check the value tree, widget appearances and multilingual selection order."""
     doc = PdfReader(path)
     assert len(doc.pages) == 1 and not doc.attachments
-    assert '渡口行记' in doc.pages[0].extract_text()
+    text = doc.pages[0].extract_text()
+    rate = 1 if choice == 'migrated' or 'crossing-rates' in str(path) else 2
+    assert '渡口行记' in text and f'同时花费 {rate} 工时' in text
+    if rate == 1:
+        assert '每 5 点传译会为向导增加 1 点' in text
     fields = doc.get_fields()
     keep = choice == 'keep'
     values = dict.fromkeys(['traveller', 'note', 'languages', 'interpret', 'guide'], '')
@@ -396,6 +400,11 @@ def verify_crossing(path, choice=None):
     for pool, amount in [('study', '3'), ('hours', '6')]:
         for metric in ['budget', 'paid', 'remaining']:
             values[pool+'_'+metric] = ('0' if metric == 'remaining' else amount) if choice else ''
+    if choice == 'repaired' or 'crossing-port' in str(path):
+        assert '目的港' in text
+        values.update(port='星湾' if choice else '')
+    if choice == 'migrated':
+        values.update(interpret='10', guide='7', hours_paid='3', hours_remaining='3')
     flags = ['coast', 'ridge', 'river', 'sand', 'reed']
     checked = {'coast', 'river', 'ridge' if keep else 'sand'} if choice else set()
     for key in flags:
@@ -422,8 +431,16 @@ def verify_crossing(path, choice=None):
 
 
 verify_crossing('examples/cases/crossing.pdf')
+verify_crossing('examples/cases/crossing-port.pdf')
+verify_crossing('examples/cases/crossing-rates.pdf')
 cancel = Path('output/studio/crossing-cancel.pdf')
 keep = Path('output/studio/crossing-keep.pdf')
 if cancel.exists() or keep.exists():
     verify_crossing(cancel, 'cancel')
     verify_crossing(keep, 'keep')
+
+migrated = Path('output/studio/crossing-migration.pdf')
+repaired = Path('output/studio/crossing-repair.pdf')
+if migrated.exists() or repaired.exists():
+    verify_crossing(migrated, 'migrated')
+    verify_crossing(repaired, 'repaired')

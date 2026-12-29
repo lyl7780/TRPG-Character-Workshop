@@ -1,3 +1,4 @@
+import { filePart } from "./fileName";
 import { characterName, numericRows } from "./data";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
@@ -819,7 +820,9 @@ export function Workshop({
                 </>
               ) : (
                 <>
-                  <p>安装到本机规则库。已有角色将继续使用原版本。</p>
+                  <p>
+                    安装到本机规则库。已有角色将继续使用原版本。安装同一规则的更高版本后，可在原角色的成卡页预览变化。
+                  </p>
                   <button
                     className="primary"
                     disabled={busy}
@@ -960,9 +963,21 @@ export function Workshop({
                           )
                         )
                           return;
+                        const { draft, version, final } = panel.card;
+                        const distinguish = entries.some(
+                          (r) =>
+                            r.id === draft.lock.id &&
+                            r.digest !== draft.lock.digest,
+                        );
+                        const suffix = distinguish
+                          ? "-v" +
+                            filePart(draft.lock.version) +
+                            "-" +
+                            (final ? "V" + version : "草稿")
+                          : "";
                         saveFile(
-                          await backup(panel.card.draft.draftId, full),
-                          nameOf(panel.card.draft),
+                          await backup(draft.draftId, full),
+                          (filePart(nameOf(draft)) || "角色") + suffix,
                         );
                         setPanel(undefined);
                       })

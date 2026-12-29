@@ -31,6 +31,7 @@ import { type Workspace, revisions } from "./storage";
 import { changes, type Revision } from "./revisions";
 import "./character.css";
 import { ExportDialog } from "./ExportDialog";
+import { MigrationButton, useInstalledVersions } from "./MigrationDialog";
 
 // The stored edit token survives reload. The browser lock only lives as long
 // as this editor is open, so another tab can still inspect the formal head.
@@ -207,6 +208,7 @@ type Props = {
   disabled: boolean;
   back: () => void;
   edit: () => void;
+  migrated: (ws: Workspace) => void;
   restore: (n: number) => void;
   readOnly?: boolean;
 };
@@ -215,10 +217,12 @@ export function Character({
   disabled,
   back,
   edit,
+  migrated,
   restore,
   readOnly,
 }: Props) {
   const { mod: m, draft: original, version } = ws;
+  const versions = useInstalledVersions(m.lock.id);
   const route = original.snapshot.route;
   const d = visibleDraft(m, original);
   const [exporting, setExporting] = useState(false);
@@ -321,7 +325,13 @@ export function Character({
           </button>
         )}
       </div>
-      {exporting && <ExportDialog ws={ws} close={() => setExporting(false)} />}
+      {exporting && (
+        <ExportDialog
+          ws={ws}
+          includeRuleVersion={versions.length > 1}
+          close={() => setExporting(false)}
+        />
+      )}
       {readOnly && (
         <p role="status">
           {navigator.locks
@@ -338,10 +348,20 @@ export function Character({
           {!nameSection && <h1>{name}</h1>}
           <span>正式版 V{version}</span>
         </div>
-        <small>
-          {subtitle !== undefined && subtitle !== "" && subtitle + " · "}规则 v
-          {m.lock.version}
-        </small>
+        <div className="roleRule">
+          <small>
+            {subtitle !== undefined && subtitle !== "" && subtitle + " · "}规则
+            v{m.lock.version}
+          </small>
+          {!readOnly && (
+            <MigrationButton
+              ws={ws}
+              versions={versions}
+              disabled={disabled}
+              done={migrated}
+            />
+          )}
+        </div>
       </article>
       <div className={"roleTabs" + (card ? " withCard" : "")} ref={tabs}>
         {[...(card ? ["角色卡"] : []), "角色总览", "角色资料", "版本历史"].map(

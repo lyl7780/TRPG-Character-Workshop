@@ -30,9 +30,11 @@ type Result = { options: ExportOptions; report?: Report; error?: string };
 
 export function ExportDialog({
   ws,
+  includeRuleVersion = false,
   close,
 }: {
   ws: Workspace;
+  includeRuleVersion?: boolean;
   close: () => void;
 }) {
   const { mod, draft, version } = ws;
@@ -48,7 +50,14 @@ export function ExportDialog({
   const rows = projectFields(mod, draft, options);
   const fontFile = pdfFontFile(rows);
   const wide = fontFile === "form-wide.ttf";
-  const filename = pdfFilename(mod, rows, version, draft, options.share);
+  const filename = pdfFilename(
+    mod,
+    rows,
+    version,
+    draft,
+    options.share,
+    includeRuleVersion,
+  );
   const count = rows.filter((r) => r.included).length;
   // A change invalidates both the download and preview before the next effect runs.
   const current = result?.options === options ? result : undefined;

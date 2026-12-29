@@ -277,6 +277,16 @@ it("respects hidden, adjusted and unmapped names in PDF filenames", () => {
   const file = (opts = preset(m)) =>
     pdfFilename(m, projectFields(m, draft, opts), 1, draft, opts.share);
   expect(file()).toBe("林澈-星灯档案-V1.pdf");
+  expect(
+    pdfFilename(m, projectFields(m, draft, preset(m)), 1, draft, false, true),
+  ).toBe("林澈-星灯档案-v1.0.0-V1.pdf");
+  const hidden = projectFields(m, draft, {
+    ...preset(m),
+    excluded: new Set(["Hero.Name"]),
+  });
+  expect(pdfFilename(m, hidden, 1, draft, false, true)).toBe(
+    "角色卡-分享-V1.pdf",
+  );
   expect(file({ ...preset(m), excluded: new Set(["Hero.Name"]) })).toBe(
     "角色卡-分享-V1.pdf",
   );

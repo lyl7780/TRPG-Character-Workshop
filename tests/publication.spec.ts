@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { checkDescriptionUpdate } from "./practicePage";
 import {
   btn,
   panel,
@@ -137,7 +138,7 @@ test("Install from Studio without downloads, keep old finished cards and let the
   await click("角色仓库");
   await p.getByRole("button", { name: /晴川.*v1\.0\.0/ }).click();
   await expect(card).toContainText("规则 v1.0.0");
-  expect(await card.innerText()).toBe(original);
+  await checkDescriptionUpdate(p, original);
   await p.goto(editor);
   await review(p);
   const compare = dialog(p).getByLabel("对比本机版本");

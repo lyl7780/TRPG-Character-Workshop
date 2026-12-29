@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { loadMod } from "../src/loader";
 import { compile } from "../src/studio/project";
-import { practiceURL } from "./practicePage";
+import { checkDescriptionUpdate, practiceURL } from "./practicePage";
 import {
   btn,
   panel,
@@ -221,7 +221,7 @@ test("An author can start with no presets, build a new module entirely in Studio
   await download(player, "完整备份（含规则包）", oldCharacter);
   await player.getByRole("button", { name: /阿宁.*v1\.0\.0/ }).click();
   await expect(player.locator(".characterPage")).toContainText("规则 v1.0.0");
-  expect(await player.locator(".characterPage").innerText()).toBe(original);
+  await checkDescriptionUpdate(player, original);
   await btn(player, "返回工作区").click();
   await btn(player, "规则库").click();
   await player.getByLabel("搜索规则").fill("1.0.1");

@@ -175,6 +175,7 @@ export function pdfFilename(
   version: number,
   draft: Draft,
   share = false,
+  includeRuleVersion = false,
 ) {
   const source = titleField(mod);
   const mapped = rows.filter(
@@ -190,5 +191,9 @@ export function pdfFilename(
   const title = shared
     ? "角色卡-分享"
     : filePart(mod.manifest.name) || "角色卡";
-  return [name, title, "V" + version].filter(Boolean).join("-") + ".pdf";
+  // A migrated copy may share both the character name and V1 with its
+  // original. Do not disclose the rule version in a shared export.
+  const rule =
+    includeRuleVersion && !shared ? "v" + filePart(mod.lock.version) : "";
+  return [name, title, rule, "V" + version].filter(Boolean).join("-") + ".pdf";
 }

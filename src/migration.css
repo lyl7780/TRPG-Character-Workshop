@@ -1,0 +1,384 @@
+.roleRule,
+.migrationButton,
+.migrationHead,
+.migrationHead h2,
+.migrationLine,
+.migrationKept,
+.migrationFiles,
+.migrationFoot,
+.migrationFoot > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.roleRule,
+.migrationLine,
+.migrationKept,
+.migrationFiles,
+.migrationFoot,
+.migrationFoot > div {
+  flex-wrap: wrap;
+}
+.migrationButton {
+  color: var(--gold);
+  font-size: 14px;
+  background: #292931;
+  border-color: #826941;
+  padding: 5px 11px;
+  min-height: 36px;
+  gap: 6px;
+  max-width: 100%;
+}
+.migrationButton span {
+  font-size: 13px;
+  color: #f1d79c;
+}
+dialog.migrationDialog {
+  width: min(92vw, 770px);
+  padding: 0;
+  overflow: hidden;
+  max-height: 92dvh;
+  border-radius: 16px;
+  border: 1px solid #455065;
+  color: #edf2fa;
+  background: #171d27;
+  overflow-wrap: anywhere;
+}
+.migrationDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.migrationDialog::backdrop {
+  background: #090c12bf;
+  backdrop-filter: blur(4px);
+}
+.migrationDialog button {
+  gap: 7px;
+  font-size: 14px;
+  padding: 8px 14px;
+}
+.migrationDialog .icon {
+  padding: 7px;
+  min-height: 38px;
+  min-width: 38px;
+}
+.migrationHead,
+.migrationFoot {
+  justify-content: space-between;
+  padding: 17px 24px;
+  flex: none;
+  background: #1b232f;
+}
+.migrationHead {
+  border-bottom: 1px solid var(--edge);
+}
+.migrationHead h2 {
+  margin: 0;
+  font-size: 19px;
+  gap: 8px;
+}
+.migrationHead h2 svg {
+  color: var(--gold);
+}
+.migrationHead small {
+  margin-top: 3px;
+  font-size: 14px;
+}
+.migrationHead > div {
+  min-width: 0;
+  max-height: 14dvh;
+  overflow: auto;
+}
+.migrationHead > button {
+  flex: none;
+}
+.migrationBody {
+  padding: 20px 24px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.migrationChoice {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.14fr);
+  gap: 20px;
+  margin-bottom: 18px;
+}
+.migrationChoice > svg {
+  color: var(--gold);
+  margin-top: 22px;
+}
+.migrationChoice label {
+  font-size: 14px;
+  color: var(--dim);
+  margin: 0;
+  min-width: 0;
+}
+.migrationChoice b {
+  font-size: 16px;
+}
+.migrationChoice select,
+.migrationChanges input,
+.migrationQuotes input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #3c4d65;
+  background: #111721;
+  color: #eff3fa;
+  font: inherit;
+  padding: 9px 10px;
+}
+.migrationChoice select {
+  margin: 5px 0 0;
+}
+.migrationStatus {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  border: 1px solid #30554e;
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: #162e30;
+  color: #9be1cc;
+}
+.migrationStatus svg {
+  flex: none;
+  margin-top: 3px;
+}
+.migrationStatus[data-status="blocked"] {
+  color: #ffb6a3;
+  border-color: #684842;
+  background: #332729;
+}
+.migrationStatus[data-status="repair"] {
+  color: var(--gold);
+  border-color: #685638;
+  background: #332e24;
+}
+.migrationStatus small {
+  color: #d2dae5;
+  line-height: 1.6;
+  margin-top: 2px;
+}
+.migrationStatus ul {
+  padding-inline-start: 20px;
+  font-size: 14px;
+  margin: 5px 0;
+}
+.migrationKept {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+  gap: 4px 15px;
+}
+.migrationKept svg {
+  color: #88cbbf;
+  margin-right: -9px;
+}
+.migrationChanges {
+  padding: 0;
+  background: none;
+  border: 0;
+  margin: 14px 0 0;
+}
+.migrationLine {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.migrationLine h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.migrationQuotes input,
+.migrationChanges input {
+  width: min(100%, 240px);
+  font-size: 14px;
+  padding-block: 7px;
+  margin: 0;
+}
+.migrationTable {
+  background: #1b2330;
+  border: 1px solid #354356;
+  border-radius: 11px;
+  overflow: hidden;
+}
+.migrationColumns,
+.migrationRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 9px 15px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.migrationColumns {
+  background: #242e3e;
+  color: #c4cfdc;
+}
+.migrationTable h4 {
+  margin: 0;
+  padding: 8px 15px 4px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 500;
+}
+.migrationRow + .migrationRow,
+.migrationTable > div + div {
+  border-top: 1px solid #2e3949;
+}
+.migrationRow span + span {
+  color: var(--dim);
+}
+.migrationRow b {
+  color: #afdcff;
+}
+.migrationTable button {
+  margin: 10px;
+}
+.migrationQuotes {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.migrationQuotes summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.migrationQuotes small {
+  margin: 6px 0 10px;
+  line-height: 1.5;
+}
+.migrationQuotes input {
+  width: min(100%, 325px);
+  margin-bottom: 10px;
+}
+.migrationRules {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+.migrationRules summary {
+  color: #c8d5e6;
+  cursor: pointer;
+}
+.migrationRules > div {
+  border-top: 1px solid #2c394a;
+  padding: 9px 0;
+}
+.migrationRules > small,
+.migrationRules > div:first-of-type {
+  margin-top: 8px;
+}
+.migrationRules b {
+  font-size: 14px;
+}
+.migrationFiles {
+  margin-top: 19px;
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+  gap: 8px;
+}
+.migrationFiles button {
+  min-height: 37px;
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.migrationFiles small {
+  font-size: 13px;
+  flex: 1 1 196px;
+}
+.migrationFoot {
+  border-top: 1px solid var(--edge);
+  gap: 10px;
+}
+.migrationFoot small {
+  flex: 1 1 245px;
+}
+.migrationFoot > div {
+  margin-left: auto;
+  gap: 8px;
+}
+.migrationAlert {
+  padding: 12px 24px;
+  color: #ffc7b8;
+  font-size: 14px;
+  background: #34282b;
+  max-height: 15dvh;
+  overflow: auto;
+  flex: none;
+}
+@media (max-width: 590px) {
+  dialog.migrationDialog {
+    max-height: 96dvh;
+    width: 96vw;
+  }
+  .migrationHead,
+  .migrationBody,
+  .migrationFoot {
+    padding: 12px 14px;
+  }
+  .migrationChoice {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .migrationChoice > svg {
+    display: none;
+  }
+  .migrationChoice b {
+    font-size: 14px;
+  }
+  .migrationStatus {
+    padding: 10px;
+    gap: 7px;
+  }
+  .migrationStatus b {
+    font-size: 15px;
+  }
+  .migrationHead h2 {
+    font-size: 17px;
+  }
+  .migrationStatus small,
+  .migrationFoot small,
+  .migrationHead small,
+  .migrationStatus ul {
+    font-size: 13px;
+  }
+  .migrationKept {
+    gap: 6px 12px;
+  }
+  .migrationColumns,
+  .migrationRow {
+    grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+    font-size: 13px;
+    padding: 8px;
+    gap: 7px;
+  }
+  .migrationTable h4 {
+    padding-left: 8px;
+  }
+  .migrationChanges input {
+    width: 100%;
+  }
+  .migrationFiles small {
+    flex-basis: 100%;
+  }
+  .migrationFoot button {
+    padding: 8px 12px;
+  }
+  .migrationFoot small {
+    max-height: 56px;
+    overflow: auto;
+  }
+}
+@media (max-height: 440px) {
+  .migrationHead small,
+  .migrationFoot small {
+    display: none;
+  }
+  .migrationHead,
+  .migrationFoot {
+    padding-block: 6px;
+  }
+}

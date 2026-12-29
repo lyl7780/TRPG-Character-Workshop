@@ -3,9 +3,15 @@ import type { Draft } from "./engine";
 import { activeChoices } from "./choiceGroups";
 import { calculate } from "./projection";
 import { applyLookups } from "./lookup";
-import { optionsFor, selectedIds, selection, type Picks } from "./data";
+import {
+  numericLabel,
+  optionsFor,
+  selectedIds,
+  selection,
+  type Picks,
+} from "./data";
 import { fundingDependencies } from "./numberInputs";
-import { poolBounds } from "./limits";
+import { boundsText, poolBounds } from "./limits";
 import { poolPauses, releaseTargets } from "./poolActivation";
 import { usesLiveRules, account, changeCost, paidFrom } from "./settlement";
 import {
@@ -150,6 +156,37 @@ export function verifySharedPurchases(
   d: Draft,
   numericIds: Set<string>,
 ) {
+  replaySharedPurchases(m, d, numericIds);
+}
+
+export class RepriceConflict extends Error {}
+
+// Reuse the verifier's chronology only for a prospective copy. Never use
+// adjusted quotes when opening a saved character or checking a backup.
+export function repriceCopy(m: Mod, d: Draft, numericIds: Set<string>) {
+  const purchases = structuredClone(d.purchases);
+  if (!purchases) return;
+  replaySharedPurchases(m, { ...d, purchases }, numericIds, true);
+  return purchases;
+}
+
+function replaySharedPurchases(
+  m: Mod,
+  d: Draft,
+  numericIds: Set<string>,
+  reprice = false,
+) {
+  function accept(row: Purchase, quote: Parameters<typeof sameQuote>[1]) {
+    if (reprice && row.from === quote.from) {
+      row.delta = quote.delta;
+      if (quote.charges) row.charges = quote.charges;
+      else delete row.charges;
+      if (quote.budgetAtPurchase !== undefined)
+        row.budgetAtPurchase = quote.budgetAtPurchase;
+      else delete row.budgetAtPurchase;
+    }
+    return sameQuote(row, quote);
+  }
   const fail = (): never => {
     throw Error("SAVE_PURCHASE_INVALID");
   };
@@ -248,12 +285,42 @@ export function verifySharedPurchases(
       !eligible(m, pool, target)
     )
       return fail();
+    function rejectQuote(error: unknown): never {
+      if (!reprice || !pool) return fail();
+      const message = error instanceof Error ? error.message : "";
+      const explanation =
+        message === "ALLOCATION_LIMIT"
+          ? boundsText(
+              m,
+              pool,
+              poolBounds(m, pool, activeChoices(m, funds))(target),
+            ) || "超出新版分配上限"
+          : message === "POOL_INSUFFICIENT"
+            ? "本笔所需点数超出当时的可用余额"
+            : /[\u4e00-\u9fff]/.test(message)
+              ? message
+              : "无法沿用原来的扣费或退款";
+      throw new RepriceConflict(
+        "按原顺序核对到第 " +
+          (index + 1) +
+          " 笔时，" +
+          pool.label +
+          " · " +
+          numericLabel(m, target) +
+          "（" +
+          from +
+          " → " +
+          to +
+          "）不符合新版规则。" +
+          explanation,
+      );
+    }
     if (entry.release) {
       let expected: ReturnType<typeof quoteRelease>;
       try {
         expected = quoteRelease(m, funds, pool);
-      } catch {
-        return fail();
+      } catch (e) {
+        return rejectQuote(e);
       }
       for (const [offset, quote] of expected.entries()) {
         const row = purchases[index + offset];
@@ -265,7 +332,7 @@ export function verifySharedPurchases(
           row.target !== quote.target ||
           row.to !== 0 ||
           row.sourceAttempt !== undefined ||
-          !sameQuote(row, quote)
+          !accept(row, quote)
         )
           return fail();
       }
@@ -294,10 +361,10 @@ export function verifySharedPurchases(
           values: calculate(m, activeChoices(m, funds)).values,
         };
       quote = quotePurchase(m, funds, pool, target, to);
-    } catch {
-      return fail();
+    } catch (e) {
+      return rejectQuote(e);
     }
-    if (!sameQuote(entry, quote)) fail();
+    if (!accept(entry, quote)) fail();
     setRanks(m.rules, funds, pool.id, target, to);
     if (upstream.has(pool.id)) delete funds.snapshot;
     prior = revision;

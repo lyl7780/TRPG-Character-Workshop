@@ -1,4 +1,5 @@
-"""Regenerate the original language and training sheet for exercise 10."""
+"""Generate exercise 10 or its migration variants with --variant port / rates."""
+from argparse import ArgumentParser
 from math import sin
 from pathlib import Path
 
@@ -7,10 +8,14 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
+parser = ArgumentParser()
+parser.add_argument('--variant', choices=['base', 'port', 'rates'], default='base')
+variant = parser.parse_args().variant
+name = 'crossing' + ('' if variant == 'base' else '-' + variant)
 root = Path(__file__).resolve().parents[2]
 face = TTFont('TCW', str(root / 'public/form.ttf'))
 pdfmetrics.registerFont(face)
-c = Canvas(str(Path(__file__).with_suffix('.pdf')), pagesize=(595, 842), invariant=True)
+c = Canvas(str(Path(__file__).with_name(name + '.pdf')), pagesize=(595, 842), invariant=True)
 c.setAuthor('TRPG 车卡工坊')
 c.setTitle('渡口行记 · 随行记录')
 ink, muted, line, rust = map(HexColor, ['#152F49', '#425976', '#93ADBD', '#98411E'])
@@ -94,9 +99,14 @@ label(38, 763, '渡口行记', 32, white)
 label(40, 731, '随行记录    /    语言与研习', 12, sand)
 
 section(670, '01', '旅人档案')
-for x, key, title, length in [(40, 'traveller', '姓名', 50), (306, 'note', '旅途代号', 40)]:
+identity = [('traveller', '姓名', 50), ('note', '旅途代号', 40)]
+if variant == 'port':
+    identity.append(('port', '目的港', 50))
+width = 249 if len(identity) == 2 else 161
+for i, (key, title, length) in enumerate(identity):
+    x = 40+i*(width+(17 if len(identity) == 2 else 16))
     label(x, 642, title, 11, muted)
-    field(key, x, 601, 249, 33, length)
+    field(key, x, 601, width, 33, length)
 section(563, '02', '通行语言')
 label(40, 537, '已选语言', 11, muted)
 field('languages', 40, 495, 515, 33, 100)
@@ -121,8 +131,11 @@ for y, pool, title in [(201, 'study', '研习点'), (153, 'hours', '工时')]:
     for i, metric in enumerate(['budget', 'paid', 'remaining']):
         field(pool+'_'+metric, 158+133*i, y, 118, 32)
 rule(40, 131, 555)
-label(40, 103, '每投入 1 点研习点，同时花费 2 工时。', 11, muted)
-label(40, 81, '再次进入行前准备时，已确认的语言和研习记录会保留。', 11, muted)
+rate = 1 if variant == 'rates' else 2
+label(40, 103, f'每投入 1 点研习点，同时花费 {rate} 工时。', 11, muted)
+hint = ('每 5 点传译会为向导增加 1 点。' if variant == 'rates' else
+        '再次进入行前准备时，已确认的语言和研习记录会保留。')
+label(40, 81, hint, 11, muted)
 rule(40, 61, 555)
 label(40, 31, 'TRPG 车卡工坊    /    渡口行记', 10, muted)
 label(504, 31, '01   /   01', 10, rust, 'Helvetica-Bold')
