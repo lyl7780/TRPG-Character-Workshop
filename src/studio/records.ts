@@ -116,6 +116,12 @@ export function tableUses(d: Definition, table: Table) {
     ...fields,
     ...refs,
     ...pools,
+    ...(table.kind === "numbers" &&
+    d.rules.growth?.targets.some((t) =>
+      table.rows.some((r) => r.id === t.record),
+    )
+      ? ["角色成长 · " + d.rules.growth.label]
+      : []),
     ...cardUses(d, { kind: "table", id: table.id }),
   ];
 }
@@ -155,6 +161,8 @@ export function rowUses(d: Definition, table: Table, row: Row) {
   }
   uses.push(...cardUses(d, { kind: "option", table: table.id, id }));
   if (numeric) uses.push(...cardUses(d, { kind: "record", id }));
+  if (numeric && d.rules.growth?.targets.some((t) => t.record === id))
+    uses.push("角色成长 · " + d.rules.growth.label);
   for (const t of d.tables.collections!)
     for (const c of t.columns) {
       if (c.table !== table.id) continue;

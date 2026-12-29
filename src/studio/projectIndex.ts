@@ -452,6 +452,19 @@ export function projectIndex(
     for (const c of pool.jointCosts ?? [])
       link(key, poolKey(c.pool), "联合扣费");
   }
+  if (d.rules.growth) {
+    const plan = d.rules.growth;
+    add(
+      "growth",
+      "角色成长",
+      plan.label,
+      "growth",
+      ruleWhere("growth"),
+      "每次可用 " + plan.budget + " 点",
+      "项目 单价 累计上限 角色成长",
+    );
+    for (const t of plan.targets) link("growth", num(t.record), "成长项目");
+  }
   for (const [index, e] of d.rules.effects.entries()) {
     const key = effectKey(e, index);
     const source = record(e.field ?? d.rules.choice, e.source);

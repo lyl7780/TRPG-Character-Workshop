@@ -156,7 +156,8 @@ export function Warehouse({
               : c.final
                 ? "正式版 V" + c.version
                 : c.version
-                  ? "编辑中 · V" + c.version
+                  ? (c.draft.growthDraft ? "成长中 · V" : "编辑中 · V") +
+                    c.version
                   : "草稿";
             const art =
               artwork[

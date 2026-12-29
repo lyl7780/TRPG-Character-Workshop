@@ -51,6 +51,7 @@ export function expandRules(
     pool,
     ...(!pools.length ? { inactivePool: true } : {}),
     ...(pools.length > 1 ? { extraPools: pools.slice(1) } : {}),
+    ...(raw.growth ? { growth: raw.growth } : {}),
     effects: raw.effects,
     ...(raw.modifiers ? { modifiers: raw.modifiers } : {}),
     validation: { ...raw.validation, spendAll },
@@ -81,6 +82,7 @@ export function encodePart(d: Definition, part: keyof Definition) {
           }
         : {}),
     })),
+    ...(r.growth ? { growth: r.growth } : {}),
     effects: r.effects,
     modifiers: r.modifiers,
     validation: {

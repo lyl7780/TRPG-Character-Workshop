@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate";
+import { growthProblem } from "./growth";
 import { subflowIssues } from "./subflows";
 import {
   rollRules,
@@ -56,6 +57,8 @@ export function validate(d: Definition) {
       seen.add(item);
     });
   }
+  const issue = growthProblem(d);
+  if (issue) throw Error("MOD_REF " + m.files.rules + "#/growth · " + issue);
   const callIssue = subflowIssues(d)[0];
   if (callIssue)
     throw Error(

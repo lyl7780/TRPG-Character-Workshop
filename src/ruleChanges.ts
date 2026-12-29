@@ -231,6 +231,10 @@ function definitionParts(m: Mod) {
     "点数池",
     poolRules(rules).map((p) => item(p.id, p.label, p)),
   );
+  group(
+    "角色成长",
+    rules.growth ? [item("growth", rules.growth.label, rules.growth)] : [],
+  );
   group("计算与条件", [
     item("validation", "成卡校验标识", rules.validation.id),
     ...(!tables.collections

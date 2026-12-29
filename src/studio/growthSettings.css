@@ -1,0 +1,75 @@
+.growthSettings {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.growthSettings .growthFields,
+.growthTarget {
+  display: grid;
+  gap: 9px;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.growthSettings .growthTarget {
+  grid-template-columns: minmax(0, 1.6fr) minmax(65px, 0.75fr) minmax(
+      82px,
+      0.9fr
+    );
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+.growthSettings .growthTarget label,
+.growthSettings .growthFields label {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.growthSettings .growthTarget label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.growthSettings .growthTarget label:first-child:last-child {
+  grid-column: 1/-1;
+}
+.growthSettings .growthTarget input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.growthSettings .growthFields input,
+.growthSettings .growthTarget input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+.growthTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.growthTools input[type="search"] {
+  flex: 1 1 170px;
+  min-width: 0;
+  margin: 0;
+}
+.growthTools button[aria-pressed="true"] {
+  border-color: #dab571;
+  color: var(--gold);
+}
+.growthSettings > .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 460px) {
+  .growthSettings .growthTarget {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .growthSettings .growthTarget label:first-child {
+    grid-column: 1/-1;
+  }
+}

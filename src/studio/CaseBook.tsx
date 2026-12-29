@@ -865,4 +865,9 @@ const actionLabels = {
   exit: "切换步骤",
   "check.return": "返回调整",
   "edit.jump": "跳转",
+  "growth.set": "分配成长点数",
+  "growth.session": "记录成长场次",
+  "growth.allocate": "补充分配",
+  "growth.reset": "撤回补分",
+  "growth.commit": "确认成长",
 };

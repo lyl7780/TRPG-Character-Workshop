@@ -37,7 +37,11 @@ type Group = { steps: Step[]; limit: number };
 
 // The graph orders calculations only. Both the visible table and the saved
 // snapshot retain declaration order, including when a later row is read.
-export function modifierPlan(d: Definition, rows = numericRows(d)) {
+export function modifierPlan(
+  d: Definition,
+  rows = numericRows(d),
+  earned?: ReadonlyMap<string, number>,
+) {
   const result = new Map<string, Group>();
   const records = new Map(rows.map((s) => [s.id, s]));
   const byTarget = new Map<string, Modifier[]>();
@@ -67,7 +71,11 @@ export function modifierPlan(d: Definition, rows = numericRows(d)) {
   function directLimit(id: string) {
     // A conservative absolute bound stays valid for every option, die and
     // purchase, even when their individual maxima cannot occur together.
-    let limit = records.get(id)!.base;
+    // Growth is independent of creation pools. A configured cap can be
+    // checked when loading the MOD. An uncapped record is checked using
+    // the actual accumulated amount on each projection.
+    const growth = d.rules.growth?.targets.find((t) => t.record === id);
+    let limit = records.get(id)!.base + (growth?.limit ?? earned?.get(id) ?? 0);
     for (const e of d.rules.effects)
       if (e.target === id) limit += Math.abs(e.add);
     for (const r of rolls) limit += contributionRange(r, id)?.max ?? 0;

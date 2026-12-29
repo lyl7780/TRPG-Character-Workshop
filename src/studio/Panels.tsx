@@ -1,5 +1,6 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 export { Data } from "./RuleData";
+import { GrowthSettings } from "./GrowthSettings";
 import { Requirements } from "./CharacterCondition";
 import { effectKey } from "./projectIndex";
 import { Modifiers } from "./Modifiers";
@@ -192,6 +193,7 @@ export function Rules({ p, change }: Props) {
     <div className="studioForm">
       <h2>计算与条件</h2>
       <Requirements p={p} change={change} />
+      <GrowthSettings p={p} change={change} />
       <p>掷骰与点数池也可在页面组件中直接编辑，两处共用同一份设置。</p>
       {rollRules(r).map((rule) => (
         <div
@@ -242,7 +244,7 @@ export function Rules({ p, change }: Props) {
       </div>
       <p>
         数值总和 = 基础值 + 各池取得的等级或点数 + 选项加值 + 绑定骰点 +
-        已触发的条件加值
+        已触发的条件加值{r.growth && " + 累计成长"}
       </p>
       {r.effects.map((e, i) => (
         <div

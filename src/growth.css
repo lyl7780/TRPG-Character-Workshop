@@ -1,0 +1,384 @@
+.growthPage {
+  overflow-wrap: anywhere;
+  color: #edf2f9;
+  min-width: 0;
+}
+.growthPage h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.growthPage h1 {
+  font-size: 32px;
+  line-height: 1.25;
+  margin: 6px 0 2px;
+}
+.growthPage section {
+  min-width: 0;
+  margin: 0;
+  padding: 22px 24px;
+}
+.growthPage .growthNav,
+.growthBanner,
+.growthBanner small,
+.growthFunds > div,
+.growthTitle,
+.growthSearch,
+.growthItem,
+.growthScores,
+.growthDiff > div,
+.growthReceipt > div,
+.growthActions,
+.growthDiff b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.growthPage .growthNav,
+.growthItem,
+.growthFunds > div,
+.growthTitle,
+.growthReceipt > div,
+.growthDiff > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.growthPage .growthNav {
+  margin: 24px 0 16px;
+}
+.growthPage .growthNav small {
+  color: var(--dim);
+  font-size: 14px;
+}
+.growthPage .growthBanner {
+  gap: 26px;
+  justify-content: space-between;
+  border: 1px solid #41536d;
+  background: linear-gradient(120deg, #1c3044, #1c2535 60%);
+  border-radius: 15px;
+  padding: 24px 28px;
+}
+.growthBanner > div {
+  min-width: 0;
+}
+.growthBanner small {
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 14px;
+  gap: 7px;
+}
+.growthBanner p {
+  font-size: 14px;
+  color: var(--dim);
+  margin: 6px 0 0;
+}
+.growthFunds {
+  flex: 0 1 365px;
+  min-width: 0;
+}
+.growthFunds > div {
+  align-items: baseline;
+}
+.growthFunds strong {
+  font-size: 27px;
+  color: var(--gold);
+}
+.growthFunds progress {
+  appearance: none;
+  border: 0;
+  height: 7px;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  display: block;
+  margin: 7px 0 9px;
+}
+.growthFunds progress::-webkit-progress-bar {
+  background: #0e1622;
+}
+.growthFunds progress::-webkit-progress-value {
+  background: var(--gold);
+  border-radius: 8px;
+}
+.growthFunds small {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
+.growthLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(310px, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin: 18px 0 32px;
+}
+.growthTitle span,
+.growthScores {
+  font-size: 14px;
+  color: var(--dim);
+}
+.growthTitle {
+  margin-bottom: 14px;
+}
+.growthSearch {
+  margin: 8px 0 16px;
+}
+.growthSearch input {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 9px;
+}
+.growthSearch button {
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.growthSearch button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #9b804b;
+}
+.growthItem {
+  border-top: 1px solid var(--edge);
+  padding: 17px 0;
+  gap: 13px;
+}
+.growthItem:last-child {
+  padding-bottom: 0;
+}
+.growthItem > div {
+  min-width: 0;
+}
+.growthItem > div:first-child {
+  flex: 1 1 155px;
+}
+.growthItem small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.growthItem .pointsInput + small {
+  text-align: end;
+  margin-top: 7px;
+}
+.growthScores {
+  margin: 4px 0;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 16px;
+}
+.growthScores strong {
+  font-size: 21px;
+  color: #d7e7fc;
+}
+.growthScores em {
+  color: #98e3cb;
+  font-size: 13px;
+  font-style: normal;
+}
+.growthItem[data-selected="true"] .growthScores strong {
+  color: var(--gold);
+}
+.growthExtras {
+  margin-top: 20px;
+  border-top: 1px solid var(--edge);
+  padding-top: 20px;
+}
+.growthExtras > p,
+.growthLocked small {
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.growthExtras .allocation {
+  min-width: 0;
+  margin: 14px 0 0;
+}
+.growthLocked,
+.growthReset {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 12px 0;
+}
+.growthLocked small {
+  flex: 1 1 230px;
+}
+.growthLocked button,
+.growthReset button {
+  font-size: 14px;
+  padding: 7px 12px;
+}
+.growthReview {
+  position: sticky;
+  top: 10px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.growthPage .growthReview label {
+  margin: 18px 0 10px;
+  display: block;
+  font-size: 14px;
+}
+.growthReview label input {
+  margin: 6px 0 0;
+  width: 100%;
+  min-width: 0;
+}
+.growthReview p,
+.growthReview > small {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--dim);
+}
+.growthReceipt,
+.growthDiff {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.growthReceipt > div,
+.growthDiff > div {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.growthReceipt > div b {
+  font-weight: 600;
+  color: var(--gold);
+}
+.growthDiff b {
+  gap: 6px;
+  color: #b6dfef;
+  flex-wrap: wrap;
+}
+.growthReview ul {
+  padding: 12px 14px 12px 28px;
+  background: #392728;
+  color: #ffc1a7;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.growthCard {
+  margin: 15px 0 10px;
+}
+.growthCard .cardReaderButton {
+  width: 100%;
+  justify-content: center;
+  min-width: 0;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.growthActions {
+  flex-wrap: wrap;
+  margin: 17px 0 11px;
+  gap: 7px;
+}
+.growthActions button {
+  flex: 1 0 auto;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.growthLog {
+  margin: 16px 0 0;
+  font-size: 14px;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.growthLog summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.growthLog > div {
+  margin: 10px 0;
+  border-left: 2px solid #596679;
+  padding: 5px 12px;
+  overflow-wrap: anywhere;
+}
+.growthLog small,
+.growthLog span {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+}
+dialog.growthTrial {
+  color: #edf2fa;
+  background: #111722;
+  border: 1px solid #465269;
+  border-radius: 16px;
+  max-height: 92dvh;
+  width: min(96vw, 1150px);
+  padding: 12px 22px;
+  overflow: auto;
+}
+.growthTrial::backdrop {
+  background: #0a0d13c0;
+}
+.growthTrial .growthNav {
+  margin-top: 8px;
+}
+.growthTrial .growthLayout {
+  margin-bottom: 10px;
+}
+@media (max-width: 890px) {
+  .growthLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+    margin-top: 13px;
+  }
+  .growthReview {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 640px) {
+  .growthPage .growthNav {
+    margin: 15px 0 12px;
+  }
+  .growthPage .growthNav button {
+    font-size: 14px;
+    padding: 8px;
+  }
+  .growthPage .growthNav small {
+    font-size: 13px;
+  }
+  .growthPage section,
+  .growthPage .growthBanner {
+    padding: 15px;
+  }
+  .growthPage .growthBanner {
+    display: block;
+  }
+  .growthPage h1 {
+    font-size: 25px;
+  }
+  .growthFunds {
+    margin-top: 12px;
+    border-top: 1px solid #3d4c63;
+    padding-top: 7px;
+  }
+  .growthPage .pointsInput + small {
+    text-align: start;
+  }
+  .growthScores strong {
+    font-size: 19px;
+  }
+  .growthSearch > svg {
+    display: none;
+  }
+  .growthPage .pointsInput > div {
+    gap: 4px;
+  }
+  .growthPage .pointsInput button {
+    min-width: 0;
+    padding: 5px 6px;
+  }
+  .growthPage .pointsInput button.icon {
+    width: 32px;
+  }
+  .growthPage .pointsInput input[type="number"] {
+    width: 55px;
+  }
+  dialog.growthTrial {
+    padding: 8px;
+  }
+}

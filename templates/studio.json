@@ -4168,5 +4168,161 @@
         }
       ]
     }
+  },
+  "growth": {
+    "name": "角色成长与补分",
+    "description": "先分完 6 点研习，再试算一次成长。把领悟提高 1 点，会新增 2 点研习预算。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "required": true,
+        "limit": 60
+      }
+    ],
+    "tables": [
+      {
+        "id": "traits",
+        "name": "素质",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "insight",
+            "name": "领悟",
+            "base": 3,
+            "description": "每点领悟提供 2 点研习预算。"
+          }
+        ]
+      },
+      {
+        "id": "training",
+        "name": "技能",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "survey",
+            "name": "测绘",
+            "base": 1,
+            "description": "研习时投入点数，也可以用阅历直接提升。"
+          },
+          {
+            "id": "observe",
+            "name": "观察",
+            "base": 2,
+            "description": "可以投入研习点。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [
+        {
+          "id": "study",
+          "label": "研习点",
+          "budget": 0,
+          "budgetRecords": [
+            {
+              "record": "insight",
+              "multiplier": 2
+            }
+          ],
+          "table": "training",
+          "spendAll": true
+        }
+      ],
+      "effects": [],
+      "validation": {
+        "id": "required"
+      },
+      "growth": {
+        "label": "阅历",
+        "budget": 2,
+        "targets": [
+          {
+            "record": "insight",
+            "cost": 2,
+            "limit": 4
+          },
+          {
+            "record": "survey",
+            "cost": 1,
+            "limit": 8
+          }
+        ]
+      }
+    },
+    "pages": [
+      {
+        "id": "register",
+        "title": "登记与研习",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "pool",
+            "bind": "study"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对研习",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "foundation",
+          "title": "素质与预算",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "record",
+              "source": "insight"
+            },
+            {
+              "kind": "pool",
+              "source": "study"
+            }
+          ]
+        },
+        {
+          "id": "skills",
+          "title": "研习结果",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "table",
+              "source": "training"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

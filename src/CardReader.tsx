@@ -20,6 +20,7 @@ import "./cardReader.css";
 
 type Props = Omit<ComponentProps<typeof CharacterCard>, "design"> & {
   preview?: boolean;
+  growth?: boolean;
   phone?: boolean;
   live?: boolean;
   disabled?: boolean;
@@ -52,7 +53,11 @@ function readIndex(sections: VisibleSection[]) {
 
 export function CardReader(props: Props) {
   const [open, show] = useState(false);
-  const title = props.preview ? "放大预览" : "展开角色卡";
+  const title = props.growth
+    ? "预览成长后角色卡"
+    : props.preview
+      ? "放大预览"
+      : "展开角色卡";
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
@@ -90,6 +95,7 @@ function Reader({
   sources,
   nameSection,
   preview,
+  growth,
   phone,
   live,
   close,
@@ -156,11 +162,13 @@ function Reader({
     <dialog
       ref={modal}
       className="cardReader"
-      aria-label={preview ? "成卡大图预览" : "角色卡阅读"}
+      aria-label={
+        growth ? "成长后角色卡" : preview ? "成卡大图预览" : "角色卡阅读"
+      }
       onClose={close}
     >
       <header>
-        <b>{preview ? "成卡预览" : "角色卡"}</b>
+        <b>{growth ? "成长预览" : preview ? "成卡预览" : "角色卡"}</b>
         <small className="readerSize">
           {size}
           {preview && (live ? " · 试跑结果" : " · 示例值")}

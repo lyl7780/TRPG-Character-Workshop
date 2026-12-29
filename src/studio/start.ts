@@ -119,6 +119,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (!pairsAllowed(d)) d.manifest.specVersion = "0.2.15";
   if (!decksAllowed(d)) d.manifest.specVersion = minimumDeckSpec(d);
   if (d.flows.subflows) d.manifest.specVersion = "0.2.23";
+  if (d.rules.growth) d.manifest.specVersion = "0.2.24";
   p.layout = arrange(d);
   return p;
 }

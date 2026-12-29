@@ -8,7 +8,16 @@ import {
   selectedValue,
   type Picks,
 } from "./data";
+import { planTopUp, replayTopUps } from "./growthFunding";
+import {
+  type GrowthAction,
+  applyGrowth,
+  stageGrowth,
+  verifyGrowth,
+} from "./growth";
 import type {
+  Advancement,
+  GrowthDraft,
   Mod,
   Lock,
   Purchase,
@@ -85,6 +94,7 @@ export type Action =
   | { action: "choice.clear"; payload: { target: string; pausedOnly?: true } }
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
+  | GrowthAction
   | DeckAction
   | CallAction
   | { action: "edit.jump"; payload: { target: string } }
@@ -109,6 +119,8 @@ export type Draft = Accounts &
     node: string;
     path: string[];
     rolls: RollRecord[];
+    advances?: Advancement[];
+    growthDraft?: GrowthDraft;
     purchases?: Purchase[];
     choiceChanges?: ChoiceChange[];
     subflow?: CallStack;
@@ -631,6 +643,8 @@ export function verifyDraft(m: Mod, d: Draft) {
     }
     counts.set(item.id, attempts + 1);
   }
+  verifyGrowth(m, d);
+  if (d.growthDraft?.topUps) projectGrowth(m, d);
   verifyPurchases(m, d, numericIds);
   verifyDraws(
     m,
@@ -728,6 +742,28 @@ export function editRoute(m: Mod, draft?: Draft) {
   }
   return steps;
 }
+// Preview and commit use the same projection. The player can try a
+// change that temporarily invalidates a final check without replacing
+// the original roll, purchase ledger, choices or recorded route.
+function projectGrowth(m: Mod, source: Draft) {
+  const draft = structuredClone(source);
+  applyGrowth(m, draft);
+  draft.revision++;
+  draft.snapshot = project(m, draft);
+  replayTopUps(m, source, draft, project);
+  return draft;
+}
+export function previewGrowth(m: Mod, source: Draft) {
+  const draft = projectGrowth(m, source);
+  const issues = problems(m, draft);
+  if (
+    JSON.stringify(draft.snapshot.route?.nodes) !==
+    JSON.stringify(source.snapshot.route?.nodes)
+  )
+    issues.unshift("这次提升会切换车卡路线，请调整分配后再保存。");
+  if (!issues.length) verifyDraft(m, draft);
+  return { draft, issues };
+}
 export function dispatch(
   m: Mod,
   old: Draft,
@@ -761,6 +797,32 @@ export function dispatch(
   if (old.purchases?.some((entry) => entry.actionId === req.actionId))
     throw Error("ACTION_CONFLICT");
   if (req.expectedRevision !== old.revision) throw Error("SAVE_REV_CONFLICT");
+  if (old.growthDraft || req.action.startsWith("growth.")) {
+    if (!editing || !old.growthDraft || current(m, old).node.type !== "end")
+      throw Error("请先从正式角色开始成长。");
+    let draft: Draft;
+    if (req.action === "growth.commit") {
+      const next = previewGrowth(m, old);
+      if (next.issues.length) throw Error(next.issues.join("，"));
+      draft = next.draft;
+    } else if (
+      req.action === "growth.allocate" ||
+      req.action === "growth.reset"
+    ) {
+      draft = structuredClone(old);
+      if (req.action === "growth.allocate") planTopUp(m, draft, req);
+      else delete draft.growthDraft!.topUps;
+      draft.revision++;
+      if (draft.growthDraft!.topUps) projectGrowth(m, draft);
+    } else if (req.action === "growth.session" || req.action === "growth.set") {
+      draft = structuredClone(old);
+      stageGrowth(m, draft, req);
+      draft.revision++;
+    } else throw Error("成长期间只能调整本次提升。");
+    const result = { revision: draft.revision, node: draft.node };
+    draft.receipts[req.actionId] = { signature, result };
+    return { draft, result };
+  }
   const d = structuredClone(old),
     { page } = current(m, d);
   const hops =

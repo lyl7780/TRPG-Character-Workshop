@@ -103,6 +103,7 @@ export const specVersions = [
   "0.2.21",
   "0.2.22",
   "0.2.23",
+  "0.2.24",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -318,7 +319,18 @@ const modifierProps = {
 };
 // The current package format has no mandatory primary roll, pool or selection.
 export const tableSchema = obj({ collections: optionalRows(collection, 120) });
+const growth = T.Optional(
+  obj({
+    label: T.String({ minLength: 1, maxLength: 50 }),
+    budget: positive,
+    targets: list(
+      obj({ record: id, cost: positive, limit: T.Optional(positive) }),
+      500,
+    ),
+  }),
+);
 export const rulesSchema = obj({
+  growth,
   rolls: optionalRows(obj({ ...rollProps, numericTarget: T.Optional(id) })),
   pools: optionalRows(
     obj({
@@ -463,6 +475,7 @@ export const schemas = {
     ),
   }),
   rules: obj({
+    growth,
     roll: rollRule,
     extraRolls: T.Optional(optionalRows(rollRule, 119)),
     choice: id,
@@ -608,6 +621,11 @@ export const checkRequest = ajv.compile(
     payload("deck.swap", { target: id, row: id }),
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("allocation.release", { pool: id }),
+    payload("growth.set", { target: id, amount }),
+    payload("growth.session", { value: T.String({ maxLength: 80 }) }),
+    payload("growth.allocate", { pool: id, target: id, amount }),
+    payload("growth.reset", {}),
+    payload("growth.commit", {}),
     payload("subflow.open", { target: id }),
     payload("subflow.jump", {
       flow: id,
@@ -684,6 +702,25 @@ const callFrame = obj({
 const callStack = obj({ caller: id, frames: list(callFrame, maxCallDepth) });
 export type CallFrame = Static<typeof callFrame>;
 export type CallStack = Static<typeof callStack>;
+const advancement = obj({
+  revision,
+  session: T.String({ minLength: 1, maxLength: 80 }),
+  entries: list(obj({ record: id, amount: positive, paid: positive }), 500),
+});
+const growthDraft = obj({
+  baseRevision: revision,
+  session: T.String({ maxLength: 80 }),
+  amounts: T.Record(T.String(), positive),
+  topUps: T.Optional(
+    list(
+      obj({ pool: id, target: id, amount: positive, revision, actionId: text }),
+      500,
+    ),
+  ),
+});
+export type Advancement = Static<typeof advancement>;
+export type GrowthDraft = Static<typeof growthDraft>;
+export type GrowthRules = NonNullable<Definition["rules"]["growth"]>;
 export const checkSave = ajv.compile(
   obj({
     draftId: text,
@@ -691,6 +728,8 @@ export const checkSave = ajv.compile(
     node: id,
     path: T.Array(id),
     subflow: T.Optional(callStack),
+    advances: T.Optional(T.Array(advancement, { minItems: 1 })),
+    growthDraft: T.Optional(growthDraft),
     lock: obj({ id, version, digest: T.String({ pattern: "^[a-f0-9]{64}$" }) }),
     inputs: T.Record(T.String(), T.String()),
     picks: T.Optional(T.Record(T.String(), list(id))),
@@ -733,6 +772,7 @@ export const checkSave = ajv.compile(
           name: text,
           total: T.Integer(),
           spent: T.Integer({ minimum: 0, maximum: 120 * 10000 }),
+          growth: T.Optional(T.Integer({ minimum: 1 })),
           sources: T.Array(
             T.Object({
               source: id,

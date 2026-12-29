@@ -21,6 +21,7 @@ import { PlayerFlow, Summary } from "../PlayerFlow";
 import { visibleSections } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
 import { CardReader } from "../CardReader";
+import { GrowthTrial } from "../GrowthEditor";
 import { ExportDialog } from "../ExportDialog";
 import { title } from "./project";
 import type { Entry } from "./store";
@@ -396,6 +397,7 @@ export function Playtest({
                   <Summary ws={ws} />
                 </>
               )}
+              {mod.rules.growth && <GrowthTrial ws={ws} />}
               {mod.pdf.mode === "editable" && (
                 <button className="primary" onClick={() => show(true)}>
                   <Download />

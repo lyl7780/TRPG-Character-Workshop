@@ -8,6 +8,7 @@ import {
   History,
   Pencil,
   RotateCcw,
+  TrendingUp,
   Sparkles,
 } from "lucide-react";
 import { RollHistory } from "./RollPanel";
@@ -30,6 +31,7 @@ import type { Draft } from "./engine";
 import { type Workspace, revisions } from "./storage";
 import { changes, type Revision } from "./revisions";
 import "./character.css";
+import { GrowthLog } from "./GrowthEditor";
 import { ExportDialog } from "./ExportDialog";
 import { MigrationButton, useInstalledVersions } from "./MigrationDialog";
 
@@ -136,9 +138,13 @@ function HistoryPanel({
               <span>
                 {r.restoredFrom
                   ? "恢复自 V" + r.restoredFrom
-                  : i
-                    ? "编辑提交"
-                    : "初始版本"}
+                  : i > 0 &&
+                      (r.draft.advances?.length ?? 0) >
+                        (list[i - 1]?.draft.advances?.length ?? 0)
+                    ? "成长 · " + r.draft.advances!.at(-1)!.session
+                    : i
+                      ? "编辑提交"
+                      : "初始版本"}
                 {i + 1 === ws.version ? " · 当前" : ""}
                 <small>
                   {r.at ? new Date(r.at).toLocaleString("zh-CN") : "早期存档"}
@@ -158,6 +164,7 @@ function HistoryPanel({
         {!isHead && (
           <Diff before={ws.draft} after={chosen.draft} mod={ws.mod} />
         )}
+        <GrowthLog mod={ws.mod} draft={chosen.draft} />
         <h3>V{selected} 的角色数据</h3>
         <dl>
           {chosen.draft.snapshot.fields
@@ -208,6 +215,7 @@ type Props = {
   disabled: boolean;
   back: () => void;
   edit: () => void;
+  grow: () => void;
   migrated: (ws: Workspace) => void;
   restore: (n: number) => void;
   readOnly?: boolean;
@@ -217,6 +225,7 @@ export function Character({
   disabled,
   back,
   edit,
+  grow,
   migrated,
   restore,
   readOnly,
@@ -314,6 +323,12 @@ export function Character({
             编辑角色
           </button>
         )}
+        {!readOnly && m.rules.growth && (
+          <button disabled={disabled} onClick={grow}>
+            <TrendingUp />
+            角色成长
+          </button>
+        )}
         {m.pdf.mode === "editable" && (
           <button
             className="primary"
@@ -363,6 +378,7 @@ export function Character({
           )}
         </div>
       </article>
+      {tab !== "版本历史" && <GrowthLog mod={m} draft={original} />}
       <div className={"roleTabs" + (card ? " withCard" : "")} ref={tabs}>
         {[...(card ? ["角色卡"] : []), "角色总览", "角色资料", "版本历史"].map(
           (t) => (

@@ -5,6 +5,8 @@ export function PointsInput({
   name,
   value,
   max,
+  min = 0,
+  supplemental = false,
   apply,
   priced = false,
   locked = false,
@@ -13,6 +15,8 @@ export function PointsInput({
   name: string;
   value: number;
   max: number;
+  min?: number;
+  supplemental?: boolean;
   apply: (n: number) => void;
   priced?: boolean;
   locked?: boolean;
@@ -26,21 +30,23 @@ export function PointsInput({
   const invalid =
     text !== undefined &&
     text !== "" &&
-    (!/^\d+$/.test(text) || Number(text) > editableMaximum);
+    (!/^\d+$/.test(text) ||
+      Number(text) < min ||
+      Number(text) > editableMaximum);
   return (
     <div className="pointsInput">
       <div>
         <button
           className="icon"
           aria-label={"减少" + name}
-          disabled={locked || failed || value === 0}
+          disabled={locked || failed || value <= min}
           onClick={() => apply(value - 1)}
         >
           <Minus />
         </button>
         <input
           type="number"
-          min={0}
+          min={min}
           max={editableMaximum}
           step={1}
           inputMode="numeric"
@@ -53,10 +59,11 @@ export function PointsInput({
             const raw = e.currentTarget.value;
             setText(raw);
             if (e.currentTarget.validity.badInput) return;
-            if (priced && raw === "") return;
+            if ((priced || supplemental) && raw === "") return;
             if (raw !== "" && !/^\d+$/.test(raw)) return;
             const n = Number(raw);
-            if (n <= editableMaximum && (n !== value || locked)) apply(n);
+            if (n >= min && n <= editableMaximum && (n !== value || locked))
+              apply(n);
           }}
           onBlur={() => setText(undefined)}
           onKeyDown={(e) => {
@@ -80,16 +87,18 @@ export function PointsInput({
           最大
         </button>
         <button
-          aria-label={"清零" + name + "的投入"}
-          disabled={locked || failed || !value}
-          onClick={() => apply(0)}
+          aria-label={
+            supplemental ? "撤回" + name + "的补分" : "清零" + name + "的投入"
+          }
+          disabled={locked || failed || value <= min}
+          onClick={() => apply(min)}
         >
-          清零
+          {supplemental ? "撤回" : "清零"}
         </button>
       </div>
       {invalid && (
         <small role="alert">
-          请填 0 至 {editableMaximum} 的整数，已保留 {value}{" "}
+          请填 {min} 至 {editableMaximum} 的整数，已保留 {value}{" "}
           {priced ? "级" : "点"}
         </small>
       )}

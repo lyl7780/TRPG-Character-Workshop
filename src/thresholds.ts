@@ -37,6 +37,7 @@ export function thresholdStatus(
     rolls: state.rolls ?? [],
     ledger: state.ledger ?? {},
     allocations: state.allocations,
+    advances: state.advances,
   };
   delete base.inputs[f.id];
   if (base.picks) delete base.picks[f.id];

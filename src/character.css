@@ -12,6 +12,7 @@
   gap: 12px;
 }
 .roleTop {
+  flex-wrap: wrap;
   margin: 25px 0 18px;
 }
 .roleCover {

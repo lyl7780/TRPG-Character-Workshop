@@ -386,7 +386,7 @@ def verify_crossing(path, choice=None):
     doc = PdfReader(path)
     assert len(doc.pages) == 1 and not doc.attachments
     text = doc.pages[0].extract_text()
-    rate = 1 if choice == 'migrated' or 'crossing-rates' in str(path) else 2
+    rate = 1 if choice in ('migrated', 'growth') or 'crossing-rates' in str(path) else 2
     assert '渡口行记' in text and f'同时花费 {rate} 工时' in text
     if rate == 1:
         assert '每 5 点传译会为向导增加 1 点' in text
@@ -403,8 +403,10 @@ def verify_crossing(path, choice=None):
     if choice == 'repaired' or 'crossing-port' in str(path):
         assert '目的港' in text
         values.update(port='星湾' if choice else '')
-    if choice == 'migrated':
+    if choice in ('migrated', 'growth'):
         values.update(interpret='10', guide='7', hours_paid='3', hours_remaining='3')
+    if choice == 'growth':
+        values.update(interpret='15', guide='8')
     flags = ['coast', 'ridge', 'river', 'sand', 'reed']
     checked = {'coast', 'river', 'ridge' if keep else 'sand'} if choice else set()
     for key in flags:
@@ -444,3 +446,12 @@ repaired = Path('output/studio/crossing-repair.pdf')
 if migrated.exists() or repaired.exists():
     verify_crossing(migrated, 'migrated')
     verify_crossing(repaired, 'repaired')
+
+growth = Path('output/studio/growth-crossing.pdf')
+trial_growth = Path('output/studio/growth-trial.pdf')
+grown_budget = Path('output/studio/growth-journal.pdf')
+if growth.exists() or trial_growth.exists() or grown_budget.exists():
+    verify_crossing(growth, 'growth')
+    verify_crossing(trial_growth, 'growth')
+    verify_journal(grown_budget, dict(investigate='4', note='35', insight='10', budget='40', paid='36',
+                                      remaining='4', memo='月亮落下时，山道的尽头亮起了一盏灯。'))

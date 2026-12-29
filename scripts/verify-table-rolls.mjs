@@ -63,6 +63,36 @@ export async function checkTableRolls(p) {
   await press("返回工程列表");
   await checkConditionalPools(p, press);
   await checkSubflows(p, press);
+  await checkGrowth(p, press);
+}
+
+async function checkGrowth(p, press) {
+  await press("从模板新建");
+  await press("选择通用 · 角色成长与补分");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByRole("textbox", { name: "姓名", exact: true }).fill("星槎");
+  await press("给技能 · 测绘分配至上限");
+  await press("下一步");
+  await press("完成试跑");
+  const sheet = p.locator(".trialCard .characterCard");
+  await expect(sheet).toContainText(/领悟\s*3/);
+  await press("试算成长");
+  await press("给素质 · 领悟分配至上限");
+  const review = p.locator(".growthReview");
+  await expect(review).toContainText("请分配剩余的 2 点研习点");
+  await press("给技能 · 观察分配至上限");
+  await expect(review).toContainText("补分 +2");
+  await expect(review.getByRole("alert")).toHaveCount(0);
+  await press("预览成长后角色卡");
+  const popup = p.getByRole("dialog", { name: "成长后角色卡" });
+  await expect(popup.locator(".characterCard")).toContainText(/领悟\s*4/);
+  await expect(popup.locator(".characterCard")).toContainText(/观察\s*4/);
+  await press("关闭大图");
+  await press("结束试算");
+  await expect(sheet).toContainText(/观察\s*2/);
+  await press("返回编辑器");
+  await press("返回工程列表");
 }
 
 async function checkConditionalPools(p, press) {

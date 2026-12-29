@@ -1,4 +1,6 @@
 import { it, expect } from "vitest";
+import { beginGrowth } from "../src/growth";
+import { previewGrowth } from "../src/engine";
 import {
   type Action,
   create,
@@ -236,6 +238,53 @@ it("resolves a numerical branch using exactly the available prefix; a downstream
   const modified = structuredClone(mod);
   fork(modified).when = { type: "record", source: "climb", op: "gt", value: 1 };
   expect(replay(modified, remember(mod, final)).issue).toContain("流程出口");
+});
+it("blocks a growth change that would switch a numerical branch and hide an existing path", async () => {
+  const p = sample();
+  p.def.manifest.specVersion = "0.2.24";
+  p.def.rules.growth = {
+    label: "阅历",
+    budget: 1,
+    targets: [{ record: "climb", cost: 1 }],
+  };
+  fork(p.def).when = { type: "record", source: "climb", op: "lte", value: 1 };
+  const { mod } = await compile(p);
+  const head = go(mod, hill(mod), next, next).draft;
+  const initial = beginGrowth(mod, head);
+  const pending = dispatch(
+    mod,
+    initial,
+    {
+      action: "growth.set",
+      payload: { target: "climb", amount: 1 },
+      draftId: head.draftId,
+      actionId: "grow",
+      expectedRevision: initial.revision,
+    },
+    () => 1,
+    true,
+  ).draft;
+  const nextDraft = previewGrowth(mod, pending);
+  expect(nextDraft.issues.join()).toContain("切换车卡路线");
+  expect(nextDraft.draft.snapshot.route?.nodes).toContain("low");
+  expect(() =>
+    dispatch(
+      mod,
+      pending,
+      {
+        action: "growth.commit",
+        payload: {},
+        draftId: head.draftId,
+        actionId: "confirm",
+        expectedRevision: pending.revision,
+      },
+      () => 1,
+      true,
+    ),
+  ).toThrow("切换车卡路线");
+  expect(pending.snapshot).toEqual(head.snapshot);
+  verifyCharacter(mod, head, true);
+  verifyCharacter(mod, pending, false);
 });
 it("revisits the common page when a reused control on a later screen redirects a previously taken branch", async () => {
   const p = sample();

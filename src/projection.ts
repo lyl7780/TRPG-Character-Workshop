@@ -2,6 +2,7 @@ import type { ActiveRoute, Definition } from "./contracts";
 import type { InputState } from "./routes";
 import { optionKey, numericRows, selectedValue, selectionKeys } from "./data";
 import { usesPool } from "./formula";
+import { growthTotals } from "./growth";
 import { modifierPlan } from "./derivation";
 import { balance, effectiveRoll, poolRules, rollRules } from "./mechanics";
 import { account, paidFrom } from "./settlement";
@@ -44,6 +45,7 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     : pools;
   const balances = new Map<string, number>();
   const evaluating = new Set<string>();
+  const gains = growthTotals(d.advances);
   const rows = numericRows(m);
   const byId = new Map(rows.map((row) => [row.id, row]));
   type Contribution = Definition["rules"]["effects"][number] & {
@@ -53,11 +55,12 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
     string,
     (typeof rows)[number] & {
       spent: number;
+      growth?: number;
       sources: Contribution[];
       total: number;
     }
   >();
-  const plan = modifierPlan(m, rows);
+  const plan = modifierPlan(m, rows, gains);
   // Resolve a budget on demand. A formula may read a different pool's
   // remaining points before that pool's funding row in declaration order.
   function available(id: string): number {
@@ -138,8 +141,16 @@ export function calculate(m: Definition, d: InputState, route?: ActiveRoute) {
           ...(read ? { read: { record: read, value: context.source } } : {}),
         });
     }
-    const total = s.base + spent + sources.reduce((n, e) => n + e.add, 0);
-    computed.set(id, { ...s, spent, sources, total });
+    const growth = gains.get(id) ?? 0;
+    const total =
+      s.base + spent + growth + sources.reduce((n, e) => n + e.add, 0);
+    computed.set(id, {
+      ...s,
+      spent,
+      ...(growth ? { growth } : {}),
+      sources,
+      total,
+    });
     evaluating.delete(id);
     return total;
   }

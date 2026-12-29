@@ -563,7 +563,9 @@ export function Workshop({
                             : c.final
                               ? "V" + c.version
                               : c.version
-                                ? "编辑中"
+                                ? c.draft.growthDraft
+                                  ? "成长中"
+                                  : "编辑中"
                                 : "草稿"}
                         </span>
                       </button>
@@ -997,9 +999,13 @@ export function Workshop({
                 {panel.data.final
                   ? "正式版 V" +
                     (1 + (panel.data.history?.ancestors.length ?? 0))
-                  : panel.data.history
-                    ? "编辑草稿 · 基于 V" + panel.data.history.ancestors.length
-                    : "草稿"}{" "}
+                  : panel.data.draft.growthDraft
+                    ? "成长草稿 · 基于 V" +
+                      (panel.data.history?.ancestors.length ?? 1)
+                    : panel.data.history
+                      ? "编辑草稿 · 基于 V" +
+                        panel.data.history.ancestors.length
+                      : "草稿"}{" "}
                 ·{" "}
                 {panel.data.bytes
                   ? "将同时安装随附规则包 " + panel.mod?.manifest.name
@@ -1007,6 +1013,12 @@ export function Workshop({
                     ? "已匹配本机规则包"
                     : "缺少对应规则包，将先保存只读快照。"}
               </p>
+              {panel.data.draft.growthDraft && (
+                <p>
+                  本次成长尚未提交。可继续分配或取消回到原正式数据。
+                  {!panel.data.history && "快照导入后以独立 V1 为起点。"}
+                </p>
+              )}
               {panel.data.draft.subflow && (
                 <p>含未确认的子流程。打开草稿时将回到原步骤。</p>
               )}

@@ -40,6 +40,7 @@ import {
 import { sheetIssues } from "../characterSheet";
 import { branchIssues, forward } from "../routes";
 import { kind } from "../flowLabels";
+import { growthProblem } from "../growth";
 import { subflowIssues, subflowsAllowed, callingPages } from "../subflows";
 import { lookupProblem } from "../lookup";
 import { groupProblem, groupsAllowed } from "../choiceGroups";
@@ -552,6 +553,8 @@ export function inspectProject(d: Definition): ProjectIssue[] {
 
   const nodes = new Map(f.nodes.map((n) => [n.id, n]));
   const branching = f.nodes.some((n) => n.type === "branch");
+  const growthIssue = growthProblem(d);
+  if (growthIssue) note(growthIssue, "计算与条件", { anchor: "growth" });
   for (const item of subflowIssues(d)) {
     const page =
       item.page ??
@@ -743,6 +746,8 @@ export async function fromMod(
 
 export function packProject(p: Project) {
   const { def, layout, template } = p;
+  if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
+    throw Error("成长需要规约 0.2.24");
   const current = !!def.tables.collections;
   const saved = current
     ? {
@@ -821,6 +826,8 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
       }
     : input.def;
   if (!subflowsAllowed(def)) throw Error("子流程需要规约 0.2.23");
+  if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
+    throw Error("成长需要规约 0.2.24");
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
   if (!groupsAllowed(def)) throw Error("联动选择与分类名额需要规约 0.2.11");
   if (!exclusionsAllowed(def)) throw Error("多选互斥组需要规约 0.2.12");

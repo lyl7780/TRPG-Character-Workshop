@@ -1,12 +1,25 @@
 import { zipSync, unzipSync, strToU8 } from "fflate";
 import { checkSave, type Mod } from "./contracts";
 import { type Draft, verifyDraft, current, problems } from "./engine";
+import { requireGrowthBase } from "./growth";
 import { loadMod } from "./loader";
 import type { Revision, Stamp } from "./revisions";
 
 const rulesPath = "mods/base.trpgmod";
 const historyPath = "history/versions.json";
 type ArchiveHistory = { ancestors: Revision[]; stamp?: Stamp };
+function backupSpec(
+  state: { advances?: unknown; growthDraft?: unknown; subflow?: unknown },
+  history?: ArchiveHistory,
+) {
+  if (
+    state.growthDraft !== undefined ||
+    state.advances !== undefined ||
+    history?.ancestors.some((e) => e?.draft?.advances !== undefined)
+  )
+    return "0.4.0";
+  return state.subflow !== undefined ? "0.3.0" : history ? "0.2.0" : "0.1.0";
+}
 const required = [
   "character.json",
   "dependencies.json",
@@ -20,13 +33,16 @@ export function packCharacter(
   packageBytes?: Uint8Array,
   history?: ArchiveHistory,
 ) {
+  if (final && d.growthDraft) throw Error("请先确认或取消本次成长");
+  if (d.growthDraft && history)
+    requireGrowthBase(d, history.ancestors.at(-1)?.draft);
   if (final && d.subflow) throw Error("请先确认或取消当前子流程");
   const files = packageBytes ? [...required, rulesPath] : [...required];
   if (history) files.push(historyPath);
   const entries: Record<string, Uint8Array> = {
     "manifest.json": json({
       kind: "character",
-      specVersion: d.subflow ? "0.3.0" : history ? "0.2.0" : "0.1.0",
+      specVersion: backupSpec(d, history),
       characterId: d.draftId,
       version: final ? (history?.ancestors.length ?? 0) + 1 : 0,
       level: packageBytes ? "full" : "snapshot",
@@ -40,6 +56,7 @@ export function packCharacter(
       allocations: d.allocations,
       purchases: d.purchases,
       choiceChanges: d.choiceChanges,
+      advances: d.advances,
       draws: d.draws,
       rolls: d.rolls,
     }),
@@ -49,6 +66,7 @@ export function packCharacter(
       node: d.node,
       path: d.path,
       subflow: d.subflow,
+      growthDraft: d.growthDraft,
     }),
     "snapshot/summary.json": json(d.snapshot),
   };
@@ -102,7 +120,10 @@ export function unpackCharacter(data: Uint8Array) {
     );
   };
   const m = read("manifest.json");
-  const { node, path, revision, subflow } = read("state/flow.json");
+  const { node, path, revision, subflow, growthDraft } =
+    read("state/flow.json");
+  const character = read("character.json");
+  const advances = character.advances;
   const bytes: Uint8Array | undefined = entries[rulesPath];
   const paths = bytes ? [...required, rulesPath] : [...required];
   const history: ArchiveHistory | undefined = entries[historyPath]
@@ -120,9 +141,8 @@ export function unpackCharacter(data: Uint8Array) {
   }
   if (
     m?.kind !== "character" ||
-    m.specVersion !==
-      (subflow !== undefined ? "0.3.0" : history ? "0.2.0" : "0.1.0") ||
-    (subflow !== undefined && m.version !== 0) ||
+    m.specVersion !== backupSpec({ subflow, growthDraft, advances }, history) ||
+    ((subflow !== undefined || growthDraft !== undefined) && m.version !== 0) ||
     ![0, (history?.ancestors.length ?? 0) + 1].includes(m.version) ||
     m.level !== (bytes ? "full" : "snapshot") ||
     !Array.isArray(m.files) ||
@@ -142,13 +162,15 @@ export function unpackCharacter(data: Uint8Array) {
     choiceChanges,
     rolls,
     draws,
-  } = read("character.json");
+  } = character;
   const draft: Draft = {
     draftId: m.characterId,
     revision,
     node,
     path,
     ...(subflow !== undefined ? { subflow } : {}),
+    ...(growthDraft !== undefined ? { growthDraft } : {}),
+    ...(advances !== undefined ? { advances } : {}),
     inputs,
     ...(picks !== undefined ? { picks } : {}),
     ledger,
@@ -182,6 +204,7 @@ export function unpackCharacter(data: Uint8Array) {
       )
         throw Error("历史版本数据有误");
     }
+    requireGrowthBase(draft, history.ancestors.at(-1)?.draft);
   }
   return { draft, bytes, final: m.version > 0, history };
 }
@@ -197,12 +220,18 @@ export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
       !prev || prev.type === "end" || !Object.values(prev.out).includes(id)
     );
   });
-  if (invalidPath || isEnd !== final || (final && problems(mod, d).length))
+  if (
+    invalidPath ||
+    (isEnd && !d.growthDraft) !== final ||
+    (isEnd && problems(mod, d).length)
+  )
     throw Error("角色数据与锁定规则不一致");
 }
 export async function verifyBackup(data: Backup, bytes: Uint8Array) {
   const mod = await loadMod(bytes);
   verifyCharacter(mod, data.draft, data.final);
+  if (data.history)
+    requireGrowthBase(data.draft, data.history.ancestors.at(-1)?.draft);
   for (const r of data.history?.ancestors ?? [])
     verifyCharacter(mod, r.draft, true);
   return mod;

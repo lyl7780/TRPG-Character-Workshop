@@ -121,6 +121,8 @@ function facts(m: Mod, d: Draft) {
   }
   for (const row of s.skills) {
     const name = numericLabel(m, row.id);
+    if (row.growth !== undefined)
+      add("数值", "n:" + row.id + ":growth", name + " · 累计成长", row.growth);
     for (const [key, title, value] of [
       ["base", "基础值", row.base],
       ["spent", "投入", row.spent],

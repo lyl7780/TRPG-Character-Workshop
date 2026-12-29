@@ -47,11 +47,22 @@ const draftValidator = (parts: typeof shape) =>
       ),
     ),
   );
+// Keep an unfinished selection editable across autosave, undo and backup.
+// The published rules schema and growthProblem still require a valid budget,
+// positive costs and at least one active target.
+const draftRules = JSON.parse(JSON.stringify(rulesSchema));
+for (const rules of [shape.rules, draftRules]) {
+  const plan = rules.properties.growth.properties;
+  plan.targets.minItems = 0;
+  plan.budget.minimum = 0;
+  plan.targets.items.properties.cost.minimum = 0;
+  plan.targets.items.properties.limit.minimum = 0;
+}
 export const validDraft = draftValidator(shape);
 export const validCurrentDraft = draftValidator({
   ...shape,
   tables: tableSchema,
-  rules: rulesSchema,
+  rules: draftRules,
 });
 
 export class ProjectFileProblem extends Error {

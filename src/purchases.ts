@@ -29,7 +29,11 @@ import {
 } from "./mechanics";
 
 type Funds = Accounts &
-  Picks & { rolls: RollRecord[]; snapshot?: { values: Scores } };
+  Picks & {
+    rolls: RollRecord[];
+    advances?: Draft["advances"];
+    snapshot?: { values: Scores };
+  };
 
 // No writes until all payers have agreed to the entire change. A refund
 // follows the same price intervals in reverse, including companion fees.
@@ -199,6 +203,7 @@ function replaySharedPurchases(
     pools.filter((p) => p.budgetRecords).map((p) => p.id),
   );
   const choices = d.choiceChanges ?? [];
+  let gained = 0;
   let change = 0,
     draw = 0;
   function before(revision: number) {
@@ -208,6 +213,19 @@ function replaySharedPurchases(
       const manual =
         (decision?.revision ?? Infinity) < (hand?.revision ?? Infinity);
       const item = manual ? decision : hand;
+      const turn = d.advances?.[gained];
+      if (
+        turn &&
+        turn.revision < revision &&
+        turn.revision < (item?.revision ?? Infinity)
+      ) {
+        if (turn.revision <= prior || turn.revision > d.revision) fail();
+        (funds.advances ??= []).push(turn);
+        gained++;
+        prior = turn.revision;
+        delete funds.snapshot;
+        continue;
+      }
       if (!item || item.revision >= revision) break;
       if (item.revision <= prior || item.revision > d.revision) fail();
       prior = item.revision;

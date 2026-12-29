@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { ArrowLeft, HardDrive } from "lucide-react";
+import { GrowthEditor } from "./GrowthEditor";
 import { PlayerFlow } from "./PlayerFlow";
 import { type Action, current, dispatch } from "./engine";
 import { packCharacter } from "./backup";
@@ -96,7 +97,11 @@ function App({ initial }: { initial?: Workspace }) {
         const storage =
           e instanceof DOMException ||
           (e instanceof Error && /Error$/.test(e.name) && e.name !== "Error");
-        if (storage || a.action === "input.set") {
+        if (
+          storage ||
+          a.action === "input.set" ||
+          a.action === "growth.session"
+        ) {
           setFailed(true);
           retry.current.push(a);
         }
@@ -114,7 +119,14 @@ function App({ initial }: { initial?: Workspace }) {
     let copy = ws.draft;
     // Include pending text edits. Never re-execute a failed random action while exporting.
     for (const action of retry.current) {
-      if (action.action !== "input.set") break;
+      if (
+        action.action !== "input.set" &&
+        action.action !== "growth.session" &&
+        action.action !== "growth.set" &&
+        action.action !== "growth.allocate" &&
+        action.action !== "growth.reset"
+      )
+        break;
       copy = dispatch(
         ws.mod,
         copy,
@@ -127,6 +139,7 @@ function App({ initial }: { initial?: Workspace }) {
         () => {
           throw Error("ROLL_LOCKED");
         },
+        !!ws.editToken,
       ).draft;
     }
     saveFile(packCharacter(copy, false), "应急草稿");
@@ -178,7 +191,9 @@ function App({ initial }: { initial?: Workspace }) {
             导出应急草稿
           </button>
           <small>
-            包含上次保存内容及待保存的文本，不含失败的骰点或规则包。
+            {ws?.draft.growthDraft
+              ? "保存成长草稿和待写入的分配，不会确认成长。恢复需要相同规则包。"
+              : "包含上次保存内容及待保存的文本，不含失败的骰点或规则包。"}
           </small>
         </>
       )}
@@ -203,7 +218,7 @@ function App({ initial }: { initial?: Workspace }) {
     );
   const { mod: m, draft: d } = ws,
     { node } = current(m, d);
-  const final = node.type === "end";
+  const final = node.type === "end" && !d.growthDraft;
   if (lock === "loading")
     return (
       <>
@@ -227,6 +242,7 @@ function App({ initial }: { initial?: Workspace }) {
             readOnly={lock === "other"}
             back={home}
             edit={() => open(() => beginEdit(ws))}
+            grow={() => open(() => beginEdit(ws, "growth"))}
             migrated={(next) => {
               window.scrollTo(0, 0);
               void open(async () => next);
@@ -237,6 +253,28 @@ function App({ initial }: { initial?: Workspace }) {
       </>
     );
   }
+  if (d.growthDraft)
+    return (
+      <>
+        {header}
+        <main>
+          {alert}
+          <GrowthEditor
+            ws={ws}
+            send={send}
+            disabled={locked}
+            failed={failed}
+            back={home}
+            cancel={() => {
+              if (
+                window.confirm("放弃本次成长，保留正式版 V" + ws.version + "？")
+              )
+                void open(() => cancelEdit(ws));
+            }}
+          />
+        </main>
+      </>
+    );
   return (
     <>
       {header}

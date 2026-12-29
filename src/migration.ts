@@ -1,4 +1,5 @@
 import type { Lock, Mod } from "./contracts";
+import { verifyGrowth, GrowthConflict } from "./growth";
 import { verifyCharacter } from "./backup";
 import { deckPool } from "./deckPool";
 import {
@@ -62,7 +63,8 @@ const failure: Record<string, string> = {
   FLOW_WAIT_STALE: "新版无法接续原来的流程位置。",
 };
 function reason(e: unknown) {
-  if (e instanceof RepriceConflict) return e.message;
+  if (e instanceof RepriceConflict || e instanceof GrowthConflict)
+    return e.message;
   return e instanceof Error && Object.hasOwn(failure, e.message)
     ? failure[e.message]
     : "新版无法完整核对原有数据，已停止转换。";
@@ -262,6 +264,7 @@ export function previewMigration(
   remapPools(from, draft, to, issues);
   if (issues.size) return stop();
   try {
+    verifyGrowth(to, draft);
     draft.snapshot = project(to, draft);
     changes = migrationChanges(from, source, to, draft);
     quoteHistory(to, draft);

@@ -202,6 +202,134 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.4" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/角色成长对照-" + version + ".zip"),
+    );
+    const visit = (name, route) =>
+      p.goto(new URL("/?test=" + name + "#/" + route, p.url()).href);
+    const upload = (control, dir, name) =>
+      p
+        .getByLabel(control)
+        .setInputFiles({
+          name,
+          mimeType: "application/zip",
+          buffer: Buffer.from(files[dir + "/" + name]),
+        });
+    const old = "1.0.0",
+      newer = "1.4.0",
+      folder = "渡口行记";
+    const entry = (v) =>
+      p.locator(".openSheet").filter({ hasText: folder + " · v" + v });
+    const card = p.locator(".characterCard");
+    const record = async (v) => {
+      await entry(v)
+        .locator("..")
+        .getByRole("button", { name: "备份角色" })
+        .click();
+      const content = await download("完整备份（含规则包）");
+      const read = (key) => JSON.parse(strFromU8(content[key + ".json"]));
+      const { version, specVersion, characterId } = read("manifest");
+      return {
+        version,
+        specVersion,
+        characterId,
+        role: read("character"),
+        summary: read("snapshot/summary"),
+        flow: read("state/flow"),
+        history: content["history/versions.json"]
+          ? read("history/versions")
+          : null,
+        lock: read("dependencies"),
+        rules: content["mods/base.trpgmod"],
+      };
+    };
+    await upload("选择工程或 MOD", folder, "作者工程.trpgproject");
+    await expect(p.locator(".importNotice")).toContainText(
+      /规约版本.*本版最高支持 0\.2\.23/,
+    );
+    await expect(button("导入修复副本")).toHaveCount(0);
+    await expect(p.locator(".projectOpen")).toHaveCount(1);
+    await visit("old-player", "characters");
+    await expect(button("导入角色")).toBeEnabled();
+    await upload("角色档文件", folder, "完成对照-V2.trpgchar");
+    await expect(p.getByRole("alert")).toContainText("角色档版本或清单不匹配");
+    await expect(p.locator(".openSheet")).toHaveCount(0);
+    await upload("角色档文件", folder, "迁移用-旧版角色.trpgchar");
+    await click("确认导入副本");
+    const before = await record(old);
+    assert.equal(before.version, 1);
+    await entry(old).click();
+    await expect(card).toContainText(/传译\s*8/);
+    await expect(button("角色成长")).toHaveCount(0);
+
+    await serve(version);
+    const exercise = "观星手记-需用完";
+    await upload("选择工程或 MOD", exercise, "作者工程.trpgproject");
+    const { def } = (await project())["project.json"];
+    assert.equal(def.manifest.specVersion, "0.2.24");
+    assert.equal(def.rules.growth.label, "见闻");
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await upload("选择案例文件", exercise, "成卡案例.trpgtests");
+    await expect(rows).toHaveCount(1);
+    await click("带入试跑", "试算成长", "给旅人素质 · 灵感分配至上限");
+    await expect(button("试算后导出 PDF")).toBeDisabled();
+    await click("给研习项目 · 记录分配至上限");
+    await expect(button("试算后导出 PDF")).toBeEnabled();
+    await expect(p.locator(".growthReview")).toContainText("补分 +4");
+    await click("结束试算", "试跑案例", "全部复测");
+    await expect(rows.locator("span")).toHaveText("一致");
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await visit("new-player", "rules");
+    await expect(button("导入规则包")).toBeEnabled();
+    await upload("规则包文件", folder, "成长规则.trpgmod");
+    await click("确认安装", "角色仓库");
+    await entry(old).click();
+    await click("预览新版规则", "创建新版副本");
+    await expect(card).toContainText(/传译\s*10/);
+    await click("角色成长", "给传译分配至上限");
+    await expect(button("确认成长为 V2")).toBeEnabled();
+    await p.reload();
+    await expect(p.locator(".growthReview")).toContainText(
+      /向导 · 最终值\s*7\s*8/,
+    );
+    await click("确认成长为 V2");
+    await expect(card).toContainText(/传译\s*15/);
+    await click("返回工作区", "角色仓库");
+    const afterGrowth = await record(newer);
+    assert.notEqual(afterGrowth.characterId, before.characterId);
+    assert.equal(afterGrowth.version, 2);
+    assert.equal(afterGrowth.specVersion, "0.4.0");
+    assert.equal(afterGrowth.history.ancestors.length, 1);
+    assert.equal(
+      afterGrowth.history.ancestors[0].draft.snapshot.values.interpret,
+      10,
+    );
+    assert.equal(afterGrowth.role.advances[0].entries[0].paid, 5);
+    assert.deepEqual(
+      afterGrowth.role.purchases,
+      afterGrowth.history.ancestors[0].draft.purchases,
+    );
+    assert.deepEqual(await record(old), before);
+    await serve(previous);
+    await visit("downgrade", "characters");
+    assert.deepEqual(await record(old), before);
+    await entry(old).click();
+    await expect(card).toContainText(/向导\s*5/);
+    await serve(version);
+    await visit("return", "characters");
+    assert.deepEqual(await record(newer), afterGrowth);
+    await entry(newer).click();
+    await expect(card).toContainText(/向导\s*8/);
+    await expect(p.locator(".growthLog")).toContainText("成长记录 · 1 次");
+    assert.deepEqual(errors, []);
+    console.log(
+      channel,
+      "旧版拒绝未知成长规约和角色档，新版试算补分后原案例一致，迁移与成长副本跨版本回读通过",
+    );
+  }
   if (previous === "0.3.0-alpha.3" && previewVersion(version).stage === 3) {
     // Write the source character with the preceding player, without
     // importing any character data or opening the user's real origin.

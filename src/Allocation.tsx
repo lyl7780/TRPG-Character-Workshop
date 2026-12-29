@@ -39,12 +39,14 @@ import {
 export function Allocation({
   ws,
   pool,
+  minimum,
   locked,
   failed,
   send,
 }: {
   ws: Workspace;
   pool: Pool;
+  minimum?: Record<string, number>;
   locked: boolean;
   failed: boolean;
   send: (a: Action) => void;
@@ -261,6 +263,8 @@ export function Allocation({
               <PointsInput
                 name={name}
                 value={value}
+                min={minimum?.[x.id]}
+                supplemental={!!minimum}
                 locked={locked}
                 failed={failed || ((blocked || conflict) && !value)}
                 priced={!!pool.pricing}
@@ -281,16 +285,19 @@ export function Allocation({
                     补到下限
                   </button>
                 )}
-                {!conflict && range.max !== undefined && value > range.max && (
-                  <button
-                    type="button"
-                    disabled={locked || failed}
-                    aria-label={name + "退至上限"}
-                    onClick={() => apply(range.max!)}
-                  >
-                    退至上限
-                  </button>
-                )}
+                {!conflict &&
+                  range.max !== undefined &&
+                  value > range.max &&
+                  range.max >= (minimum?.[x.id] ?? 0) && (
+                    <button
+                      type="button"
+                      disabled={locked || failed}
+                      aria-label={name + "退至上限"}
+                      onClick={() => apply(range.max!)}
+                    >
+                      退至上限
+                    </button>
+                  )}
               </div>
             )}
             <RankPrice pool={pool} rank={value} cap={cap} left={left} />
@@ -307,6 +314,7 @@ export function Allocation({
               {x.spent !== value && (
                 <span> ＋ 其他池投入 {x.spent - value}</span>
               )}
+              {x.growth !== undefined && <span> ＋ 成长 {x.growth}</span>}
               {x.sources.map((e, j) => (
                 <span key={j}>
                   {" "}

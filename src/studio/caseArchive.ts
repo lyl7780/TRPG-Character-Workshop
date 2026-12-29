@@ -119,6 +119,7 @@ function validate(data: unknown, modId: string) {
       // dispatched during import and cannot perform formal-character edits.
       if (
         step.action.action === "edit.jump" ||
+        step.action.action.startsWith("growth.") ||
         !checkRequest({
           ...step.action,
           draftId: "trial",

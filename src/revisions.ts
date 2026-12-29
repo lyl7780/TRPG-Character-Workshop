@@ -93,6 +93,7 @@ export function changes(before: Draft, after: Draft, rules?: Rules): Change[] {
         amount(after),
       );
     }
+    compare(skill.name + " · 累计成长", prior?.growth ?? 0, skill.growth ?? 0);
     compare(skill.name + " · 最终值", prior?.total, skill.total);
   }
   return rows;

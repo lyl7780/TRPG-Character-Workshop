@@ -9,6 +9,7 @@ import {
   current,
   verifyDraft,
 } from "./engine";
+import { beginGrowth, growthBase, requireGrowthBase } from "./growth";
 import type { Lock, Mod } from "./contracts";
 import { isUpgrade, compareVersions, previewMigration } from "./migration";
 import { loadMod } from "./loader";
@@ -319,7 +320,10 @@ export async function restore(id?: string): Promise<Workspace | undefined> {
   const draft = pending ?? head;
   if (!draft) throw Error("SAVE_MISSING");
   const mod = await installed(draft.lock.digest);
-  if (pending) verifyCharacter(mod, pending, false);
+  if (pending) {
+    verifyCharacter(mod, pending, false);
+    requireGrowthBase(pending, head);
+  }
   if (head) verifyCharacter(mod, head, true);
   if (!!journal?.editToken !== !!(pending && head))
     throw Error("编辑草稿与正式版本不匹配");
@@ -402,7 +406,11 @@ async function insertCopy(
   const past = records.map((r) => ({ ...r, draft: copy(r.draft) }));
   const head = final
     ? { draft, ...stamp, at: stamp?.at ?? Date.now() }
-    : past.pop();
+    : (past.pop() ??
+      (draft.growthDraft
+        ? { draft: growthBase(draft), at: Date.now(), restoredFrom: undefined }
+        : undefined));
+  requireGrowthBase(draft, head?.draft);
   if (!final) await db.drafts.add(draft);
   if (head) {
     await db.versions.add(head.draft);
@@ -576,13 +584,17 @@ export async function createMigration(
     },
   );
 }
-export async function beginEdit(ws: Workspace): Promise<Workspace> {
+export async function beginEdit(
+  ws: Workspace,
+  mode: "edit" | "growth" = "edit",
+): Promise<Workspace> {
   return db.transaction("rw", characterTables, async () => {
     const { id, head, journal, draft } = await loadState(ws);
     if (!head || draft) throw Error("SAVE_REV_CONFLICT");
     verifyCharacter(ws.mod, head, true);
     const editToken = crypto.randomUUID();
-    const copy = editDraft(ws.mod, head);
+    const copy =
+      mode === "growth" ? beginGrowth(ws.mod, head) : editDraft(ws.mod, head);
     await db.drafts.add(copy);
     await db.journals.put({ past: [], ...journal, editToken }, id);
     return { ...ws, draft: copy, base: head, editToken };
@@ -633,7 +645,7 @@ export async function commit(
     // A retried final confirmation may arrive after the draft was removed.
     // Only reuse a matching receipt on the immediately following formal head.
     if (request.draftId !== ws.draft.draftId) throw Error("SAVE_REV_CONFLICT");
-    if (request.action === "exit") {
+    if (request.action === "exit" || request.action === "growth.commit") {
       const saved = await db.versions.get(request.draftId);
       if (saved && Object.hasOwn(saved.receipts, request.actionId)) {
         const version = numberOf(saved, await db.journals.get(request.draftId));
@@ -649,6 +661,7 @@ export async function commit(
     const { id, head, journal, draft: prior } = await loadState(ws);
     if (!prior || id !== request.draftId) throw Error("SAVE_REV_CONFLICT");
     verifyDraft(mod, prior);
+    requireGrowthBase(prior, head);
     const { draft } = dispatch(
       mod,
       prior,
@@ -659,7 +672,7 @@ export async function commit(
     if (draft === prior) return { ...ws, draft };
     const at = Date.now();
     await db.recent.put(at, id);
-    if (current(mod, draft).node.type !== "end") {
+    if (draft.growthDraft || current(mod, draft).node.type !== "end") {
       await db.drafts.put(draft);
       return { ...ws, draft };
     }

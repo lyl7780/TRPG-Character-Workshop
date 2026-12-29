@@ -59,6 +59,12 @@ export function ValueBreakdown({
           <dt>基础值</dt>
           <dd>{skill.base}</dd>
         </div>
+        {skill.growth !== undefined && (
+          <div>
+            <dt>累计成长</dt>
+            <dd>+{skill.growth}</dd>
+          </div>
+        )}
         {skill.sources.map((source, i) => (
           <div key={i}>
             <dt>

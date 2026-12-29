@@ -15,7 +15,11 @@ import {
   rollRules,
 } from "./mechanics";
 
-export type InputState = Picks & Accounts & { rolls: RollRecord[] };
+export type InputState = Picks &
+  Accounts & {
+    rolls: RollRecord[];
+    advances?: import("./contracts").Advancement[];
+  };
 type Node = Definition["flows"]["nodes"][number];
 
 export function forward(node: Node): string[] {
@@ -331,6 +335,7 @@ export function filterInputs(
       Object.fromEntries(
         Object.entries(raw.picks).filter(([id]) => fields.has(id)),
       ),
+    ...(raw.advances ? { advances: raw.advances } : {}),
     rolls: raw.rolls.filter((r) => active.has(r.id)),
     ledger: pools.has(d.rules.pool.id) ? raw.ledger : {},
     allocations:
