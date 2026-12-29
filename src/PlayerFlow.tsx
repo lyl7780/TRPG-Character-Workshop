@@ -1,4 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { CallHeader, CallEntry, CallFooter } from "./SubflowPanel";
+import { currentCall } from "./subflowState";
+import { controlKey, subflowById, visibleCalls } from "./subflows";
 import {
   minimumPicks,
   numericLabel,
@@ -508,7 +511,55 @@ export function PlayerFlow({
   preview?: boolean;
 }) {
   const { mod: m, draft: d } = ws;
-  const { node, page } = current(m, d);
+  const { node, page: caller } = current(m, d);
+  const call = currentCall(m, d);
+  const page =
+    call && caller
+      ? {
+          ...caller,
+          title: call.flow.title,
+          navigation: undefined,
+          columns: undefined,
+          subflows: undefined,
+          components: caller.components.filter(
+            (c) => controlKey(c) === controlKey(call.step),
+          ),
+        }
+      : caller;
+  const entries = visibleCalls(m, page);
+  const callProps =
+    call && caller
+      ? { ws, call, page: caller, send, disabled: locked || failed }
+      : undefined;
+  const stage = useRef<HTMLElement>(null);
+  const lastCall = useRef<string | undefined>(undefined);
+  const screen = call ? call.flow.id + ":" + call.frame.index : "";
+  useLayoutEffect(() => {
+    if (screen) {
+      const heading = stage.current?.querySelector("h2");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+        const track = stage.current?.querySelector<HTMLElement>(".callTrack");
+        const step = track?.querySelector<HTMLElement>('[aria-current="step"]');
+        if (track && step && track.scrollHeight > track.clientHeight)
+          track.scrollTop +=
+            step.getBoundingClientRect().top -
+            track.getBoundingClientRect().top -
+            10;
+        stage.current
+          ?.querySelector(".callHeader")
+          ?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (lastCall.current) {
+      stage.current
+        ?.querySelector<HTMLButtonElement>(
+          '[data-call="' + lastCall.current + '"]',
+        )
+        ?.focus();
+    }
+    lastCall.current = call?.flow.id;
+  }, [screen]);
   const steps = editRoute(m, d);
   const next = confirmTarget(m, d);
   const review = checkReview(m, d);
@@ -542,7 +593,7 @@ export function PlayerFlow({
   );
   const visible = visibleDraft(m, d);
   const watched =
-    interactive && !review
+    interactive && !review && !call
       ? pools.filter(
           (p) =>
             (hasLiveRules(p) || d.snapshot.suspended?.includes(p.id)) &&
@@ -591,7 +642,9 @@ export function PlayerFlow({
         )
         .find(Boolean)
     : undefined;
-  const actions = (
+  const actions = callProps ? (
+    <CallFooter {...callProps} />
+  ) : (
     <div
       className="actions row"
       data-align={page?.navigation?.align ?? "split"}
@@ -647,7 +700,7 @@ export function PlayerFlow({
             <button
               key={step.id}
               aria-current={step.id === node.id ? "step" : undefined}
-              disabled={locked || failed || step.id === node.id}
+              disabled={locked || failed || !!call || step.id === node.id}
               onClick={() =>
                 send({ action: "edit.jump", payload: { target: step.id } })
               }
@@ -677,12 +730,22 @@ export function PlayerFlow({
       )}
       {alert}
       <div className="grid">
-        <section>
-          <h2>
-            {node.type === "notice"
-              ? node.title
-              : (page?.title ?? (problemCount ? "校验未通过" : "分配尚未完成"))}
-          </h2>
+        <section ref={stage}>
+          {callProps ? (
+            <CallHeader {...callProps} />
+          ) : (
+            <h2>
+              {node.type === "notice"
+                ? node.title
+                : (page?.title ??
+                  (problemCount ? "校验未通过" : "分配尚未完成"))}
+            </h2>
+          )}
+          {call && active && !active.nodes.includes(node.id) && (
+            <small className="callPending">
+              选择改变了主流程。确认最外层子流程后，会回到分支前的页面。
+            </small>
+          )}
           {page?.navigation?.placement === "top" && actions}
           {node.type === "notice" && <p className="stepNotice">{node.body}</p>}
           {rolls.length > 1 && unrolled.length > 0 && (
@@ -729,7 +792,36 @@ export function PlayerFlow({
             </div>
           )}
           <div className={page?.columns === 2 ? "pageColumns" : "pageStack"}>
+            {call?.step.type === "call" && (
+              <CallEntry
+                ws={ws}
+                flow={subflowById(m, call.step.bind)!}
+                send={send}
+                disabled={locked || failed}
+              />
+            )}
             {page?.components.map((c, i) => {
+              const entry = entries[i];
+              if (entry === null) return null;
+              if (entry)
+                return (
+                  <CallEntry
+                    key={"call:" + entry.id}
+                    ws={ws}
+                    flow={entry}
+                    send={send}
+                    disabled={locked || failed}
+                  />
+                );
+              if (
+                call &&
+                c.type !== "summary" &&
+                active &&
+                !(c.type === "pool" ? active.pools : active.fields).includes(
+                  c.bind,
+                )
+              )
+                return <small key={i}>该步骤不在改选后的路线中。</small>;
               if (c.type === "summary") return <Summary key={i} ws={ws} />;
               const target = c.bind,
                 f = m.model.fields.find((v) => v.id === target);
@@ -934,7 +1026,7 @@ export function PlayerFlow({
               )}
             </div>
           )}
-          {ws.base && interactive && next?.type === "end" && (
+          {ws.base && interactive && !call && next?.type === "end" && (
             <>
               <h3>相对 V{ws.version} 的变化</h3>
               <Diff before={ws.base} after={d} mod={ws.mod} />

@@ -1,4 +1,5 @@
 import type { Definition } from "../contracts";
+import { expandSubflow, subflowById } from "../subflows";
 import type { CanvasMeta } from "./canvasMeta";
 import { testLabel } from "../characterTests";
 import { poolRules, rollRules } from "../mechanics";
@@ -66,6 +67,14 @@ export function flowIndex(
     if (n.type === "page") {
       const page = pages.get(n.page);
       details.push("页面 · " + n.page);
+      for (const id of page?.subflows ?? []) {
+        const root = subflowById(def, id);
+        if (root)
+          for (const key of expandSubflow(def, root).entered)
+            details.push(
+              "子流程 · " + (subflowById(def, key)?.title ?? key) + " · " + key,
+            );
+      }
       const sources = new Set<string>();
       for (const c of page?.components ?? []) {
         const id = binding(c);

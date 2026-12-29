@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate";
+import { subflowIssues } from "./subflows";
 import {
   rollRules,
   poolRules,
@@ -55,6 +56,14 @@ export function validate(d: Definition) {
       seen.add(item);
     });
   }
+  const callIssue = subflowIssues(d)[0];
+  if (callIssue)
+    throw Error(
+      "MOD_REF " +
+        (callIssue.page ? m.files.pages : m.files.flows) +
+        "#/subflows · " +
+        callIssue.message,
+    );
   const native = usesTables(m.specVersion);
   ref("manifest", "specVersion", pricingAllowed(d));
   ref("manifest", "specVersion", referencesAllowed(d));

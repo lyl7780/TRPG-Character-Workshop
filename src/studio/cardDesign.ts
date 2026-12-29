@@ -216,6 +216,18 @@ function reads(t: CharacterTest | undefined, to: LinkTarget) {
 // Treat checks as references as well as the values that appear on the card.
 export function cardUses(d: Definition, to: LinkTarget) {
   const users: string[] = [];
+  if (to.kind === "pool" || to.kind === "field")
+    for (const f of d.flows.subflows ?? []) {
+      if (
+        f.steps.some(
+          (s) =>
+            s.type !== "call" &&
+            s.bind === to.id &&
+            (to.kind === "pool" ? s.type === "pool" : s.type !== "pool"),
+        )
+      )
+        users.push("子流程 · " + f.title);
+    }
   for (const field of d.model.fields)
     if (
       field.type === "choice" &&

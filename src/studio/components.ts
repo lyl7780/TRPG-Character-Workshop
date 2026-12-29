@@ -317,6 +317,10 @@ export function changeFieldType(
   const common = { id, label: f.label, required: f.required };
   d.model.fields[index] =
     type === "choice" ? { ...common, type } : { ...common, type, limit: 50 };
+  for (const flow of d.flows.subflows ?? [])
+    for (const s of flow.steps)
+      if ((s.type === "input" || s.type === "choice") && s.bind === id)
+        s.type = type === "text" ? "input" : "choice";
   for (const page of d.pages)
     page.components = page.components.map((c) =>
       (c.type === "input" || c.type === "choice") && c.bind === id

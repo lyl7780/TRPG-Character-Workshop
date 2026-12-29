@@ -1,0 +1,336 @@
+.sfTools {
+  margin: 14px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--studioLine);
+  border-radius: 12px;
+  background: #171e29;
+  overflow-wrap: anywhere;
+}
+.sfTop,
+.sfTop > b,
+.sfHead,
+.sfHead h2,
+.sfFoot,
+.sfPick,
+.sfLink,
+.sfStep,
+.sfStep > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sfTop,
+.sfPick,
+.sfLink,
+.sfFoot {
+  flex-wrap: wrap;
+}
+.sfTop > b svg,
+.sfHead h2 svg {
+  color: var(--gold);
+}
+.sfTop > small {
+  flex: 1 1 175px;
+}
+.sfTop > button,
+.sfLink > button {
+  padding: 7px 12px;
+  font-size: 14px;
+  gap: 6px;
+}
+.sfLink {
+  border-top: 1px solid var(--studioLine);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.sfLink > div {
+  flex: 1 1 185px;
+  min-width: 0;
+}
+.sfLink > div > b {
+  color: var(--gold);
+}
+.sfTools > .sfLink + small {
+  margin-top: 9px;
+}
+.componentTray .componentCard .sfBadge {
+  color: var(--blue);
+  margin-bottom: 10px;
+}
+dialog.sfEditor {
+  width: min(94vw, 850px);
+  max-height: 92dvh;
+  padding: 0;
+  color: #edf2fa;
+  overflow-wrap: anywhere;
+}
+.sfEditor[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sfEditor button {
+  font-size: 14px;
+  min-height: 34px;
+  gap: 6px;
+  padding: 7px 11px;
+}
+.sfHead,
+.sfFoot {
+  background: #191f2a;
+  padding: 14px 20px;
+  flex: none;
+}
+.sfHead {
+  border-bottom: 1px solid var(--studioLine);
+}
+.sfHead h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.sfHead button {
+  padding-inline: 8px;
+}
+.sfEditor .sfScroll {
+  padding: 18px 20px 20px;
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.sfPick {
+  align-items: flex-end;
+  gap: 12px;
+}
+.sfPick label {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.sfPick label:first-child {
+  flex: 1 1 220px;
+}
+.sfPick .studioCheck {
+  margin-bottom: 6px;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.sfEditor .sfUsage {
+  margin-top: 10px;
+}
+.sfEditor .sfColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+.sfEditor .sfRead {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sfColumns > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.sfColumns > div > b {
+  font-size: 15px;
+}
+.sfColumns input[type="search"] {
+  margin: 0;
+}
+.sfEditor .sfColumns .sfJump {
+  margin: 0;
+  font-size: 14px;
+}
+.sfEditor .sfAdvice small {
+  color: var(--gold);
+}
+.sfEditor .sfAdvice button {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.sfPalette,
+.sfSequence {
+  border: 1px solid var(--studioLine);
+  border-radius: 10px;
+  background: #121923;
+  padding: 10px;
+  min-width: 0;
+}
+.sfPalette {
+  max-height: 30dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sfEditor .sfPalette button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 7px;
+  text-align: left;
+  width: 100%;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.sfEditor .sfPalette button:hover:not(:disabled) {
+  background: #273445;
+  border-color: #586778;
+}
+.sfPalette button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sfPalette button svg {
+  flex: none;
+  color: var(--blue);
+}
+.sfPalette button:disabled {
+  opacity: 0.65;
+}
+.sfPalette > div > small {
+  font-size: 13px;
+  color: var(--gold);
+  padding: 1px 8px 4px;
+}
+.sfPalette > div + div {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 9px;
+  margin-top: 6px;
+}
+.sfSequence {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(30dvh + 55px);
+  gap: 8px;
+  overflow-y: auto;
+}
+.sfSequence > small,
+.sfSequence .sfStep {
+  flex: none;
+}
+.sfSequence > small {
+  color: var(--blue);
+  font-size: 13px;
+}
+.sfEmpty {
+  display: flex;
+  align-items: center;
+  min-height: 115px;
+  border: 1px dashed #4e5a6b;
+  border-radius: 8px;
+  padding: 18px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.sfStep {
+  padding: 10px 8px;
+  background: #202a39;
+  border: 1px solid #394555;
+  border-radius: 8px;
+}
+.sfStep > i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  min-width: 25px;
+  height: 25px;
+  padding: 0 4px;
+  background: #37332c;
+  color: var(--gold);
+  border-radius: 50%;
+  font-size: 13px;
+}
+.sfStep > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.sfStep > div {
+  gap: 4px;
+}
+.sfEditor .sfStep button {
+  padding: 5px;
+  min-height: 32px;
+  width: 32px;
+  justify-content: center;
+}
+.sfEditor .sfStep button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.sfEditor .sfPalette button,
+.editor .sfStep span,
+.editor .sfPick .studioCheck {
+  white-space: normal;
+}
+.sfEditor .sfPick > label:first-child {
+  margin: 0;
+}
+.sfEditor .sfColumns > div > input {
+  margin: 0;
+}
+.sfTools .sfTop > b,
+.sfTools .sfLink > div {
+  min-width: 0;
+}
+.sfEditor .sfImpact > small {
+  display: inline;
+  margin-right: 16px;
+}
+.sfEditor .sfImpact > b {
+  display: block;
+}
+.sfEditor .sfImpact {
+  margin-top: 16px;
+  border-left: 3px solid var(--gold);
+  background: #222934;
+  border-radius: 5px;
+  padding: 10px 14px;
+}
+.sfFoot {
+  border-top: 1px solid var(--studioLine);
+  gap: 10px;
+}
+.sfFoot small {
+  flex: 1 1 200px;
+  color: var(--gold);
+}
+.sfEditor small {
+  line-height: 1.5;
+}
+@media (max-width: 720px) {
+  .sfEditor .sfColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sfEditor .sfScroll,
+  .sfHead,
+  .sfFoot {
+    padding: 12px;
+  }
+  .sfEditor .sfPalette {
+    max-height: 26dvh;
+  }
+  .sfStep {
+    flex-wrap: wrap;
+  }
+  .sfStep > span {
+    flex: 1 1 96px;
+  }
+  .sfStep > div {
+    margin-left: auto;
+  }
+  .sfFoot {
+    justify-content: flex-end;
+  }
+  .sfFoot small {
+    flex: 1 1 100%;
+    max-height: 65px;
+    overflow: auto;
+  }
+  .sfTools {
+    padding: 11px;
+  }
+}

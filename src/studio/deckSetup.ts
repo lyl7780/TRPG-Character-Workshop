@@ -1,5 +1,6 @@
 import { fieldRoom, type DeckRule, type Definition } from "../contracts";
 import { selection, type Table } from "../data";
+import { manualCall } from "../subflows";
 import { deckFields, minimumDeckSpec, redrawIssue } from "../deck";
 import {
   deckPool,
@@ -61,6 +62,7 @@ export function deckSetupIssue(d: Definition, c: DeckSetup) {
   if (c.field) {
     const f = selection(d, c.field);
     if (!f || f.table !== table.id) return "字段或来源表已更换";
+    if (manualCall(d, c.field)) return "请先从子流程中移除此步骤";
     if (f.lookup || f.groupBy || f.exclusive || f.prerequisites || f.thresholds)
       return "请先解除手动选择条件、分类名额和查表";
   } else {

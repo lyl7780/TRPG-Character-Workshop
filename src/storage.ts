@@ -48,7 +48,20 @@ export type Entry = Mod["lock"] & {
   description: string;
   license: string;
   steps: { node: string; label: string }[];
+  subflows?: { id: string; title: string; count: number }[];
 };
+export function callProgress(d: Draft, entry?: Entry) {
+  const frame = d.subflow?.frames.at(-1);
+  if (!frame) return "";
+  const sub = entry?.subflows?.find((f) => f.id === frame.flow);
+  return (
+    (sub?.title ?? "子流程") +
+    " · 第 " +
+    (frame.index + 1) +
+    (sub ? " / " + sub.count : "") +
+    " 步"
+  );
+}
 export type Card = Organizer & {
   draft: Draft;
   final: boolean;
@@ -117,7 +130,22 @@ function entry(m: Mod): Entry {
         node: id,
         label: title,
       }));
-  return { ...m.lock, name, description, license, steps };
+  return {
+    ...m.lock,
+    name,
+    description,
+    license,
+    steps,
+    ...(m.flows.subflows
+      ? {
+          subflows: m.flows.subflows.map((f) => ({
+            id: f.id,
+            title: f.title,
+            count: f.steps.length,
+          })),
+        }
+      : {}),
+  };
 }
 export async function installedTemplates() {
   return db.catalog.toArray();

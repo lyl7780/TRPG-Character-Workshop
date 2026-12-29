@@ -20,12 +20,13 @@ export function packCharacter(
   packageBytes?: Uint8Array,
   history?: ArchiveHistory,
 ) {
+  if (final && d.subflow) throw Error("请先确认或取消当前子流程");
   const files = packageBytes ? [...required, rulesPath] : [...required];
   if (history) files.push(historyPath);
   const entries: Record<string, Uint8Array> = {
     "manifest.json": json({
       kind: "character",
-      specVersion: history ? "0.2.0" : "0.1.0",
+      specVersion: d.subflow ? "0.3.0" : history ? "0.2.0" : "0.1.0",
       characterId: d.draftId,
       version: final ? (history?.ancestors.length ?? 0) + 1 : 0,
       level: packageBytes ? "full" : "snapshot",
@@ -47,6 +48,7 @@ export function packCharacter(
       revision: d.revision,
       node: d.node,
       path: d.path,
+      subflow: d.subflow,
     }),
     "snapshot/summary.json": json(d.snapshot),
   };
@@ -100,6 +102,7 @@ export function unpackCharacter(data: Uint8Array) {
     );
   };
   const m = read("manifest.json");
+  const { node, path, revision, subflow } = read("state/flow.json");
   const bytes: Uint8Array | undefined = entries[rulesPath];
   const paths = bytes ? [...required, rulesPath] : [...required];
   const history: ArchiveHistory | undefined = entries[historyPath]
@@ -117,7 +120,9 @@ export function unpackCharacter(data: Uint8Array) {
   }
   if (
     m?.kind !== "character" ||
-    m.specVersion !== (history ? "0.2.0" : "0.1.0") ||
+    m.specVersion !==
+      (subflow !== undefined ? "0.3.0" : history ? "0.2.0" : "0.1.0") ||
+    (subflow !== undefined && m.version !== 0) ||
     ![0, (history?.ancestors.length ?? 0) + 1].includes(m.version) ||
     m.level !== (bytes ? "full" : "snapshot") ||
     !Array.isArray(m.files) ||
@@ -138,12 +143,12 @@ export function unpackCharacter(data: Uint8Array) {
     rolls,
     draws,
   } = read("character.json");
-  const { node, path, revision } = read("state/flow.json");
   const draft: Draft = {
     draftId: m.characterId,
     revision,
     node,
     path,
+    ...(subflow !== undefined ? { subflow } : {}),
     inputs,
     ...(picks !== undefined ? { picks } : {}),
     ledger,

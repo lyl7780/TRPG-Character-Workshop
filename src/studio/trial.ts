@@ -1,5 +1,6 @@
 import type { Definition, Mod } from "../contracts";
 import { encodePart } from "../wire";
+import { subflowById } from "../subflows";
 import { numericLabel, selection } from "../data";
 import { randomFace, type Roller } from "../dice";
 import {
@@ -26,6 +27,7 @@ type Step = {
   hand?: { round: number; rows: string[]; weighted?: true };
   action: Action;
   path: string[];
+  callPath?: string[];
   draws: { sides: number; face: number }[];
   groups: {
     id: string;
@@ -203,6 +205,13 @@ function apply(
     };
   });
   const path = next.path.slice(draft.path.length);
+  // IDs and positions, never the player's answers or the cancel checkpoints.
+  const callPath = next.subflow?.frames.map(({ flow, index }) => {
+    const step = subflowById(mod, flow)!.steps[index];
+    return [flow, index, step.type, step.bind].join(":");
+  });
+  if (repeat && JSON.stringify(callPath) !== JSON.stringify(repeat.callPath))
+    throw Error("子流程的调用位置或步骤已改变");
   const drawRecord = dealing ? next.draws?.at(-1) : undefined;
   const hand = drawRecord && {
     round: drawRecord.round,
@@ -244,6 +253,7 @@ function apply(
     hand,
     draws,
     path,
+    ...(callPath ? { callPath } : {}),
     mode: repeat?.mode ?? mode,
     groups,
   };

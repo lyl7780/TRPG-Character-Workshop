@@ -38,6 +38,7 @@ const deal = (target: string, again = false): Action => ({
 const reroll: Action = { action: "reroll", payload: { target: "pairTotal" } };
 type Route = {
   name: string;
+  partial?: true;
   input: string;
   actions: Action[];
   expect: Record<string, number | string | undefined>;
@@ -581,6 +582,177 @@ export function expedition(): Exercise {
   };
 }
 
+export function crossing(): Exercise {
+  const project = starter("可复用子流程");
+  project.template = new Uint8Array(
+    readFileSync("examples/cases/crossing.pdf"),
+  );
+  const { pdf, flows } = project.def;
+  pdf.mode = "editable";
+  pdf.bindings = [
+    { field: "traveller", source: "name", type: "text" },
+    { field: "note", source: "note", type: "text" },
+    { field: "languages", source: "languages", type: "text" },
+    ...["coast", "ridge", "river", "sand", "reed"].map((equals) => ({
+      field: equals,
+      source: "languages",
+      type: "checkbox" as const,
+      equals,
+    })),
+    { field: "interpret", source: "interpret", type: "integer" },
+    { field: "guide", source: "guide", type: "integer" },
+    ...["study", "hours"].flatMap((source) =>
+      (["budget", "paid", "remaining"] as const).map((poolValue) => ({
+        field: source + "_" + poolValue,
+        source,
+        poolValue,
+        type: "integer" as const,
+      })),
+    ),
+  ];
+  const open = (target: string): Action => ({
+    action: "subflow.open",
+    payload: { target },
+  });
+  const move = (
+    index: number,
+    port: "next" | "confirm" | "cancel",
+    flow = "prepare",
+  ): Action => ({
+    action: "subflow.move",
+    payload: {
+      flow,
+      index,
+      port,
+      ...flows.subflows!.find((f) => f.id === flow)!.steps[index],
+    },
+  });
+  const language = (id: string) => pick("languages", id);
+  const start = [
+    open("prepare"),
+    text("note", "青鹭"),
+    move(0, "next"),
+    open("local"),
+    language("coast"),
+    language("river"),
+  ];
+  const learn = (id: string) => [
+    ...start,
+    language(id),
+    move(0, "confirm", "local"),
+    move(1, "next"),
+  ];
+  const first = [
+    pay("interpret", 2),
+    pay("guide", 1),
+    move(2, "confirm"),
+    next,
+  ];
+  const jump: Action = {
+    action: "subflow.jump",
+    payload: { flow: "prepare", from: 0, to: 1 },
+  };
+  const again = [
+    open("prepare"),
+    text("note", "北风"),
+    jump,
+    open("local"),
+    language("sand"),
+    language("ridge"),
+    move(0, "confirm", "local"),
+    move(1, "next"),
+    pay("guide", 0),
+    pay("interpret", 3),
+  ];
+  return {
+    key: "crossing",
+    name: "可复用子流程",
+    modName: "渡口行记",
+    project,
+    change:
+      "修订后，选择沙原语会给传译加 1，向导最多投入 1 点。第一条停在选完两门语言时，可带入试跑继续。第二、三条在核对页重新打开同一子流程，分别取消和确认。",
+    routes: [
+      {
+        name: "中途停点 · 已选两门语言",
+        partial: true,
+        input: "",
+        actions: start,
+        expect: {
+          languages: "海湾语、河谷语",
+          note: "青鹭",
+          interpret: 6,
+          guide: 4,
+        },
+        after: "一致",
+      },
+      {
+        name: "再次进入 · 取消改动",
+        input: "",
+        actions: [
+          ...learn("sand"),
+          ...first,
+          ...again,
+          move(2, "cancel"),
+          next,
+        ],
+        expect: {
+          note: "青鹭",
+          languages: "海湾语、河谷语、沙原语",
+          interpret: 8,
+          guide: 5,
+        },
+        after: "变化",
+      },
+      {
+        name: "再次进入 · 确认改动",
+        input: "",
+        actions: [
+          ...learn("sand"),
+          ...first,
+          ...again,
+          move(2, "confirm"),
+          next,
+        ],
+        expect: {
+          note: "北风",
+          languages: "海湾语、河谷语、山岭语",
+          interpret: 9,
+          guide: 4,
+        },
+        after: "一致",
+      },
+      {
+        name: "向导投入两点",
+        input: "",
+        actions: [
+          ...learn("reed"),
+          pay("interpret", 1),
+          pay("guide", 2),
+          move(2, "confirm"),
+          next,
+          next,
+        ],
+        expect: {
+          note: "青鹭",
+          languages: "海湾语、河谷语、泽地语",
+          interpret: 7,
+          guide: 6,
+        },
+        after: "中断",
+      },
+    ],
+    revise(p) {
+      p.def.rules.pool.limits = [{ record: "guide", max: 1 }];
+      p.def.rules.effects.push({
+        field: "languages",
+        source: "sand",
+        target: "interpret",
+        add: 1,
+      });
+    },
+  };
+}
+
 export const exercises = [
   paths,
   buying,
@@ -591,6 +763,7 @@ export const exercises = [
   swapping,
   journal,
   expedition,
+  crossing,
 ];
 
 function record(mod: Mod, route: Route) {
@@ -599,7 +772,7 @@ function record(mod: Mod, route: Route) {
     trial = act(mod, trial, action, () => {
       throw Error("练习不应额外取随机数");
     });
-  verifyCharacter(mod, trial.draft, true);
+  verifyCharacter(mod, trial.draft, !route.partial);
   if (trial.pending) throw Error(route.name + " · 还有未使用的固定输入");
   for (const [key, value] of Object.entries(route.expect)) {
     if (trial.draft.snapshot.values[key] !== value)

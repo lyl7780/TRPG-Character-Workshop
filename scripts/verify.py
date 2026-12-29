@@ -379,3 +379,51 @@ after = Path('output/studio/expedition-scribe.pdf')
 if before.exists() or after.exists():
     verify_expedition(before, '勘察员')
     verify_expedition(after, '记录员')
+
+
+def verify_crossing(path, choice=None):
+    """Check the value tree, widget appearances and multilingual selection order."""
+    doc = PdfReader(path)
+    assert len(doc.pages) == 1 and not doc.attachments
+    assert '渡口行记' in doc.pages[0].extract_text()
+    fields = doc.get_fields()
+    keep = choice == 'keep'
+    values = dict.fromkeys(['traveller', 'note', 'languages', 'interpret', 'guide'], '')
+    if choice:
+        values.update(traveller='青屿', note='北风' if keep else '青鹭',
+                      languages='海湾语、河谷语、' + ('山岭语' if keep else '沙原语'),
+                      interpret='9' if keep else '8', guide='4' if keep else '5')
+    for pool, amount in [('study', '3'), ('hours', '6')]:
+        for metric in ['budget', 'paid', 'remaining']:
+            values[pool+'_'+metric] = ('0' if metric == 'remaining' else amount) if choice else ''
+    flags = ['coast', 'ridge', 'river', 'sand', 'reed']
+    checked = {'coast', 'river', 'ridge' if keep else 'sand'} if choice else set()
+    for key in flags:
+        values[key] = '/Yes' if key in checked else '/Off'
+    assert set(fields) == set(values)
+    seen = set()
+    for ref in doc.pages[0]['/Annots']:
+        widget = ref.get_object()
+        field = widget.get('/Parent', ref).get_object()
+        key = field['/T']
+        assert key not in seen
+        seen.add(key)
+        assert widget['/Subtype'] == '/Widget'
+        assert not int(fields[key].get('/Ff', 0)) & 1
+        assert (fields[key].get('/V') or '') == values[key], key
+        assert (widget.get('/V', field.get('/V')) or '') == values[key], key
+        normal = widget['/AP']['/N']
+        if key in flags:
+            assert widget['/AS'] == values[key], key
+            normal = normal[widget['/AS']]
+        assert normal.get_data(), key
+    assert seen == set(values)
+    print(path, len(seen), 'widgets OK', choice or 'blank')
+
+
+verify_crossing('examples/cases/crossing.pdf')
+cancel = Path('output/studio/crossing-cancel.pdf')
+keep = Path('output/studio/crossing-keep.pdf')
+if cancel.exists() or keep.exists():
+    verify_crossing(cancel, 'cancel')
+    verify_crossing(keep, 'keep')

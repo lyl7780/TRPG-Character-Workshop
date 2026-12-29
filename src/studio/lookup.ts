@@ -1,3 +1,4 @@
+import { manualCall } from "../subflows";
 import type { Lookup } from "../contracts";
 import type { Table } from "../data";
 import { selection } from "../data";
@@ -73,6 +74,8 @@ export function installLookup(
   const d = p.def;
   if (config.link.mode === "compare" && !config.link.roll)
     throw Error("请先设置标签双骰");
+  if (config.field && manualCall(d, config.field))
+    throw Error("请先从子流程中移除此步骤");
   if (config.field && selection(d, config.field)?.groupBy)
     throw Error("请先解除联动与名额");
   if (config.field && selection(d, config.field)?.exclusive)

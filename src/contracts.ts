@@ -44,6 +44,24 @@ const component = T.Union([
   }),
   obj({ type: T.Literal("summary") }),
 ]);
+// A call groups existing page bindings. Keeping those bindings on the page
+// also exposes all dependencies to the ordinary route and budget checks.
+export const maxCallDepth = 6;
+const subflowKind = T.Union([
+  T.Literal("input"),
+  T.Literal("choice"),
+  T.Literal("pool"),
+  T.Literal("call"),
+]);
+const subflowStep = obj({ type: subflowKind, bind: id });
+const subflow = obj({
+  id,
+  title: T.String({ minLength: 1, maxLength: 100, pattern: "\\S" }),
+  steps: list(subflowStep),
+  free: T.Optional(T.Literal(true)),
+});
+export type Subflow = Static<typeof subflow>;
+export type SubflowStep = Static<typeof subflowStep>;
 const binding = { field: text, source: id, readOnly: T.Optional(T.Boolean()) };
 const common = { id, label: text, required: T.Boolean() };
 const taggedDie = obj({
@@ -84,6 +102,7 @@ export const specVersions = [
   "0.2.20",
   "0.2.21",
   "0.2.22",
+  "0.2.23",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -462,6 +481,7 @@ export const schemas = {
   flows: obj({
     id,
     start: id,
+    subflows: T.Optional(list(subflow)),
     nodes: list(
       T.Union([
         obj({
@@ -503,6 +523,7 @@ export const schemas = {
       title: text,
       columns: T.Optional(T.Literal(2)),
       navigation: T.Optional(navigation),
+      subflows: T.Optional(list(id)),
       components: list(component),
     }),
   ),
@@ -587,6 +608,24 @@ export const checkRequest = ajv.compile(
     payload("deck.swap", { target: id, row: id }),
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("allocation.release", { pool: id }),
+    payload("subflow.open", { target: id }),
+    payload("subflow.jump", {
+      flow: id,
+      from: T.Integer({ minimum: 0, maximum: 119 }),
+      to: T.Integer({ minimum: 0, maximum: 119 }),
+    }),
+    payload("subflow.move", {
+      flow: id,
+      index: T.Integer({ minimum: 0, maximum: 119 }),
+      type: subflowKind,
+      bind: id,
+      port: T.Union([
+        T.Literal("back"),
+        T.Literal("next"),
+        T.Literal("confirm"),
+        T.Literal("cancel"),
+      ]),
+    }),
     payload("exit", { port: id }),
     payload("edit.jump", { target: id }),
     payload("check.return", { target: id }),
@@ -631,12 +670,27 @@ const cardDraw = obj({
   rows: optionalRows(id),
 });
 export type CardDraw = Static<typeof cardDraw>;
+// Only the writable values at entry are kept in a checkpoint. The locked
+// MOD supplies labels, prices and the order of steps on resume.
+const callFrame = obj({
+  flow: id,
+  index: T.Integer({ minimum: 0, maximum: 119 }),
+  opened: T.Integer({ minimum: 1 }),
+  inputs: T.Record(T.String(), T.String({ maxLength: 500 })),
+  picks: T.Optional(T.Record(T.String(), list(id))),
+  ledger: T.Optional(T.Record(T.String(), amount)),
+  allocations: T.Optional(T.Record(T.String(), T.Record(T.String(), amount))),
+});
+const callStack = obj({ caller: id, frames: list(callFrame, maxCallDepth) });
+export type CallFrame = Static<typeof callFrame>;
+export type CallStack = Static<typeof callStack>;
 export const checkSave = ajv.compile(
   obj({
     draftId: text,
     revision,
     node: id,
     path: T.Array(id),
+    subflow: T.Optional(callStack),
     lock: obj({ id, version, digest: T.String({ pattern: "^[a-f0-9]{64}$" }) }),
     inputs: T.Record(T.String(), T.String()),
     picks: T.Optional(T.Record(T.String(), list(id))),

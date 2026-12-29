@@ -253,7 +253,7 @@ function App({ initial }: { initial?: Workspace }) {
             {ws.editToken ? "编辑 V" + ws.version : "草稿 · " + d.revision}
           </small>
         </div>
-        {ws.editToken && (
+        {ws.editToken && !d.subflow && (
           <div className="editNote">
             <small>
               点击步骤可直接跳转。确认后保存为 V{ws.version + 1}，保留原骰点。

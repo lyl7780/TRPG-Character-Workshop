@@ -8,7 +8,25 @@ import {
   selectedValue,
   type Picks,
 } from "./data";
-import type { Mod, Lock, Purchase, CardDraw, ChoiceChange } from "./contracts";
+import type {
+  Mod,
+  Lock,
+  Purchase,
+  CardDraw,
+  ChoiceChange,
+  CallStack,
+  Subflow,
+  SubflowStep,
+} from "./contracts";
+import { controlKey, expandSubflow, pageCalls, subflowById } from "./subflows";
+import {
+  type CallAction,
+  currentCall,
+  expectMove,
+  openCall,
+  closeCall,
+  verifyCallPoint,
+} from "./subflowState";
 import { deckStatus, drawHand, verifyDraws, type DeckAction } from "./deck";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
@@ -55,6 +73,7 @@ import {
   replayRoll,
   rerollProblem,
   rollRules,
+  type Pool,
   type Accounts,
   type RollRecord,
 } from "./mechanics";
@@ -67,6 +86,7 @@ export type Action =
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
   | DeckAction
+  | CallAction
   | { action: "edit.jump"; payload: { target: string } }
   | { action: "check.return"; payload: { target: string } }
   | {
@@ -91,6 +111,7 @@ export type Draft = Accounts &
     rolls: RollRecord[];
     purchases?: Purchase[];
     choiceChanges?: ChoiceChange[];
+    subflow?: CallStack;
     draws?: CardDraw[];
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
@@ -167,6 +188,49 @@ function fieldProblem(m: Mod, f: Field, d: Draft, active?: Picks) {
     ? ""
     : "请完成「" + f.label + "」";
 }
+function requiredPoolProblems(m: Mod, d: Draft, pool: Pool, active: Picks) {
+  if (d.snapshot.route && !d.snapshot.route.pools.includes(pool.id)) return [];
+  const suspended = d.snapshot.suspended?.includes(pool.id);
+  const errors =
+    hasLiveRules(pool) || suspended ? poolIssues(m, d, pool, active) : [];
+  if (!suspended && pool.spendAll) {
+    const left = balance(m.rules, d, pool);
+    if (left > 0) errors.push("请分配剩余的 " + left + " 点" + pool.label);
+  }
+  return errors;
+}
+// Use the same completeness rules as a normal page. A pool may receive
+// joint charges from a later page, so its problems are advisory until the
+// main review. Keep the outer step index even if an inner field is missing.
+export function callReview(m: Mod, d: Draft, part: Subflow | SubflowStep) {
+  const groups = "steps" in part ? part.steps : [part];
+  const active = activeChoices(m, d);
+  const required: { index: number; message: string }[] = [],
+    later: typeof required = [];
+  const pools = poolRules(m.rules);
+  groups.forEach((group, index) => {
+    const fields =
+      group.type === "call"
+        ? expandSubflow(m, subflowById(m, group.bind)!).controls
+        : [group];
+    for (const step of fields) {
+      if (step.type === "pool") {
+        const pool = pools.find((p) => p.id === step.bind)!;
+        for (const message of requiredPoolProblems(m, d, pool, active))
+          later.push({ index, message });
+      } else {
+        const f = m.model.fields.find((v) => v.id === step.bind);
+        const message = f ? fieldProblem(m, f, d, active) : "找不到步骤字段";
+        if (message) required.push({ index, message });
+      }
+    }
+  });
+  return { required, later };
+}
+function requireCall(m: Mod, d: Draft, part: Subflow | SubflowStep) {
+  const { required } = callReview(m, d, part);
+  if (required.length) throw Error(required.map((p) => p.message).join("，"));
+}
 function requiredProblems(m: Mod, d: Draft) {
   const errors: string[] = [];
   const active = activeChoices(m, d);
@@ -174,15 +238,8 @@ function requiredProblems(m: Mod, d: Draft) {
     const issue = fieldProblem(m, f, d, active);
     if (issue) errors.push(issue);
   }
-  for (const pool of poolRules(m.rules)) {
-    if (d.snapshot.route && !d.snapshot.route.pools.includes(pool.id)) continue;
-    if (hasLiveRules(pool) || d.snapshot.suspended?.includes(pool.id))
-      errors.push(...poolIssues(m, d, pool, active));
-    if (d.snapshot.suspended?.includes(pool.id)) continue;
-    const left = balance(m.rules, d, pool);
-    if (pool.spendAll && left > 0)
-      errors.push("请分配剩余的 " + left + " 点" + pool.label);
-  }
+  for (const pool of poolRules(m.rules))
+    errors.push(...requiredPoolProblems(m, d, pool, active));
   return errors;
 }
 export function problems(m: Mod, d: Draft) {
@@ -195,8 +252,9 @@ export function problems(m: Mod, d: Draft) {
 // confirmation page. Only allow a return to a page actually visited.
 export function checkReview(m: Mod, d: Draft) {
   const { node } = current(m, d);
-  if (node.type === "end") return;
+  if (d.subflow || node.type === "end") return;
   if (
+    !m.flows.subflows?.length &&
     !m.rules.validation.checks?.length &&
     !usesLiveRules(m.rules) &&
     !d.snapshot.route &&
@@ -616,6 +674,17 @@ export function verifyDraft(m: Mod, d: Draft) {
     )
       throw Error("SAVE_INPUT_INVALID");
   }
+  if (d.subflow) {
+    // Provisional choices can change an earlier branch. Only the outer
+    // caller must belong to the original route. Recheck every entry state.
+    verifyCallPoint(m, d, current(m, d).page);
+    const prior = structuredClone(d);
+    prior.revision = prior.subflow!.frames.at(-1)!.opened - 1;
+    closeCall(m, prior, true);
+    prior.snapshot = project(m, prior);
+    verifyDraft(m, prior);
+    return;
+  }
   const active = d.snapshot.route?.nodes;
   if (active) {
     if (current(m, d).node.type !== "repair" && !active.includes(d.node))
@@ -702,11 +771,78 @@ export function dispatch(
     if (shared) record.revision = d.revision + 1;
     d.rolls.push(record);
   };
+  const call = currentCall(m, d);
+  let before = old.snapshot.route?.nodes;
+  if (
+    call &&
+    ![
+      "subflow.open",
+      "subflow.jump",
+      "subflow.move",
+      "input.set",
+      "choice.set",
+      "choice.clear",
+      "allocation.set",
+      "allocation.release",
+    ].includes(req.action)
+  )
+    throw Error("请先确认或取消当前子流程");
+  const grouped = page?.subflows && pageCalls(m, page);
   const allows = (type: string, key: string) =>
-    page?.components.some(
-      (c) => c.type !== "summary" && c.type === type && c.bind === key,
-    );
+    call
+      ? call.step.type === type &&
+        call.step.bind === key &&
+        (!d.snapshot.route ||
+          (type === "pool"
+            ? d.snapshot.route.pools
+            : d.snapshot.route.fields
+          ).includes(key))
+      : !grouped?.has(controlKey({ type, bind: key })) &&
+        page?.components.some(
+          (c) => c.type !== "summary" && c.type === type && c.bind === key,
+        );
   switch (req.action) {
+    case "subflow.open":
+      openCall(m, d, page, req.payload.target);
+      break;
+    case "subflow.jump": {
+      const { flow, from, to } = req.payload;
+      if (
+        !call?.flow.free ||
+        call.flow.id !== flow ||
+        call.frame.index !== from ||
+        from === to ||
+        !call.flow.steps[to]
+      )
+        throw Error("当前子流程不能跳到这个步骤");
+      call.frame.index = to;
+      break;
+    }
+    case "subflow.move": {
+      const c = expectMove(call, req);
+      const { port } = req.payload;
+      const last = c.frame.index === c.flow.steps.length - 1;
+      if (port === "back") {
+        if (!c.frame.index) throw Error("已在子流程第一步");
+        c.frame.index--;
+      } else if (port === "next") {
+        if (last) throw Error("已在子流程最后一步");
+        if (!c.flow.free) requireCall(m, d, c.step);
+        c.frame.index++;
+      } else {
+        if (port === "confirm") {
+          if (!last) throw Error("请先完成其余步骤");
+          requireCall(m, d, c.flow);
+          if (d.subflow!.frames.length === 1 && before) {
+            const entry = structuredClone(old);
+            closeCall(m, entry, true);
+            before = project(m, entry).route?.nodes;
+          }
+        } else before = undefined;
+        closeCall(m, d, port === "cancel");
+      }
+      break;
+    }
     case "check.return": {
       const id = req.payload.target;
       if (!checkReview(m, d)?.steps.some((step) => step.id === id))
@@ -901,9 +1037,8 @@ export function dispatch(
     });
   }
   d.snapshot = project(m, d);
-  const after = d.snapshot.route?.nodes,
-    before = old.snapshot.route?.nodes;
-  if (after && before) {
+  const after = d.snapshot.route?.nodes;
+  if (!d.subflow && after && before) {
     const diverged = after.findIndex((id, i) => id !== before[i]);
     // A reused control later in the flow can also change an earlier decision.
     // Re-enter at the last common page so the new arm cannot be skipped.

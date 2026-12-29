@@ -1,7 +1,7 @@
 import Ajv from "ajv";
 import { Type as T } from "@sinclair/typebox";
 import { strToU8, zipSync } from "fflate";
-import { checkRequest, schemas } from "../contracts";
+import { checkRequest, schemas, maxCallDepth } from "../contracts";
 import { readArchive } from "../loader";
 import {
   checkBook,
@@ -25,6 +25,15 @@ const step = object({
   table: T.Optional(id),
   mode,
   path: T.Array(id, { maxItems: 120 }),
+  callPath: T.Optional(
+    T.Array(
+      T.String({
+        pattern:
+          "^[a-zA-Z][a-zA-Z0-9_.-]{0,79}:[0-9]{1,3}:(input|choice|pool|call):[a-zA-Z][a-zA-Z0-9_.-]{0,79}$",
+      }),
+      { minItems: 1, maxItems: maxCallDepth },
+    ),
+  ),
   hand: T.Optional(
     object({
       round: T.Integer({ minimum: 1, maximum: 120 * 21 }),

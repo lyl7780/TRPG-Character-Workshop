@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   backup,
+  callProgress,
   organize,
   install,
   importCopy,
@@ -441,7 +442,11 @@ export function Workshop({
                   <p>
                     {featured.name} · v{featured.version}
                     {" · "}
-                    {steps[step]?.label ?? "返回调整"}
+                    {steps[step]?.label ??
+                      featured.steps.find((x) => x.node === draft.node)
+                        ?.label ??
+                      "返回调整"}
+                    {draft.subflow && " / " + callProgress(draft, featured)}
                   </p>
                   <progress aria-label="当前步骤" max={100} value={pct} />
                   <button
@@ -931,6 +936,11 @@ export function Workshop({
               <p>
                 备份未加密，包含角色资料、流程和骰点。快照只保存当前状态。完整备份还包含历史版本与编辑草稿，请确认有权保存和分发规则包。
               </p>
+              {panel.card.draft.subflow && (
+                <p>
+                  子流程还未确认。备份会保留当前步骤和本次进入前的值，换浏览器后可继续填写或取消返回。
+                </p>
+              )}
               <div className="backupActions">
                 {[false, true].map((full) => (
                   <button
@@ -982,6 +992,9 @@ export function Workshop({
                     ? "已匹配本机规则包"
                     : "缺少对应规则包，将先保存只读快照。"}
               </p>
+              {panel.data.draft.subflow && (
+                <p>含未确认的子流程。打开草稿时将回到原步骤。</p>
+              )}
               <p>作为新副本保存，保留已有角色。请只导入来源可信的文件。</p>
               <button
                 className="primary"

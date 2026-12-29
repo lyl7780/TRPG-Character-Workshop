@@ -7,6 +7,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import type { Definition, Page } from "../contracts";
+import { visibleCalls } from "../subflows";
 import { type Change, requireSpec } from "./project";
 
 type Navigation = NonNullable<Page["navigation"]>;
@@ -24,6 +25,7 @@ export function PageLayout({
 }) {
   const [phone, setPhone] = useState(false);
   const settings = page.navigation ?? initial;
+  const entries = visibleCalls(def, page);
   const node = def.flows.nodes.find(
     (n) => n.type === "page" && n.page === page.id,
   );
@@ -167,14 +169,18 @@ export function PageLayout({
               className="demoFields"
               data-columns={phone ? 1 : (page.columns ?? 1)}
             >
-              {page.components.map((c, i) => (
-                <span
-                  className={c.type === "input" && !c.wide ? "" : "full"}
-                  key={i}
-                >
-                  {labels[i]}
-                </span>
-              ))}
+              {page.components.map((c, i) =>
+                entries[i] === null ? null : (
+                  <span
+                    className={
+                      !entries[i] && c.type === "input" && !c.wide ? "" : "full"
+                    }
+                    key={i}
+                  >
+                    {entries[i] ? "子流程 · " + entries[i].title : labels[i]}
+                  </span>
+                ),
+              )}
             </div>
             {settings.placement === "bottom" && actions}
           </div>

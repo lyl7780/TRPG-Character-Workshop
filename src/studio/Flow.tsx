@@ -267,6 +267,12 @@ export function Flow({
                     }
                   />
                 </label>
+                {page.subflows?.map((id) => (
+                  <small key={id}>
+                    子流程 ·{" "}
+                    {d.flows.subflows?.find((f) => f.id === id)?.title || id}
+                  </small>
+                ))}
                 <button onClick={() => selectPage(page.id)}>
                   <SquareDashedMousePointer />
                   编辑页面内容

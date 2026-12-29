@@ -39,6 +39,7 @@ import {
 } from "../characterTests";
 import { sheetIssues } from "../characterSheet";
 import { branchIssues, forward } from "../routes";
+import { subflowIssues, subflowsAllowed, callingPages } from "../subflows";
 import { lookupProblem } from "../lookup";
 import { groupProblem, groupsAllowed } from "../choiceGroups";
 import { exclusiveProblem, exclusionsAllowed } from "../exclusions";
@@ -557,6 +558,13 @@ export function inspectProject(d: Definition): ProjectIssue[] {
 
   const nodes = new Map(f.nodes.map((n) => [n.id, n]));
   const branching = f.nodes.some((n) => n.type === "branch");
+  for (const item of subflowIssues(d)) {
+    const page =
+      item.page ??
+      (item.flow && callingPages(d, item.flow)[0]?.id) ??
+      d.pages[0]?.id;
+    note(item.message, "页面布局", { page, anchor: "subflows" });
+  }
   for (const issue of branchIssues(d))
     note(issue.message, "车卡流程", { node: issue.node });
   const path = mainPath(d);
@@ -755,6 +763,7 @@ export function packProject(p: Project) {
     !pricingAllowed(def) ||
     !budgetsAllowed(def) ||
     !cardFeaturesAllowed(def) ||
+    !subflowsAllowed(def) ||
     !groupsAllowed(def) ||
     !exclusionsAllowed(def) ||
     !prerequisitesAllowed(def) ||
@@ -817,6 +826,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
         tables: { ...input.def.tables, skills: [], choices: [] },
       }
     : input.def;
+  if (!subflowsAllowed(def)) throw Error("子流程需要规约 0.2.23");
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");
   if (!groupsAllowed(def)) throw Error("联动选择与分类名额需要规约 0.2.11");
   if (!exclusionsAllowed(def)) throw Error("多选互斥组需要规约 0.2.12");

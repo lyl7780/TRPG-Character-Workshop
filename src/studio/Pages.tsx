@@ -20,6 +20,8 @@ import { type Project, type Change, requireSpec } from "./project";
 import { optionUses } from "./records";
 import { cardUses } from "./cardDesign";
 import { PageLayout } from "./PageLayout";
+import { SubflowTools } from "./SubflowTools";
+import { controlKey, pageCalls } from "../subflows";
 import { RollBatch } from "./RollBatch";
 import { ChoiceSettings, RollSettings, PoolSettings } from "./RuleSettings";
 import {
@@ -57,6 +59,7 @@ export function Pages({
     d.pages.findIndex((x) => x.id === id),
   );
   const page = d.pages[i];
+  const owners = pageCalls(d, page);
   const [dragged, drag] = useState<number>();
   const [available, setAvailable] = useState("");
   const [creating, startCreate] = useState<Component["type"]>();
@@ -107,6 +110,7 @@ export function Pages({
     const c = page.components[index];
     return (
       c &&
+      !owners.has(controlKey(c)) &&
       pg.id !== page.id &&
       pg.components.length < 120 &&
       (c.type === "summary" || !contains(pg, c))
@@ -188,6 +192,12 @@ export function Pages({
         change={change}
         def={d}
         labels={page.components.map((c) => label(d, c))}
+      />
+      <SubflowTools
+        key={"calls:" + page.id}
+        def={d}
+        page={page}
+        change={change}
       />
       <div className="pageBuilder">
         <div className="componentShelf">
@@ -271,6 +281,7 @@ export function Pages({
             　拖动手柄排序，拖至页签可跨页移动。
           </small>
           {page.components.map((c, j) => {
+            const owner = owners.get(controlKey(c));
             const f = d.model.fields.findIndex((x) => x.id === binding(c)),
               field = d.model.fields[f];
             return (
@@ -326,6 +337,7 @@ export function Pages({
                   <span className="space" />
                   <select
                     className="movePage"
+                    disabled={!!owner}
                     aria-label={"移动" + label(d, c) + "到页面"}
                     value=""
                     onChange={(e) => transfer(j, e.target.value)}
@@ -357,6 +369,12 @@ export function Pages({
                   </button>
                   <button
                     aria-label={"移除" + label(d, c)}
+                    disabled={!!owner}
+                    title={
+                      owner
+                        ? "请先编辑子流程「" + owner.title + "」或解除调用"
+                        : undefined
+                    }
                     onClick={() =>
                       change((p) => {
                         p.def.pages[i].components.splice(j, 1);
@@ -366,6 +384,11 @@ export function Pages({
                     <Trash2 />
                   </button>
                 </div>
+                {owner && (
+                  <small className="sfBadge">
+                    子流程 · {owner.title}　移除或跨页移动前请先解除调用
+                  </small>
+                )}
                 {c.type === "pool" && (
                   <PoolSettings p={p} change={change} id={c.bind} />
                 )}

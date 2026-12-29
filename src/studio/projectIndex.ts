@@ -7,6 +7,7 @@ import { conditionText } from "../limits";
 import { poolRules, rollRules } from "../mechanics";
 import { results, rollTargets } from "../dicePair";
 import { controlNames } from "./components";
+import { callingPages, stepLabel } from "../subflows";
 import {
   kind,
   ports,
@@ -209,6 +210,34 @@ export function projectIndex(
       );
     }
   }
+  for (const flow of d.flows.subflows ?? []) {
+    const key = "subflow:" + flow.id;
+    const callers = callingPages(d, flow.id);
+    add(
+      key,
+      "子流程",
+      flow.title,
+      flow.id,
+      {
+        panel: "页面布局",
+        page: callers[0]?.id ?? d.pages[0]?.id,
+        anchor: "subflows",
+      },
+      flow.steps.length + " 步 · " + callers.length + " 页调用",
+      flow.steps.map((s) => stepLabel(d, s)).join(" "),
+    );
+    flow.steps.forEach((s, i) =>
+      link(
+        key,
+        s.type === "call"
+          ? "subflow:" + s.bind
+          : s.type === "pool"
+            ? poolKey(s.bind)
+            : fieldKey(s.bind),
+        "子流程第 " + (i + 1) + " 步",
+      ),
+    );
+  }
   const pages = new Map<string, string[]>();
   const pageNames = new Map(
     d.pages.map((page) => [page.id, page.title || page.id]),
@@ -216,6 +245,12 @@ export function projectIndex(
   for (const page of d.pages) {
     const key = "page:" + page.id;
     const nav = page.navigation;
+    for (const id of page.subflows ?? [])
+      link(key, "subflow:" + id, "子流程入口", false, {
+        panel: "页面布局",
+        page: page.id,
+        anchor: "subflows",
+      });
     add(
       key,
       "页面",

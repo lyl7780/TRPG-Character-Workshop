@@ -69,6 +69,28 @@ function recordedSteps(mod: Mod, item: TrialCase) {
   return item.recording.steps.map((step, i) => {
     const { action, hand, draws } = step;
     let label: string = actionLabels[action.action];
+    const flowName = (id: string) =>
+      mod.flows.subflows?.find((f) => f.id === id)?.title ?? id;
+    if (action.action === "subflow.open")
+      label += " · " + flowName(action.payload.target);
+    if (action.action === "subflow.jump")
+      label =
+        flowName(action.payload.flow) +
+        " · 跳到第 " +
+        (action.payload.to + 1) +
+        " 步";
+    if (action.action === "subflow.move") {
+      const { flow, port } = action.payload;
+      label =
+        {
+          next: "下一步",
+          back: "上一步",
+          confirm: "确认返回",
+          cancel: "取消返回",
+        }[port] +
+        " · " +
+        flowName(flow);
+    }
     if (action.action === "deck.swap") {
       const { target, row } = action.payload;
       const slot = hands.get(target)?.indexOf(row) ?? -1;
@@ -97,6 +119,16 @@ function recordedSteps(mod: Mod, item: TrialCase) {
         <b>{stepName(mod, step.node)}</b>
         <ArrowRight />
         {label}
+        {step.callPath && (
+          <small>
+            {step.callPath
+              .map((key) => {
+                const [flow, index] = key.split(":");
+                return flowName(flow) + " · " + (Number(index) + 1);
+              })
+              .join(" / ")}
+          </small>
+        )}
         {draws.length > 0 && (
           <small>{draws.map((d) => d.face).join("、")}</small>
         )}
@@ -827,6 +859,9 @@ const actionLabels = {
   "deck.swap": "单张换牌",
   "allocation.set": "调整点数",
   "allocation.release": "退回暂停的投入",
+  "subflow.open": "打开子流程",
+  "subflow.jump": "跳转子流程步骤",
+  "subflow.move": "子流程导航",
   exit: "切换步骤",
   "check.return": "返回调整",
   "edit.jump": "跳转",

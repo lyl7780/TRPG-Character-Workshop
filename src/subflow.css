@@ -1,0 +1,222 @@
+button.callEntry {
+  white-space: normal;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  align-items: center;
+  gap: 14px;
+  padding: 17px;
+  margin: 12px 0;
+  border-color: #455165;
+  background: #202936;
+}
+.callEntry > .callIcon {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  background: #36332e;
+  border-radius: 10px;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.callEntry > .callText {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.callEntry > .callText > span:first-child {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.callEntry .callDetail {
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 400;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.callMissing,
+.callPending {
+  color: var(--gold);
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.callPending {
+  margin: 12px 0;
+}
+.callReminder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 15px;
+  margin-top: 12px;
+}
+.callReminder small {
+  flex: 1 1 185px;
+  overflow-wrap: anywhere;
+}
+.callReminder button {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.callEntry > svg {
+  color: var(--dim);
+  flex: none;
+}
+.callHeader {
+  margin-bottom: 22px;
+  scroll-margin-block: 14px;
+}
+.callHeader h2:focus {
+  outline: none;
+}
+.callTrail,
+.callHeading,
+.callActions,
+.callActions > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.callTrail {
+  margin-bottom: 12px;
+}
+.callTrail small {
+  display: block;
+  color: var(--dim);
+  max-width: 100%;
+}
+.callTrail small svg {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.callTrail button {
+  font-size: 14px;
+  background: transparent;
+  color: var(--dim);
+  border-color: var(--edge);
+  gap: 5px;
+  padding: 5px 10px;
+}
+.callHeading small {
+  color: var(--gold);
+}
+.callTrack {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--edge);
+  margin: 14px 0;
+}
+.callTrack li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.callTrack li button {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 5px 9px;
+  min-height: 36px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 7px;
+}
+.callTrack li[aria-current] button {
+  opacity: 1;
+  color: var(--gold);
+  border-color: #8b6d41;
+  background: #332e28;
+}
+.callTrack:has(button) {
+  gap: 8px;
+}
+.callTrack li span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #647085;
+  font-size: 12px;
+}
+.callTrack li[aria-current] {
+  color: var(--gold);
+}
+.callTrack li[aria-current] span {
+  color: var(--panel);
+  background: var(--gold);
+  border-color: var(--gold);
+  font-weight: 700;
+}
+.callTrack li.past > span {
+  border-color: #6eb4a2;
+  color: #96d5c3;
+}
+.callActions {
+  border-top: 1px solid var(--edge);
+  padding-top: 18px;
+  margin-top: 20px;
+  gap: 14px;
+}
+.callActions small {
+  flex: 1 1 185px;
+}
+.callActions > div {
+  gap: 8px;
+  margin-left: auto;
+}
+.callActions button {
+  gap: 6px;
+}
+.callEntry b,
+.callEntry .callText {
+  white-space: normal;
+}
+.callHeader .callTrack {
+  max-height: 132px;
+  overflow: auto;
+}
+.callHeader .callTrack:has(li:nth-child(8)) {
+  padding-inline-end: 6px;
+}
+@container tcw-screen (max-width:460px) {
+  button.callEntry {
+    white-space: normal;
+    padding: 12px;
+    gap: 10px;
+  }
+  .callEntry > .callIcon {
+    width: 30px;
+    height: 30px;
+  }
+  .callTrack {
+    gap: 6px 12px;
+  }
+  .callActions > div {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .callActions button {
+    padding-inline: 10px;
+  }
+}

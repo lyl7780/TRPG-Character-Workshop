@@ -17,7 +17,13 @@ import {
   Undo2,
   Tags,
 } from "lucide-react";
-import { type Card, type Entry, duplicate, organize } from "./storage";
+import {
+  type Card,
+  type Entry,
+  duplicate,
+  organize,
+  callProgress,
+} from "./storage";
 import "./warehouse.css";
 const categories = [
   ["全部角色", LayoutGrid, (c: Card) => c.location === "current"],
@@ -168,6 +174,11 @@ export function Warehouse({
                     <small>
                       {rule?.name ?? c.draft.lock.id} · v{c.draft.lock.version}
                     </small>
+                    {c.draft.subflow && (
+                      <small title={callProgress(c.draft, rule)}>
+                        {callProgress(c.draft, rule)}
+                      </small>
+                    )}
                     {!!c.tags?.length && (
                       <small style={{ color: "var(--gold)" }}>
                         {c.tags.join(" · ")}

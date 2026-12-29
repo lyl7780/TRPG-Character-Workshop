@@ -62,6 +62,7 @@ export async function checkTableRolls(p) {
   await press("返回编辑器");
   await press("返回工程列表");
   await checkConditionalPools(p, press);
+  await checkSubflows(p, press);
 }
 
 async function checkConditionalPools(p, press) {
@@ -108,6 +109,47 @@ async function checkConditionalPools(p, press) {
   await office.fill("1");
   await expect(hours).toContainText("2 / 4");
   await press("下一步");
+  await press("完成试跑");
+  await expect(p.getByText("试跑完成")).toBeVisible();
+  await press("返回编辑器");
+  await press("返回工程列表");
+}
+
+async function checkSubflows(p, press) {
+  const open = "打开子流程 · 行前准备";
+  const done = "确认并返回";
+  const points = p.getByLabel("给传译分配点数");
+  await press("从模板新建");
+  await press("选择通用 · 可复用子流程");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByRole("textbox", { name: "姓名", exact: true }).fill("潮生");
+  await press(open);
+  await p.getByRole("textbox", { name: /旅途代号/ }).fill("青鹭");
+  await press("下一步");
+  await press("打开子流程 · 沿途交流");
+  await p.getByRole("button", { name: /^海湾语/ }).click();
+  await p.getByRole("button", { name: /^河谷语/ }).click();
+  await expect(
+    p.getByRole("button", { name: done, exact: true }),
+  ).toBeDisabled();
+  await p.getByRole("button", { name: /^山岭语/ }).click();
+  await press(done);
+  await press("下一步");
+  await points.fill("3");
+  await press(done);
+  await press("下一步");
+  await expect(p.locator(".allocation")).toContainText("0 / 6");
+  await press(open);
+  await expect(p.locator(".callTrail")).toContainText("核对行程");
+  await press("跳到子流程步骤 · 研习点");
+  await expect(points).toHaveValue("3");
+  await points.fill("1");
+  await expect(p.locator(".allocation")).toContainText("2 / 3");
+  p.once("dialog", (dialog) => dialog.accept());
+  await press("取消子流程 · 行前准备");
+  await expect(p.locator(".allocation")).toContainText("0 / 6");
+  await expect(p.locator(".callEntry")).toContainText("青鹭");
   await press("完成试跑");
   await expect(p.getByText("试跑完成")).toBeVisible();
   await press("返回编辑器");

@@ -3876,5 +3876,297 @@
         }
       ]
     }
+  },
+  "subflows": {
+    "name": "可复用子流程",
+    "description": "在登记页和核对页打开同一份行前准备。填写代号、进入内层选三门语言，再用研习点提升能力。取消时回到调用页。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "note",
+        "label": "旅途代号",
+        "type": "text",
+        "required": false,
+        "limit": 40
+      },
+      {
+        "id": "languages",
+        "label": "通行语言",
+        "type": "choice",
+        "table": "tongues",
+        "required": true,
+        "minSelections": 3,
+        "maxSelections": 3
+      }
+    ],
+    "tables": [
+      {
+        "id": "tongues",
+        "name": "沿途语言",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "coast",
+            "name": "海湾语",
+            "description": "南岸各座港口通行的语言。"
+          },
+          {
+            "id": "ridge",
+            "name": "山岭语",
+            "description": "山路驿站的向导常使用它。"
+          },
+          {
+            "id": "river",
+            "name": "河谷语",
+            "description": "沿河的商队使用它交换消息。"
+          },
+          {
+            "id": "sand",
+            "name": "沙原语",
+            "description": "适合在穿越沙原时询问水源。"
+          },
+          {
+            "id": "reed",
+            "name": "泽地语",
+            "description": "渡船人用它传递水位警告。"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "出行本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "interpret",
+            "name": "传译",
+            "base": 6,
+            "description": "每提升 1 点需要 1 研习点和 2 工时。"
+          },
+          {
+            "id": "guide",
+            "name": "向导",
+            "base": 4,
+            "description": "与传译共用研习点和工时。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [
+        {
+          "id": "study",
+          "label": "研习点",
+          "budget": 3,
+          "table": "skills",
+          "jointCosts": [
+            {
+              "pool": "hours",
+              "basis": "rank",
+              "cost": 2
+            }
+          ],
+          "spendAll": true
+        },
+        {
+          "id": "hours",
+          "label": "工时",
+          "budget": 6,
+          "targets": [],
+          "spendAll": false
+        }
+      ],
+      "effects": [],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "signup",
+        "title": "出发登记",
+        "subflows": [
+          "prepare"
+        ],
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "input",
+            "bind": "note"
+          },
+          {
+            "type": "choice",
+            "bind": "languages"
+          },
+          {
+            "type": "pool",
+            "bind": "study"
+          },
+          {
+            "type": "pool",
+            "bind": "hours"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对行程",
+        "subflows": [
+          "prepare"
+        ],
+        "components": [
+          {
+            "type": "input",
+            "bind": "note"
+          },
+          {
+            "type": "choice",
+            "bind": "languages"
+          },
+          {
+            "type": "pool",
+            "bind": "study"
+          },
+          {
+            "type": "pool",
+            "bind": "hours"
+          },
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "flows": {
+      "id": "create",
+      "start": "step0",
+      "nodes": [
+        {
+          "id": "step0",
+          "type": "page",
+          "page": "signup",
+          "out": {
+            "confirm": "step1"
+          }
+        },
+        {
+          "id": "step1",
+          "type": "page",
+          "page": "review",
+          "out": {
+            "back": "step0",
+            "confirm": "finish"
+          }
+        },
+        {
+          "id": "finish",
+          "type": "end",
+          "result": "created"
+        }
+      ],
+      "subflows": [
+        {
+          "id": "prepare",
+          "title": "行前准备",
+          "free": true,
+          "steps": [
+            {
+              "type": "input",
+              "bind": "note"
+            },
+            {
+              "type": "call",
+              "bind": "local"
+            },
+            {
+              "type": "pool",
+              "bind": "study"
+            }
+          ]
+        },
+        {
+          "id": "local",
+          "title": "沿途交流",
+          "steps": [
+            {
+              "type": "choice",
+              "bind": "languages"
+            }
+          ]
+        }
+      ]
+    },
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "profile",
+          "title": "随行记录",
+          "layout": "list",
+          "hideEmpty": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "note"
+            },
+            {
+              "kind": "field",
+              "source": "languages"
+            }
+          ]
+        },
+        {
+          "id": "training",
+          "title": "出行本领",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        },
+        {
+          "id": "balance",
+          "title": "可用点数",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            {
+              "kind": "pool",
+              "source": "study"
+            },
+            {
+              "kind": "pool",
+              "source": "hours"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

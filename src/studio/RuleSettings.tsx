@@ -56,6 +56,7 @@ import {
 } from "./records";
 import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
+import { manualCall } from "../subflows";
 import { LookupButton } from "./LookupEditor";
 import { DeckButton } from "./DeckEditor";
 import { deckPool } from "../deckPool";
@@ -114,6 +115,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
   const tables = d.tables.collections ?? [];
   const f = selection(d, id)!;
   const conditionRefs = cardUses(d, { kind: "choice", id });
+  const group = manualCall(d, id);
   const pool = table && f.deck ? deckPool(table, f.deck) : undefined;
   const list = pool ? pool.cards.map((c) => c.row) : optionsFor(d, id);
   const [adding, show] = useState(false);
@@ -264,7 +266,14 @@ export function ChoiceSettings({ p, change, id }: Props) {
                   field={f}
                 />
               )}
-              {!f.groupBy &&
+              {group && (
+                <small>
+                  子流程「{group.title}
+                  」使用手动选择。若要改为查表或抽牌，请先从子流程中移除此步骤。
+                </small>
+              )}
+              {!group &&
+                !f.groupBy &&
                 !f.exclusive &&
                 !f.prerequisites &&
                 !f.thresholds && (
