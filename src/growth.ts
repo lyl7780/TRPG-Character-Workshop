@@ -4,11 +4,25 @@ import {
   type Advancement,
   type GrowthRules,
 } from "./contracts";
+import {
+  invalid,
+  checkProblem,
+  verifyCheck,
+  runCheck,
+  yieldOf,
+  nextRound,
+  checksAllowed,
+} from "./growthChecks";
+export { GrowthConflict } from "./growthChecks";
+import type { GrowthAttempt } from "./contracts";
+import type { Roller } from "./dice";
 import { numericRows, numericLabel } from "./data";
 import type { Draft } from "./engine";
 
 export type GrowthAction =
   | { action: "growth.session"; payload: { value: string } }
+  | { action: "growth.check"; payload: { target: string } }
+  | { action: "growth.decline"; payload: { target: string; decline: boolean } }
   | { action: "growth.set"; payload: { target: string; amount: number } }
   | {
       action: "growth.allocate";
@@ -21,21 +35,45 @@ export function growthProblem(d: Definition) {
   const plan = d.rules.growth;
   if (!plan) return "";
   if (!supports(d.manifest.specVersion, "0.2.24")) return "成长需要规约 0.2.24";
+  if (!checksAllowed(d)) return "成长检定需要规约 0.2.27";
   if (!plan.label.trim() || plan.label.length > 50)
     return "请填写 1 至 50 字的成长点数名称";
   const valid = (n: number) => Number.isInteger(n) && n > 0 && n <= 10000;
-  if (!valid(plan.budget)) return "每次成长的可用点数应为 1 至 10000 的整数";
+  if (
+    !valid(plan.budget) &&
+    !(
+      plan.budget === 0 &&
+      plan.targets.length &&
+      plan.targets.every((t) => t.check && t.cost === 0)
+    )
+  )
+    return "每次成长的可用点数应为 1 至 10000 的整数，仅免费检定可设为 0";
   if (!plan.targets.length) return "请为成长添加至少一个数值项";
   const active = new Set(numericRows(d).map((r) => r.id));
   const seen = new Set<string>();
+  const verified = new Set<string>();
   for (const t of plan.targets) {
     if (!active.has(t.record))
       return "成长项目「" + t.record + "」缺少可用数值项";
     const label = numericLabel(d, t.record);
     if (seen.has(t.record)) return "成长项目「" + label + "」重复";
     seen.add(t.record);
-    if (!valid(t.cost) || t.cost > plan.budget)
-      return "「" + label + "」的单价须为正整数且不超过每次成长可用点数";
+    if ((!valid(t.cost) && !(t.check && t.cost === 0)) || t.cost > plan.budget)
+      return (
+        "「" +
+        label +
+        (t.check
+          ? "」的检定费用须为非负整数且不超过每次成长可用点数"
+          : "」的单价须为正整数且不超过每次成长可用点数")
+      );
+    if (t.check) {
+      const key = JSON.stringify(t.check);
+      if (!verified.has(key)) {
+        const problem = checkProblem(t.check);
+        if (problem) return "「" + label + "」" + problem;
+        verified.add(key);
+      }
+    }
     if (t.limit !== undefined && !valid(t.limit))
       return "「" + label + "」的累计成长上限须为 1 至 10000 的整数";
   }
@@ -51,10 +89,6 @@ export function growthTotals(advances: Advancement[] | undefined) {
 export const growthCost = (entry: Advancement) =>
   entry.entries.reduce((total, row) => total + row.paid, 0);
 
-export class GrowthConflict extends Error {}
-function invalid(message: string): never {
-  throw new GrowthConflict(message);
-}
 function rules(m: Definition) {
   if (!m.rules.growth) return invalid("本规则没有启用成长。");
   return m.rules.growth;
@@ -72,32 +106,69 @@ function quote(
   items: Prices,
   points: Record<string, number>,
   earned: Map<string, number>,
+  round: number,
+  checks: GrowthAttempt[] = [],
+  declined: string[] = [],
 ) {
   const plan = rules(m);
   let spent = 0;
-  const entries = Object.entries(points).map(([record, amount]) => {
+  const entries: Advancement["entries"] = Object.entries(points).map(
+    ([record, amount]) => {
+      const item = items.get(record);
+      if (!item)
+        return invalid(
+          "「" + numericLabel(m, record) + "」不在可成长的项目中。",
+        );
+      if (item.check)
+        invalid(
+          "「" + numericLabel(m, record) + "」须通过成长检定，不能直接分配。",
+        );
+      if (!Number.isInteger(amount) || amount <= 0 || amount > 10000)
+        return invalid("每项提升须为正整数。");
+      const total = (earned.get(record) ?? 0) + amount;
+      if (item.limit !== undefined && total > item.limit)
+        return invalid(
+          "「" +
+            numericLabel(m, record) +
+            "」累计最多成长 " +
+            item.limit +
+            " 点。",
+        );
+      const paid = amount * item.cost;
+      spent += paid;
+      if (spent > plan.budget)
+        return invalid(
+          plan.label + "不足，本次最多可用 " + plan.budget + " 点。",
+        );
+      return { record, amount, paid };
+    },
+  );
+  const seen = new Set(Object.keys(points));
+  const skipped = new Set(declined);
+  if (skipped.size !== declined.length) invalid("同一项成长检定被重复放弃。");
+  for (const check of checks) {
+    const { record } = check;
     const item = items.get(record);
-    if (!item)
-      return invalid("「" + numericLabel(m, record) + "」不在可成长的项目中。");
-    if (!Number.isInteger(amount) || amount <= 0 || amount > 10000)
-      return invalid("每项提升须为正整数。");
-    const total = (earned.get(record) ?? 0) + amount;
-    if (item.limit !== undefined && total > item.limit)
-      return invalid(
-        "「" +
-          numericLabel(m, record) +
-          "」累计最多成长 " +
-          item.limit +
-          " 点。",
-      );
-    const paid = amount * item.cost;
+    if (!item || seen.has(record))
+      invalid("同一次成长有重复或无效的检定项目。");
+    verifyCheck(item, check, round);
+    seen.add(record);
+    const paid = item.cost;
     spent += paid;
     if (spent > plan.budget)
-      return invalid(
-        plan.label + "不足，本次最多可用 " + plan.budget + " 点。",
-      );
-    return { record, amount, paid };
-  });
+      invalid(plan.label + "不足，本次最多可用 " + plan.budget + " 点。");
+    const potential = yieldOf(item, check, earned.get(record) ?? 0);
+    const declined = skipped.delete(record);
+    if (declined && !potential) invalid("这次检定没有可放弃的提升。");
+    entries.push({
+      record,
+      paid,
+      amount: declined ? 0 : potential,
+      check,
+      ...(declined ? { declined: true as const } : {}),
+    });
+  }
+  if (skipped.size) invalid("找不到已经投过的成长检定。");
   return { entries, spent, remaining: plan.budget - spent };
 }
 export function growthBill(m: Definition, d: Draft) {
@@ -107,6 +178,9 @@ export function growthBill(m: Definition, d: Draft) {
     prices(plan),
     d.growthDraft?.amounts ?? {},
     growthTotals(d.advances),
+    nextRound(d),
+    d.growthDraft?.checks,
+    d.growthDraft?.declined,
   );
 }
 export function verifyGrowth(m: Definition, d: Draft) {
@@ -121,7 +195,7 @@ export function verifyGrowth(m: Definition, d: Draft) {
     ...(d.draws ?? []).map((r) => r.revision),
   ]);
   let last = 0;
-  for (const turn of d.advances ?? []) {
+  for (const [index, turn] of (d.advances ?? []).entries()) {
     const { entries, revision, session } = turn;
     if (
       !session.trim() ||
@@ -132,11 +206,29 @@ export function verifyGrowth(m: Definition, d: Draft) {
     )
       invalid("成长记录的场次或先后顺序不正确。");
     last = revision;
-    const points = Object.fromEntries(entries.map((e) => [e.record, e.amount]));
-    if (Object.keys(points).length !== entries.length)
+    const manual = entries.filter((e) => !("check" in e));
+    const rolls = entries.flatMap((e) => ("check" in e ? [e.check] : []));
+    const declined = entries.flatMap((e) =>
+      "declined" in e && e.declined ? [e.record] : [],
+    );
+    const points = Object.fromEntries(manual.map((e) => [e.record, e.amount]));
+    if (Object.keys(points).length !== manual.length)
       invalid("同一次成长有重复项目。");
-    const expected = quote(m, items, points, totals);
+    const expected = quote(
+      m,
+      items,
+      points,
+      totals,
+      index + 1,
+      rolls,
+      declined,
+    );
     for (const [i, e] of entries.entries()) {
+      if (
+        e.record !== expected.entries[i].record ||
+        e.amount !== expected.entries[i].amount
+      )
+        invalid("成长检定的项目或实际提升与记录不一致。");
       if (e.paid !== expected.entries[i].paid)
         invalid(
           "「" +
@@ -156,11 +248,23 @@ export function verifyGrowth(m: Definition, d: Draft) {
       !m.flows.nodes.some((n) => n.id === d.node && n.type === "end")
     )
       invalid("成长草稿的正式版本或流程位置不正确。");
-    quote(m, items, amounts, totals);
+    quote(
+      m,
+      items,
+      amounts,
+      totals,
+      nextRound(d),
+      d.growthDraft.checks,
+      d.growthDraft.declined,
+    );
   }
 }
 
-export function beginGrowth(m: Definition, head: Draft): Draft {
+export function beginGrowth(
+  m: Definition,
+  head: Draft,
+  reserved?: GrowthAttempt[],
+): Draft {
   rules(m);
   if (
     head.growthDraft ||
@@ -169,7 +273,13 @@ export function beginGrowth(m: Definition, head: Draft): Draft {
   )
     return invalid("请先完成角色并结束正在进行的编辑。");
   const copy = structuredClone(head);
-  copy.growthDraft = { baseRevision: head.revision, session: "", amounts: {} };
+  copy.growthDraft = {
+    baseRevision: head.revision,
+    session: "",
+    amounts: {},
+    ...(reserved?.length ? { checks: structuredClone(reserved) } : {}),
+  };
+  if (reserved?.length) growthBill(m, copy);
   copy.revision++;
   copy.receipts = {};
   return copy;
@@ -205,11 +315,46 @@ export function stageGrowth(
   }
   if (pending.topUps) return invalid("请先撤回本次补分，再调整成长项目。");
   const { target, amount } = action.payload;
-  if (!rules(m).targets.some((t) => t.record === target))
-    invalid("该数值项不能成长。");
+  const item = rules(m).targets.find((t) => t.record === target);
+  if (!item) invalid("该数值项不能成长。");
+  if (item.check) invalid("该项目须通过成长检定，不能直接分配。");
   if (amount) pending.amounts[target] = amount;
   else delete pending.amounts[target];
   growthBill(m, d);
+}
+export function stageCheck(
+  m: Definition,
+  d: Draft,
+  action: Extract<GrowthAction, { action: "growth.check" | "growth.decline" }>,
+  roller: Roller,
+) {
+  const pending = d.growthDraft;
+  if (!pending) invalid("请先开始成长。");
+  if (pending.topUps) invalid("请先撤回本次补分，再调整成长项目。");
+  const { target } = action.payload;
+  const item = rules(m).targets.find((t) => t.record === target);
+  if (!item?.check) invalid("此项目不使用成长检定。");
+  const current = pending.checks?.find((c) => c.record === target);
+  const prior = growthTotals(d.advances).get(target) ?? 0;
+  if (action.action === "growth.decline") {
+    if (!current || !yieldOf(item, current, prior))
+      invalid("没有可调整的检定提升。");
+    const list = new Set(pending.declined);
+    if (action.payload.decline) list.add(target);
+    else list.delete(target);
+    if (list.size) pending.declined = [...list];
+    else delete pending.declined;
+    return;
+  }
+  if (current) invalid("本次成长已检定过该项目。");
+  if (item.limit !== undefined && prior >= item.limit)
+    invalid("本项已达累计成长上限。");
+  if (growthBill(m, d).remaining < item.cost)
+    invalid("剩余点数不足以进行这次检定。");
+  const before = d.snapshot.values[target];
+  if (typeof before !== "number") invalid("找不到检定前的数值。");
+  const check = runCheck(item, nextRound(d), before, roller);
+  (pending.checks ??= []).push(check);
 }
 export function applyGrowth(m: Definition, d: Draft) {
   const pending = d.growthDraft;

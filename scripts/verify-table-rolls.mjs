@@ -64,6 +64,7 @@ export async function checkTableRolls(p) {
   await checkConditionalPools(p, press);
   await checkSubflows(p, press);
   await checkGrowth(p, press);
+  await checkGrowthRoll(p, press);
   await checkInstances(p, press);
 }
 
@@ -124,6 +125,35 @@ async function checkInstances(p, press) {
   await press("确认并返回");
   await press("完成试跑");
   await expect(p.getByText("试跑完成")).toBeVisible();
+  await press("返回编辑器");
+  await press("返回工程列表");
+}
+
+async function checkGrowthRoll(p, press) {
+  await press("从模板新建");
+  await press("选择通用 · 成长检定与奖励");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByRole("textbox", { name: "姓名", exact: true }).fill("星槎");
+  await press("完成试跑");
+  await press("试算成长");
+  await p.getByLabel("指定试算骰面").check();
+  await p.getByLabel("试算骰面序列").fill("78 5 10");
+  await press("检定 · 观察");
+  await press("检定 · 攀登");
+  await expect(p.locator(".growthReceipt")).toContainText(
+    /观察 通过 \+5.*攀登 未通过/,
+  );
+  await expect(p.getByLabel("试算骰面序列")).toHaveValue("");
+  await press("预览成长后角色卡");
+  await expect(p.getByRole("dialog", { name: "成长后角色卡" })).toContainText(
+    /观察\s*50/,
+  );
+  await press("关闭大图");
+  await press("结束试算");
+  await expect(p.locator(".trialCard .characterCard")).toContainText(
+    /观察\s*45/,
+  );
   await press("返回编辑器");
   await press("返回工程列表");
 }

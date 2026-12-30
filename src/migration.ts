@@ -1,4 +1,5 @@
-import type { Lock, Mod } from "./contracts";
+import { verifyReserved } from "./growthChecks";
+import type { Lock, Mod, GrowthAttempt } from "./contracts";
 import { verifyGrowth, GrowthConflict } from "./growth";
 import { verifyCharacter } from "./backup";
 import { deckPool } from "./deckPool";
@@ -233,6 +234,7 @@ export function previewMigration(
   from: Mod,
   source: Draft,
   to: Mod,
+  reserved?: GrowthAttempt[],
 ): MigrationPreview {
   const issues = new Set<string>();
   let changes: MigrationChange[] = [],
@@ -259,6 +261,7 @@ export function previewMigration(
   if (issues.size) return stop();
   try {
     verifyGrowth(to, draft);
+    verifyReserved(to, draft, reserved);
     draft.snapshot = project(to, draft);
     changes = migrationChanges(from, source, to, draft);
     quoteHistory(to, draft);

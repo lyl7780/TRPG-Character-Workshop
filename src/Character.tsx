@@ -379,6 +379,12 @@ export function Character({
           )}
         </div>
       </article>
+      {tab !== "版本历史" && !!ws.reserved?.length && (
+        <p className="checkNotice">
+          已保留 {ws.reserved.length}{" "}
+          项成长检定。进入对应的成长轮次时，将沿用原骰面、门槛和费用。
+        </p>
+      )}
       {tab !== "版本历史" && <GrowthLog mod={m} draft={original} />}
       <div className={"roleTabs" + (card ? " withCard" : "")} ref={tabs}>
         {[...(card ? ["角色卡"] : []), "角色总览", "角色资料", "版本历史"].map(

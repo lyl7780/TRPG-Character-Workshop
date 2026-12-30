@@ -211,6 +211,92 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.7" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/成长检定对照-" + version + ".zip"),
+    );
+    const send = async (control, path) => {
+      assert.ok(files[path], path);
+      await p.getByLabel(control).setInputFiles({
+        name: path.split("/").at(-1),
+        mimeType: "application/zip",
+        buffer: Buffer.from(files[path]),
+      });
+    };
+    const visit = (label) =>
+      p.goto(new URL("/?checks=" + label + "#/characters", p.url()).href);
+    const author = "作者/观星手记.trpgproject";
+    const role = "角色/已取消并保留检定.trpgchar";
+    const rules = unzipSync(files[role]);
+    const read = (archive, key) =>
+      JSON.parse(strFromU8(archive[key + ".json"]));
+    await send("选择工程或 MOD", author);
+    await expect(p.locator(".importNotice")).toContainText(
+      /规约版本.*本版最高支持 0\.2\.26/,
+    );
+    await expect(button("导入修复副本")).toHaveCount(0);
+    await expect(p.locator(".projectOpen")).toHaveCount(1);
+    await visit("previous");
+    await expect(button("导入角色")).toBeEnabled();
+    await send("角色档文件", role);
+    await expect(p.getByRole("alert")).toContainText("角色档版本或清单不匹配");
+    await expect(p.locator(".openSheet")).toHaveCount(0);
+
+    await serve(version);
+    await run();
+    assert.deepEqual(await exportCases(), after);
+    await back();
+    await send("选择工程或 MOD", author);
+    const { def } = (await project())["project.json"];
+    assert.equal(def.manifest.specVersion, "0.2.27");
+    assert.equal(def.rules.growth.targets[0].check.gain, "1d6");
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await send("选择案例文件", "作者/成卡案例.trpgtests");
+    await expect(rows).toHaveCount(1);
+    await click("带入试跑", "试算成长");
+    await p.getByLabel("指定试算骰面").check();
+    await p.getByLabel("试算骰面序列").fill("9 9");
+    await click("检定 · 旅人素质 · 灵感", "检定 · 研习项目 · 调查");
+    await expect(p.locator(".growthReceipt")).toContainText(
+      /灵感 未通过.*调查 未通过/,
+    );
+    await click("结束试算", "试跑案例", "全部复测");
+    await expect(rows.locator("span")).toHaveText("一致");
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await visit("current");
+    await expect(button("导入角色")).toBeEnabled();
+    await send("角色档文件", role);
+    await click("确认导入副本", "备份角色");
+    const restored = await download("完整备份（含规则包）");
+    assert.equal(read(restored, "manifest").specVersion, "0.6.0");
+    for (const path of [
+      "dependencies",
+      "character",
+      "snapshot/summary",
+      "state/flow",
+    ])
+      assert.deepEqual(read(restored, path), read(rules, path));
+    await p.locator(".openSheet").click();
+    await click("角色成长");
+    await expect(p.locator(".growthCheck").first()).toContainText(
+      "1d100 [76] = 76",
+    );
+    await expect(button("检定 · 旅人素质 · 灵感")).toHaveCount(0);
+    await click("确认成长为 V2");
+    await expect(p.locator(".roleCover")).toContainText("正式版 V2");
+    await click("返回工作区", "角色仓库", "备份角色");
+    const saved = await download("完整备份（含规则包）");
+    assert.deepEqual(
+      read(saved, "character").advances[0].entries.map((e) => e.check),
+      read(rules, "state/flow").reserved,
+    );
+    assert.equal(read(saved, "snapshot/summary").values.insight, 13);
+    assert.equal(read(saved, "snapshot/summary").values.note, 35);
+    assert.deepEqual(errors, []);
+    console.log("旧版拒绝未知检定规约与待用骰面，新版复测和正式恢复沿用原值");
+  }
   if (previous === "0.3.0-alpha.6" && previewVersion(version).stage === 3) {
     await back();
     const files = unzipSync(

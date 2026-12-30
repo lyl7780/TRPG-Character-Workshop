@@ -115,6 +115,7 @@ export const specVersions = [
   "0.2.24",
   "0.2.25",
   "0.2.26",
+  "0.2.27",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -339,12 +340,35 @@ const modifierProps = {
 };
 // The current package format has no mandatory primary roll, pool or selection.
 export const tableSchema = obj({ collections: optionalRows(collection, 120) });
+const checkNumber = T.Integer({
+  minimum: -Number.MAX_SAFE_INTEGER,
+  maximum: Number.MAX_SAFE_INTEGER,
+});
+const growthExpression = T.String({ minLength: 1, maxLength: 64 });
+const growthCheck = obj({
+  expression: growthExpression,
+  compare: T.Union([
+    T.Literal("gt"),
+    T.Literal("gte"),
+    T.Literal("lt"),
+    T.Literal("lte"),
+  ]),
+  threshold: T.Optional(checkNumber),
+  bound: T.Optional(checkNumber),
+  gain: T.Union([positive, growthExpression]),
+});
+export type GrowthCheck = Static<typeof growthCheck>;
 const growth = T.Optional(
   obj({
     label: T.String({ minLength: 1, maxLength: 50 }),
-    budget: positive,
+    budget: amount,
     targets: list(
-      obj({ record: id, cost: positive, limit: T.Optional(positive) }),
+      obj({
+        record: id,
+        cost: amount,
+        limit: T.Optional(positive),
+        check: T.Optional(growthCheck),
+      }),
       500,
     ),
   }),
@@ -720,6 +744,8 @@ export const checkRequest = ajv.compile(
     payload("allocation.set", { pool: id, target: id, amount }),
     payload("allocation.release", { pool: id }),
     payload("growth.set", { target: id, amount }),
+    payload("growth.check", { target: id }),
+    payload("growth.decline", { target: id, decline: T.Boolean() }),
     payload("growth.session", { value: T.String({ maxLength: 80 }) }),
     payload("growth.allocate", { pool: id, target: id, amount }),
     payload("growth.reset", {}),
@@ -800,15 +826,48 @@ const callFrame = obj({
 const callStack = obj({ caller: id, frames: list(callFrame, maxCallDepth) });
 export type CallFrame = Static<typeof callFrame>;
 export type CallStack = Static<typeof callStack>;
+const growthResult = obj({
+  faces: optionalRows(T.Integer({ minimum: 1, maximum: 1000 }), 200),
+  total: positive,
+});
+const growthAttempt = obj({
+  round: T.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+  record: id,
+  price: amount,
+  rule: growthCheck,
+  limit: T.Optional(positive),
+  before: checkNumber,
+  threshold: checkNumber,
+  test: growthResult,
+  reward: T.Optional(growthResult),
+});
+export type GrowthAttempt = Static<typeof growthAttempt>;
+export const checkReserved = ajv.compile<GrowthAttempt[]>(
+  T.Array(growthAttempt, { minItems: 1 }),
+);
 const advancement = obj({
   revision,
   session: T.String({ minLength: 1, maxLength: 80 }),
-  entries: list(obj({ record: id, amount: positive, paid: positive }), 500),
+  entries: list(
+    T.Union([
+      obj({ record: id, amount: positive, paid: positive }),
+      obj({
+        record: id,
+        amount,
+        paid: amount,
+        check: growthAttempt,
+        declined: flag,
+      }),
+    ]),
+    500,
+  ),
 });
 const growthDraft = obj({
   baseRevision: revision,
   session: T.String({ maxLength: 80 }),
   amounts: T.Record(T.String(), positive),
+  checks: T.Optional(list(growthAttempt, 500)),
+  declined: T.Optional(list(id, 500)),
   topUps: T.Optional(
     list(
       obj({ pool: id, target: id, amount: positive, revision, actionId: text }),

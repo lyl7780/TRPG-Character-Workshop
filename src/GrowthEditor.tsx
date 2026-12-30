@@ -21,6 +21,8 @@ import { visibleSections } from "./characterSheet";
 import { Allocation } from "./Allocation";
 import { PointsInput } from "./PointsInput";
 import { ExportDialog } from "./ExportDialog";
+import { GrowthCheckRow, entryOutcome, checkText } from "./GrowthCheckRow";
+import { randomFace } from "./dice";
 import "./growth.css";
 
 export function GrowthLog({ mod, draft }: { mod: Mod; draft: Draft }) {
@@ -36,7 +38,11 @@ export function GrowthLog({ mod, draft }: { mod: Mod; draft: Draft }) {
           </small>
           {turn.entries.map((row) => (
             <span key={row.record}>
-              {numericLabel(mod, row.record)} +{row.amount} · 消耗 {row.paid}
+              {numericLabel(mod, row.record)} {entryOutcome(row)} · 消耗{" "}
+              {row.paid}
+              {"check" in row && (
+                <small>{checkText(row.check, row.amount, row.declined)}</small>
+              )}
             </span>
           ))}
         </div>
@@ -73,8 +79,13 @@ export function GrowthEditor({
   const [exporting, pdf] = useState(false);
   const bill = growthBill(mod, draft);
   const totals = growthTotals(draft.advances);
+  const entries = new Map(bill.entries.map((e) => [e.record, e]));
+  const checked = rules.targets.some((t) => t.check);
   const result = useMemo(() => {
-    if (!Object.keys(draft.growthDraft!.amounts).length)
+    if (
+      !Object.keys(draft.growthDraft!.amounts).length &&
+      !draft.growthDraft!.checks?.length
+    )
       return { issues: [], changes: [] };
     try {
       const next = previewGrowth(mod, draft);
@@ -99,7 +110,7 @@ export function GrowthEditor({
     .map((target) => ({ ...target, label: numericLabel(mod, target.record) }))
     .filter(
       (t) =>
-        (!onlySelected || pending.amounts[t.record]) &&
+        (!onlySelected || entries.has(t.record)) &&
         (!term ||
           t.label.toLowerCase().includes(term) ||
           t.record.toLowerCase().includes(term)),
@@ -145,20 +156,27 @@ export function GrowthEditor({
             {mod.manifest.name} · v{mod.lock.version}
           </p>
         </div>
-        <div className="growthFunds">
-          <div>
-            <b>{rules.label}</b>
-            <span>
-              剩余 <strong>{bill.remaining}</strong> / {rules.budget}
-            </span>
+        {rules.budget ? (
+          <div className="growthFunds">
+            <div>
+              <b>{rules.label}</b>
+              <span>
+                剩余 <strong>{bill.remaining}</strong> / {rules.budget}
+              </span>
+            </div>
+            <progress
+              value={bill.spent}
+              max={rules.budget}
+              aria-label="本次成长已花费"
+            />
+            <small>已用 {bill.spent} 点 · 剩余点数不结转</small>
           </div>
-          <progress
-            value={bill.spent}
-            max={rules.budget}
-            aria-label="本次成长已花费"
-          />
-          <small>已用 {bill.spent} 点 · 剩余点数不结转</small>
-        </div>
+        ) : (
+          <div className="growthFunds">
+            <b>免费检定</b>
+            <small>本次已检定 {bill.entries.length} 项</small>
+          </div>
+        )}
       </section>
       <div className="growthLayout">
         <section>
@@ -166,6 +184,15 @@ export function GrowthEditor({
             <h2>选择提升项目</h2>
             <span>{bill.entries.length} 项已选</span>
           </div>
+          {checked && (
+            <p className="checkNotice">
+              每次成长，每项只能检定一次。
+              {simulation
+                ? "重置试算后可重新投掷。"
+                : "取消成长或恢复旧版都会保留已投结果。"}
+              放弃提升不会返还费用。
+            </p>
+          )}
           {topping && (
             <div className="growthLocked">
               <small>已开始补分。撤回补分后，可重新选择成长项目。</small>
@@ -203,6 +230,22 @@ export function GrowthEditor({
             const id = item.record,
               value = pending.amounts[id] ?? 0,
               prior = totals.get(id) ?? 0;
+            if (item.check)
+              return (
+                <GrowthCheckRow
+                  key={id}
+                  item={item}
+                  prior={prior}
+                  before={Number(draft.snapshot.values[id])}
+                  after={Number(
+                    preview?.snapshot.values[id] ?? draft.snapshot.values[id],
+                  )}
+                  entry={entries.get(id)}
+                  balance={bill.remaining}
+                  locked={disabled || failed || topping}
+                  send={send}
+                />
+              );
             const max = Math.min(
               value + Math.floor(bill.remaining / item.cost),
               item.limit === undefined ? Infinity : item.limit - prior,
@@ -310,7 +353,7 @@ export function GrowthEditor({
               {bill.entries.map((e) => (
                 <div key={e.record}>
                   <b>
-                    {numericLabel(mod, e.record)} +{e.amount}
+                    {numericLabel(mod, e.record)} {entryOutcome(e)}
                   </b>
                   <span>花费 {e.paid}</span>
                 </div>
@@ -394,7 +437,10 @@ export function GrowthEditor({
               ? "关闭试算后可继续试跑。"
               : "确认后会保留 V" +
                 version +
-                " 和原来的骰点、选择及投入。取消将放弃本次分配。"}
+                " 和原来的骰点、选择及投入。" +
+                (pending.checks?.length
+                  ? "取消后仍会保留本次检定与费用，其他分配将丢弃。"
+                  : "取消将放弃本次分配。")}
           </small>
           <GrowthLog mod={mod} draft={draft} />
         </section>
@@ -414,13 +460,21 @@ export function GrowthTrial({ ws }: { ws: Workspace }) {
   const [trial, set] = useState<Draft>();
   const [error, fail] = useState("");
   const [generation, resetForm] = useState(0);
+  const [faces, supply] = useState("");
+  const [fixed, useFixed] = useState(false);
   const reset = () => {
     resetForm((n) => n + 1);
+    supply("");
     fail("");
     set(beginGrowth(ws.mod, ws.draft));
   };
   function send(action: Action) {
     if (!trial) return;
+    const sequence = faces
+      .trim()
+      .split(/[\s,，、]+/)
+      .filter(Boolean);
+    let used = 0;
     try {
       set(
         dispatch(
@@ -432,12 +486,28 @@ export function GrowthTrial({ ws }: { ws: Workspace }) {
             draftId: trial.draftId,
             expectedRevision: trial.revision,
           },
-          () => {
-            throw Error("成长试算不能掷骰");
+          (sides) => {
+            if (!fixed) return randomFace(sides);
+            const value = sequence[used++];
+            if (
+              !value ||
+              !/^\d+$/.test(value) ||
+              Number(value) < 1 ||
+              Number(value) > sides
+            )
+              throw Error(
+                "请补全试算骰面，第 " +
+                  used +
+                  " 枚应为 1 至 " +
+                  sides +
+                  " 的整数。",
+              );
+            return Number(value);
           },
           true,
         ).draft,
       );
+      if (used) supply(sequence.slice(used).join(" "));
       fail("");
     } catch (e) {
       fail(e instanceof Error ? e.message : "无法完成试算");
@@ -460,6 +530,39 @@ export function GrowthTrial({ ws }: { ws: Workspace }) {
           if (event.target === event.currentTarget) set(undefined);
         }}
       >
+        {ws.mod.rules.growth?.targets.some((t) => t.check) && (
+          <div className="trialFaces">
+            <label>
+              <input
+                type="checkbox"
+                checked={fixed}
+                onChange={(e) => {
+                  useFixed(e.target.checked);
+                  fail("");
+                }}
+              />
+              指定试算骰面
+            </label>
+            {fixed ? (
+              <>
+                <input
+                  aria-label="试算骰面序列"
+                  placeholder="例如 80 6"
+                  value={faces}
+                  onChange={(e) => {
+                    supply(e.target.value);
+                    fail("");
+                  }}
+                />
+                <small>
+                  按检定、奖励的顺序填写，空格分隔。未通过不消耗奖励骰面。
+                </small>
+              </>
+            ) : (
+              <small>当前使用随机骰面，仅影响此次试算。</small>
+            )}
+          </div>
+        )}
         {error && <div role="alert">{error}</div>}
         {trial && (
           <GrowthEditor

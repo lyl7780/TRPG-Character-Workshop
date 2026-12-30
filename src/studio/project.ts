@@ -40,6 +40,7 @@ import {
 import { sheetIssues } from "../characterSheet";
 import { branchIssues, forward } from "../routes";
 import { kind } from "../flowLabels";
+import { checksAllowed } from "../growthChecks";
 import { growthProblem } from "../growth";
 import { subflowIssues, subflowsAllowed, callingPages } from "../subflows";
 import { lookupProblem } from "../lookup";
@@ -751,6 +752,7 @@ export function packProject(p: Project) {
   if (def.flows.instances && !supports(def.manifest.specVersion, "0.2.25"))
     throw Error("为子流程绑定不同内容需要规约 0.2.25");
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
+  if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   const current = !!def.tables.collections;
@@ -837,6 +839,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
         : "子流程需要规约 0.2.23",
     );
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
+  if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");

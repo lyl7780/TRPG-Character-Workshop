@@ -177,6 +177,90 @@
 .growthItem[data-selected="true"] .growthScores strong {
   color: var(--gold);
 }
+.growthCheck {
+  flex-wrap: wrap;
+}
+.growthCheck > div {
+  overflow-wrap: anywhere;
+}
+.growthCheck small,
+.growthLog small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.growthCheck > div:last-child {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  margin-left: auto;
+}
+.growthCheck small {
+  text-wrap: pretty;
+}
+@media (max-width: 560px) {
+  .growthCheck[data-selected="true"] > div:first-child {
+    flex-basis: 100%;
+  }
+  .growthCheck[data-selected="true"] > div:last-child {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 10px;
+    justify-content: space-between;
+    margin: 0;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .growthCheck[data-selected="true"] > div:last-child small:only-child {
+    margin-right: auto;
+  }
+}
+.growthCheck .growthScores em[data-muted="true"] {
+  color: var(--muted);
+}
+.checkNotice {
+  margin: 8px 0 14px;
+  padding: 10px 13px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #f3dbad;
+  background: #80643320;
+  border-left: 2px solid var(--gold);
+}
+.trialFaces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px 15px;
+  border-radius: 12px;
+  background: #192535;
+  border: 1px solid var(--edge);
+}
+.trialFaces label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin: 0;
+}
+.trialFaces label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.trialFaces > input {
+  flex: 1 1 125px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.trialFaces small {
+  flex: 1 1 226px;
+  line-height: 1.5;
+}
 .growthExtras {
   margin-top: 20px;
   border-top: 1px solid var(--edge);

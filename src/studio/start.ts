@@ -121,6 +121,8 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (d.flows.subflows) d.manifest.specVersion = "0.2.23";
   if (d.rules.growth) d.manifest.specVersion = "0.2.24";
   if (d.flows.instances) d.manifest.specVersion = "0.2.25";
+  if (d.rules.growth?.targets.some((t) => t.check))
+    d.manifest.specVersion = "0.2.27";
   p.layout = arrange(d);
   return p;
 }

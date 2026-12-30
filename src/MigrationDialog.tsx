@@ -335,7 +335,7 @@ function Preview({
         if (!active) return;
         receive({
           digest: selected.digest,
-          plan: previewMigration(ws.mod, ws.draft, target),
+          plan: previewMigration(ws.mod, ws.draft, target, ws.reserved),
           changes: releaseChanges(ws.mod, target),
         });
       })

@@ -14,6 +14,7 @@ import {
   type GrowthAction,
   applyGrowth,
   stageGrowth,
+  stageCheck,
   verifyGrowth,
 } from "./growth";
 import type {
@@ -804,6 +805,13 @@ export function dispatch(
       else delete draft.growthDraft!.topUps;
       draft.revision++;
       if (draft.growthDraft!.topUps) projectGrowth(m, draft);
+    } else if (
+      req.action === "growth.check" ||
+      req.action === "growth.decline"
+    ) {
+      draft = structuredClone(old);
+      stageCheck(m, draft, req, roll);
+      draft.revision++;
     } else if (req.action === "growth.session" || req.action === "growth.set") {
       draft = structuredClone(old);
       stageGrowth(m, draft, req);

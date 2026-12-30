@@ -1,6 +1,13 @@
 import { zipSync, unzipSync, strToU8 } from "fflate";
 import { sameLock, validRecipe } from "./packageLocks";
-import { checkSave, type Mod } from "./contracts";
+import { verifyReserved, verifyCheckHistory } from "./growthChecks";
+import {
+  checkSave,
+  checkReserved,
+  type GrowthAttempt,
+  type Advancement,
+  type Mod,
+} from "./contracts";
 import { type Draft, verifyDraft, current, problems } from "./engine";
 import { requireGrowthBase } from "./growth";
 import { loadMod } from "./loader";
@@ -9,6 +16,16 @@ import type { Revision, Stamp } from "./revisions";
 const rulesPath = "mods/base.trpgmod";
 const historyPath = "history/versions.json";
 type ArchiveHistory = { ancestors: Revision[]; stamp?: Stamp };
+function checked(turns: unknown) {
+  return (
+    Array.isArray(turns) &&
+    turns.some(
+      (t: Advancement) =>
+        Array.isArray(t?.entries) &&
+        t.entries.some((e) => e && typeof e === "object" && "check" in e),
+    )
+  );
+}
 function backupSpec(
   state: {
     advances?: unknown;
@@ -17,7 +34,17 @@ function backupSpec(
     lock?: { recipe?: unknown };
   },
   history?: ArchiveHistory,
+  reserved?: GrowthAttempt[],
 ) {
+  if (
+    reserved !== undefined ||
+    checked(state.advances) ||
+    (state.growthDraft &&
+      typeof state.growthDraft === "object" &&
+      "checks" in state.growthDraft) ||
+    history?.ancestors.some((e) => checked(e?.draft?.advances))
+  )
+    return "0.6.0";
   if (state.lock?.recipe !== undefined) return "0.5.0";
   if (
     state.growthDraft !== undefined ||
@@ -39,6 +66,7 @@ export function packCharacter(
   final: boolean,
   packageBytes?: Uint8Array,
   history?: ArchiveHistory,
+  reserved?: GrowthAttempt[],
 ) {
   if (final && d.growthDraft) throw Error("请先确认或取消本次成长");
   if (d.growthDraft && history)
@@ -49,7 +77,7 @@ export function packCharacter(
   const entries: Record<string, Uint8Array> = {
     "manifest.json": json({
       kind: "character",
-      specVersion: backupSpec(d, history),
+      specVersion: backupSpec(d, history, reserved),
       characterId: d.draftId,
       version: final ? (history?.ancestors.length ?? 0) + 1 : 0,
       level: packageBytes ? "full" : "snapshot",
@@ -74,6 +102,7 @@ export function packCharacter(
       path: d.path,
       subflow: d.subflow,
       growthDraft: d.growthDraft,
+      reserved,
     }),
     "snapshot/summary.json": json(d.snapshot),
   };
@@ -130,8 +159,10 @@ export function unpackCharacter(data: Uint8Array) {
   const deps = read("dependencies.json");
   if (!Array.isArray(deps) || deps.length !== 1)
     throw Error("不支持该角色的规则组合");
-  const { node, path, revision, subflow, growthDraft } =
+  const { node, path, revision, subflow, growthDraft, reserved } =
     read("state/flow.json");
+  if (reserved !== undefined && !checkReserved(reserved))
+    throw Error("角色档的成长检定清单格式有误");
   const character = read("character.json");
   const advances = character.advances;
   const bytes: Uint8Array | undefined = entries[rulesPath];
@@ -152,7 +183,11 @@ export function unpackCharacter(data: Uint8Array) {
   if (
     m?.kind !== "character" ||
     m.specVersion !==
-      backupSpec({ subflow, growthDraft, advances, lock: deps[0] }, history) ||
+      backupSpec(
+        { subflow, growthDraft, advances, lock: deps[0] },
+        history,
+        reserved,
+      ) ||
     ((subflow !== undefined || growthDraft !== undefined) && m.version !== 0) ||
     ![0, (history?.ancestors.length ?? 0) + 1].includes(m.version) ||
     m.level !== (bytes ? "full" : "snapshot") ||
@@ -213,7 +248,13 @@ export function unpackCharacter(data: Uint8Array) {
     }
     requireGrowthBase(draft, history.ancestors.at(-1)?.draft);
   }
-  return { draft, bytes, final: m.version > 0, history };
+  return {
+    draft,
+    bytes,
+    final: m.version > 0,
+    history,
+    ...(reserved ? { reserved: reserved as GrowthAttempt[] } : {}),
+  };
 }
 export type Backup = ReturnType<typeof unpackCharacter>;
 export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
@@ -237,9 +278,12 @@ export function verifyCharacter(mod: Mod, d: Draft, final: boolean) {
 export async function verifyBackup(data: Backup, bytes: Uint8Array) {
   const mod = await loadMod(bytes);
   verifyCharacter(mod, data.draft, data.final);
+  verifyReserved(mod, data.draft, data.reserved);
   if (data.history)
     requireGrowthBase(data.draft, data.history.ancestors.at(-1)?.draft);
   for (const r of data.history?.ancestors ?? [])
     verifyCharacter(mod, r.draft, true);
+  if (data.history)
+    verifyCheckHistory(data.draft, data.reserved, data.history.ancestors);
   return mod;
 }

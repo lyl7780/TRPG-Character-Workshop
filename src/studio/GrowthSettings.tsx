@@ -5,6 +5,8 @@ import { growthProblem } from "../growth";
 import type { GrowthRules } from "../contracts";
 import { requireSpec, type Change, type Project } from "./project";
 import { upgradeTables } from "./records";
+import { GrowthCheckBatch } from "./GrowthCheckBatch";
+import { GrowthCheckFields } from "./GrowthCheckFields";
 import "./growthSettings.css";
 
 export function GrowthSettings({ p, change }: { p: Project; change: Change }) {
@@ -105,7 +107,9 @@ export function GrowthSettings({ p, change }: { p: Project; change: Change }) {
               每次可用点数
               <input
                 type="number"
-                min={1}
+                min={
+                  rules.targets.every((t) => t.check && t.cost === 0) ? 0 : 1
+                }
                 max={10000}
                 value={rules.budget}
                 onChange={(e) =>
@@ -115,8 +119,9 @@ export function GrowthSettings({ p, change }: { p: Project; change: Change }) {
             </label>
           </div>
           <small>
-            单价是提升 1
-            点的花费。累计上限只计算历次成长增加的点数，留空表示不设上限。每次确认后未用点数不结转。
+            直接提升按点收费，检定按次收费，可设为
+            0。全部是免费检定时，每次可用点数也可设为
+            0。累计上限只计算历次成长的提升，留空不限。剩余点数不结转。
           </small>
           <div className="growthTools">
             <input
@@ -150,32 +155,74 @@ export function GrowthSettings({ p, change }: { p: Project; change: Change }) {
               选中筛选结果
             </button>
           </div>
+          <GrowthCheckBatch
+            plan={rules}
+            visible={items}
+            name={(id) => numericLabel(d, id)}
+            update={update}
+          />
           {items.slice(0, count).map(({ id, label, target }) => (
             <div key={id} className="growthTarget">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!target}
-                  onChange={() =>
-                    update((plan) => {
-                      if (target)
-                        plan.targets = plan.targets.filter(
-                          (t) => t.record !== id,
-                        );
-                      else plan.targets.push({ record: id, cost: 1 });
-                    })
-                  }
-                />
-                {label}
-              </label>
+              <div className="growthTargetName">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!target}
+                    onChange={() =>
+                      update((plan) => {
+                        if (target)
+                          plan.targets = plan.targets.filter(
+                            (t) => t.record !== id,
+                          );
+                        else plan.targets.push({ record: id, cost: 1 });
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+                {target && (
+                  <select
+                    aria-label={label + "的成长方式"}
+                    value={target.check ? "check" : "direct"}
+                    onChange={(e) =>
+                      change(({ def }) => {
+                        const item = def.rules.growth!.targets.find(
+                          (t) => t.record === id,
+                        )!;
+                        if (e.target.value === "check") {
+                          requireSpec(def, "0.2.27");
+                          item.check = {
+                            expression: "1d100",
+                            compare: "gt",
+                            gain: "1d10",
+                          };
+                          if (!def.rules.growth!.budget) item.cost = 0;
+                        } else {
+                          delete item.check;
+                          item.cost = Math.max(1, item.cost);
+                          def.rules.growth!.budget = Math.max(
+                            item.cost,
+                            def.rules.growth!.budget,
+                          );
+                        }
+                      })
+                    }
+                  >
+                    <option value="direct">直接提升</option>
+                    <option value="check">掷骰检定</option>
+                  </select>
+                )}
+              </div>
               {target && (
                 <>
                   <label>
-                    单价
+                    {target.check ? "每次费用" : "单价"}
                     <input
-                      aria-label={label + "的成长单价"}
+                      aria-label={
+                        label + (target.check ? "的检定费用" : "的成长单价")
+                      }
                       type="number"
-                      min={1}
+                      min={target.check ? 0 : 1}
                       max={rules.budget}
                       value={target.cost}
                       onChange={(e) =>
@@ -207,6 +254,20 @@ export function GrowthSettings({ p, change }: { p: Project; change: Change }) {
                       }
                     />
                   </label>
+                  {target.check && (
+                    <GrowthCheckFields
+                      label={label}
+                      spec={target.check}
+                      cost={target.cost}
+                      change={(edit) =>
+                        update((plan) =>
+                          edit(
+                            plan.targets.find((t) => t.record === id)!.check!,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                 </>
               )}
             </div>

@@ -123,6 +123,7 @@ function App({ initial }: { initial?: Workspace }) {
         action.action !== "input.set" &&
         action.action !== "growth.session" &&
         action.action !== "growth.set" &&
+        action.action !== "growth.decline" &&
         action.action !== "growth.allocate" &&
         action.action !== "growth.reset"
       )
@@ -142,7 +143,10 @@ function App({ initial }: { initial?: Workspace }) {
         !!ws.editToken,
       ).draft;
     }
-    saveFile(packCharacter(copy, false), "应急草稿");
+    saveFile(
+      packCharacter(copy, false, undefined, undefined, ws.reserved),
+      "应急草稿",
+    );
   }
   function home() {
     if (
@@ -267,7 +271,14 @@ function App({ initial }: { initial?: Workspace }) {
             back={home}
             cancel={() => {
               if (
-                window.confirm("放弃本次成长，保留正式版 V" + ws.version + "？")
+                window.confirm(
+                  "放弃本次成长，保留正式版 V" +
+                    ws.version +
+                    "？" +
+                    (d.growthDraft?.checks?.length
+                      ? "本轮骰点已记录，再次进入会沿用相同结果和费用。"
+                      : ""),
+                )
               )
                 void open(() => cancelEdit(ws));
             }}

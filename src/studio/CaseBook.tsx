@@ -866,6 +866,8 @@ const actionLabels = {
   "check.return": "返回调整",
   "edit.jump": "跳转",
   "growth.set": "分配成长点数",
+  "growth.check": "进行成长检定",
+  "growth.decline": "调整检定奖励",
   "growth.session": "记录成长场次",
   "growth.allocate": "补充分配",
   "growth.reset": "撤回补分",

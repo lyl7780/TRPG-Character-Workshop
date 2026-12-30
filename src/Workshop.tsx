@@ -5,6 +5,7 @@ import {
   BundleDialog,
   type Setup,
 } from "./BundleDialog";
+import { verifyReserved } from "./growthChecks";
 import { PackageSources } from "./PackageSources";
 import { ExtensionInput } from "./layerArchive";
 import { collision } from "./packageLocks";
@@ -283,7 +284,10 @@ export function Workshop({
         : find(data.draft)
           ? await installed(data.draft.lock.digest)
           : undefined;
-      if (mod && !data.bytes) verifyCharacter(mod, data.draft, data.final);
+      if (mod && !data.bytes) {
+        verifyCharacter(mod, data.draft, data.final);
+        verifyReserved(mod, data.draft, data.reserved);
+      }
       setPanel({ type: "import", data, mod });
     });
   }
@@ -1136,6 +1140,12 @@ export function Workshop({
                     ? "已匹配本机规则包"
                     : "缺少对应规则包，将先保存只读快照。"}
               </p>
+              {!!panel.data.reserved?.length && (
+                <p>
+                  含 {panel.data.reserved.length}{" "}
+                  条待用成长检定。再次进入对应轮次时沿用原骰点。
+                </p>
+              )}
               {panel.data.draft.growthDraft && (
                 <p>
                   本次成长尚未提交。可继续分配或取消回到原正式数据。

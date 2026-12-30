@@ -12,7 +12,12 @@ import {
   verifyDraft,
 } from "./engine";
 import { beginGrowth, growthBase, requireGrowthBase } from "./growth";
-import type { Lock, Mod } from "./contracts";
+import {
+  verifyReserved,
+  resumeChecks,
+  reservedAfterRestore,
+} from "./growthChecks";
+import type { Lock, Mod, GrowthAttempt } from "./contracts";
 import { isUpgrade, compareVersions, previewMigration } from "./migration";
 import { loadMod } from "./loader";
 import { randomFace, evaluateDice, type DiceRecord } from "./dice";
@@ -37,6 +42,7 @@ export type Workspace = {
   version: number;
   editToken?: string;
   base?: Draft;
+  reserved?: GrowthAttempt[];
 };
 export type Location = "current" | "archive" | "trash";
 type Organizer = {
@@ -340,6 +346,7 @@ export async function restore(id?: string): Promise<Workspace | undefined> {
     requireGrowthBase(pending, head);
   }
   if (head) verifyCharacter(mod, head, true);
+  verifyReserved(mod, draft, journal?.reserved);
   if (!!journal?.editToken !== !!(pending && head))
     throw Error("编辑草稿与正式版本不匹配");
   await db.transaction("rw", db.active, db.recent, async () => {
@@ -352,6 +359,7 @@ export async function restore(id?: string): Promise<Workspace | undefined> {
     version: numberOf(head, journal),
     editToken: journal?.editToken,
     base: pending ? head : undefined,
+    reserved: journal?.reserved,
   };
 }
 export async function start(digest: string): Promise<Workspace> {
@@ -404,6 +412,7 @@ export async function backup(
         ancestors.length
           ? { ancestors, stamp: pending ? undefined : j?.head }
           : undefined,
+        j?.reserved,
       );
     },
   );
@@ -414,6 +423,7 @@ async function insertCopy(
   final: boolean,
   records: Revision[] = [],
   stamp?: Timeline["head"],
+  reserved?: GrowthAttempt[],
 ) {
   const id = crypto.randomUUID();
   const copy = (src: Draft): Draft => ({ ...src, draftId: id, receipts: {} });
@@ -435,10 +445,12 @@ async function insertCopy(
         past,
         head: { at, restoredFrom },
         editToken: final ? undefined : crypto.randomUUID(),
+        ...(reserved ? { reserved } : {}),
       },
       id,
     );
   }
+  if (!head && reserved) await db.journals.add({ past: [], reserved }, id);
   await db.recent.put(Date.now(), id);
   return id;
 }
@@ -452,7 +464,13 @@ export async function duplicate(id: string) {
     let n = 1;
     const prefix = label.slice(0, 28) + " · 副本 ";
     while (used.has(prefix + n)) n++;
-    const newId = await insertCopy(src, !pending);
+    const newId = await insertCopy(
+      src,
+      !pending,
+      [],
+      undefined,
+      (await db.journals.get(id))?.reserved,
+    );
     await db.organizer.add({ ...defaults, alias: prefix + n }, newId);
     return newId;
   });
@@ -473,6 +491,7 @@ export async function importCopy(data: Backup) {
         data.final,
         data.history?.ancestors,
         data.history?.stamp,
+        data.reserved,
       );
     },
   );
@@ -566,10 +585,17 @@ export async function createMigration(
         (await db.packages.get(head.lock.digest)) === undefined
       )
         throw Error(lost);
-      const result = previewMigration(ws.mod, head, mod);
+      const reserved = (await db.journals.get(id))?.reserved;
+      const result = previewMigration(ws.mod, head, mod, reserved);
       if (result.status !== status) throw Error("预览结果已变化，请重新核对。");
       const final = status === "ready";
-      const newId = await insertCopy(result.draft, final);
+      const newId = await insertCopy(
+        result.draft,
+        final,
+        [],
+        undefined,
+        reserved,
+      );
       const used = new Set((await db.organizer.toArray()).map((o) => o.alias));
       const title =
         Array.from(characterName(head.snapshot)).slice(0, 24).join("") +
@@ -589,6 +615,7 @@ export async function createMigration(
       return {
         mod,
         draft: { ...result.draft, draftId: newId },
+        reserved,
         version: final ? 1 : 0,
       };
     },
@@ -603,11 +630,24 @@ export async function beginEdit(
     if (!head || draft) throw Error("SAVE_REV_CONFLICT");
     verifyCharacter(ws.mod, head, true);
     const editToken = crypto.randomUUID();
+    verifyReserved(ws.mod, head, journal?.reserved);
+    const { checks, later } = resumeChecks(head, journal?.reserved);
+    const reserved = mode === "growth" ? later : journal?.reserved;
     const copy =
-      mode === "growth" ? beginGrowth(ws.mod, head) : editDraft(ws.mod, head);
+      mode === "growth"
+        ? beginGrowth(ws.mod, head, checks)
+        : editDraft(ws.mod, head);
     await db.drafts.add(copy);
-    await db.journals.put({ past: [], ...journal, editToken }, id);
-    return { ...ws, draft: copy, base: head, editToken };
+    await db.journals.put(
+      {
+        past: [],
+        ...journal,
+        editToken,
+        ...(journal?.reserved ? { reserved } : {}),
+      },
+      id,
+    );
+    return { ...ws, draft: copy, base: head, editToken, reserved };
   });
 }
 export async function cancelEdit(ws: Workspace): Promise<Workspace> {
@@ -616,8 +656,16 @@ export async function cancelEdit(ws: Workspace): Promise<Workspace> {
     if (!head || !journal?.editToken || draft?.revision !== ws.draft.revision)
       throw Error("SAVE_REV_CONFLICT");
     await db.drafts.delete(id);
-    await db.journals.put({ ...journal, editToken: undefined }, id);
-    return { mod: ws.mod, draft: head, version: ws.version };
+    const checks = draft.growthDraft?.checks;
+    const reserved = checks
+      ? [...checks, ...(journal.reserved ?? [])]
+      : journal.reserved;
+    verifyReserved(ws.mod, head, reserved);
+    await db.journals.put(
+      { ...journal, editToken: undefined, ...(reserved ? { reserved } : {}) },
+      id,
+    );
+    return { mod: ws.mod, draft: head, version: ws.version, reserved };
   });
 }
 export async function revisions(ws: Workspace) {
@@ -637,13 +685,15 @@ export async function restoreRevision(
     if (!head || !source || draft) throw Error("SAVE_REV_CONFLICT");
     verifyCharacter(ws.mod, source, true);
     const copy = { ...source, receipts: {}, revision: head.revision + 1 };
-    await db.journals.put(
-      appendRevision(head, journal, Date.now(), number),
-      id,
-    );
+    const reserved = reservedAfterRestore(head, source, journal?.reserved);
+    verifyReserved(ws.mod, copy, reserved);
+    const timeline = appendRevision(head, journal, Date.now(), number);
+    if (reserved) timeline.reserved = reserved;
+    else delete timeline.reserved;
+    await db.journals.put(timeline, id);
     await db.versions.put(copy);
     await db.recent.put(Date.now(), id);
-    return { mod: ws.mod, draft: copy, version: ws.version + 1 };
+    return { mod: ws.mod, draft: copy, version: ws.version + 1, reserved };
   });
 }
 export async function commit(
@@ -664,7 +714,12 @@ export async function commit(
           saved.receipts[request.actionId].result.revision === saved.revision
         ) {
           dispatch(mod, saved, request, randomFace);
-          return { mod, draft: saved, version };
+          return {
+            mod,
+            draft: saved,
+            version,
+            reserved: (await db.journals.get(request.draftId))?.reserved,
+          };
         }
       }
     }
@@ -688,11 +743,17 @@ export async function commit(
     }
     verifyCharacter(mod, draft, true);
     await db.journals.put(
-      head ? appendRevision(head, journal, at) : { past: [], head: { at } },
+      head
+        ? appendRevision(head, journal, at)
+        : {
+            past: [],
+            head: { at },
+            ...(journal?.reserved ? { reserved: journal.reserved } : {}),
+          },
       id,
     );
     await db.versions.put(draft);
     await db.drafts.delete(id);
-    return { mod, draft, version: ws.version + 1 };
+    return { mod, draft, version: ws.version + 1, reserved: journal?.reserved };
   });
 }

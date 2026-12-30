@@ -4325,6 +4325,129 @@
       ]
     }
   },
+  "checks": {
+    "name": "成长检定与奖励",
+    "description": "填写姓名成卡后试算成长。观察要掷过原值，攀登采用固定门槛，辨向可以直接加点。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "required": true,
+        "limit": 60
+      }
+    ],
+    "tables": [
+      {
+        "id": "skills",
+        "name": "技能",
+        "kind": "numbers",
+        "noAllocation": true,
+        "columns": [],
+        "rows": [
+          {
+            "id": "observe",
+            "name": "观察",
+            "base": 45,
+            "description": "检定骰点高于成长前数值时提升，门槛最高 95。"
+          },
+          {
+            "id": "climb",
+            "name": "攀登",
+            "base": 15,
+            "description": "检定结果不超过 8 时提升 2 点。"
+          },
+          {
+            "id": "bearings",
+            "name": "辨向",
+            "base": 7,
+            "description": "用剩余阅历直接提升。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [],
+      "validation": {
+        "id": "required"
+      },
+      "growth": {
+        "label": "阅历",
+        "budget": 2,
+        "targets": [
+          {
+            "record": "observe",
+            "cost": 1,
+            "limit": 20,
+            "check": {
+              "expression": "1d100",
+              "compare": "gt",
+              "bound": 95,
+              "gain": "1d6"
+            }
+          },
+          {
+            "record": "climb",
+            "cost": 0,
+            "limit": 6,
+            "check": {
+              "expression": "1d20",
+              "compare": "lte",
+              "threshold": 8,
+              "gain": 2
+            }
+          },
+          {
+            "record": "bearings",
+            "cost": 1,
+            "limit": 8
+          }
+        ]
+      }
+    },
+    "pages": [
+      {
+        "id": "register",
+        "title": "登记姓名",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 1,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "skills",
+          "title": "本领",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "instances": {
     "name": "同一流程分开填写",
     "description": "两站共用一组步骤，各自保存手记、任务和研习点。到核对页再次编辑，试试逐层取消。",

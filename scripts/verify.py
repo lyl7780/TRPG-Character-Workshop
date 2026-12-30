@@ -460,6 +460,13 @@ if growth.exists() or trial_growth.exists() or grown_budget.exists():
     verify_journal(grown_budget, dict(investigate='4', note='35', insight='10', budget='40', paid='36',
                                       remaining='4', memo='月亮落下时，山道的尽头亮起了一盏灯。'))
 
+checked_growth = Path('output/studio/checked-growth.pdf')
+checked_trial = Path('output/studio/checked-trial.pdf')
+if checked_growth.exists() or checked_trial.exists():
+    for output in [checked_growth, checked_trial]:
+        verify_journal(output, dict(investigate='6', note='36', insight='13', budget='52', paid='36',
+                                    remaining='16', memo='月亮落下时，山道的尽头亮起了一盏灯。'))
+
 def verify_stations(path, outcome=None):
     """Check both independent budgets, the printed rule and the task widgets."""
     doc = PdfReader(path)

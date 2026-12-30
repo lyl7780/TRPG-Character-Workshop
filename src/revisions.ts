@@ -1,12 +1,16 @@
 import { type Draft, create } from "./engine";
-import type { Mod } from "./contracts";
+import type { Mod, GrowthAttempt } from "./contracts";
 import { poolRules, fundedBudget, type Rules } from "./mechanics";
 import { incoming, paidFrom } from "./settlement";
 import { poolEnabled } from "./poolActivation";
 
 export type Stamp = { at: number; restoredFrom?: number };
 export type Revision = Stamp & { draft: Draft };
-export type Timeline = { past: Revision[]; head?: Stamp };
+export type Timeline = {
+  past: Revision[];
+  head?: Stamp;
+  reserved?: GrowthAttempt[];
+};
 export type Change = {
   label: string;
   before: string | number;
@@ -114,5 +118,9 @@ export function appendRevision(
     ...past[past.length - 1],
     draft: { ...head, receipts: {} },
   };
-  return { past, head: restoredFrom ? { at, restoredFrom } : { at } };
+  return {
+    past,
+    head: restoredFrom ? { at, restoredFrom } : { at },
+    ...(prior?.reserved ? { reserved: prior.reserved } : {}),
+  };
 }
