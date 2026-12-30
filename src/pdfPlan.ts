@@ -3,6 +3,7 @@ import {
   optionsFor,
   isSelected,
   selectedText,
+  selectedIds,
   titleField,
   sourceTable,
 } from "./data";
@@ -162,7 +163,13 @@ export function projectFields(m: Mod, d: Draft, options: ExportOptions) {
           ? !Number.isInteger(original)
           : source?.required &&
             !confirmedEmpty.has(b.source) &&
-            (checked ? original === undefined : !String(value).trim())),
+            // A required selection can have an empty optional property.
+            // The PDF writer independently enforces required widgets.
+            (!checked && b.column && source.type === "choice"
+              ? !selectedIds(active, b.source).length
+              : checked
+                ? original === undefined
+                : !String(value).trim())),
     };
   });
 }

@@ -315,6 +315,26 @@ export function projectIndex(
           link(key, column(map.to), "区间终点");
         }
       }
+      if (f.generator) {
+        features.push("随机填写 嵌套随机表");
+        let source = table;
+        const filters = (columns: {
+          includeColumn?: string;
+          weightColumn?: string;
+        }) => {
+          if (columns.includeColumn)
+            link(key, colKey(source, columns.includeColumn), "随机筛选");
+          if (columns.weightColumn)
+            link(key, colKey(source, columns.weightColumn), "随机权重");
+        };
+        filters(f.generator);
+        for (const parent of f.generator.parents ?? []) {
+          link(key, colKey(source, parent.via), "随机表关联");
+          source = parent.table;
+          link(key, tableKey(source), "上级随机表");
+          filters(parent);
+        }
+      }
       if (f.deck) {
         features.push("无放回抽取 抽牌");
         if (f.deck.includeColumn)

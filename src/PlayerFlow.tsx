@@ -40,6 +40,7 @@ import { Allocation } from "./Allocation";
 import { poolPauses } from "./poolActivation";
 import { PausedAllocation } from "./PausedAllocation";
 import { RollPanel } from "./RollPanel";
+import { GeneratedSummary, GenerationControls } from "./GenerationPanel";
 import { DeckPanel } from "./DeckPanel";
 import { pageRolls, poolRules, rerollProblem, fundingRolls } from "./mechanics";
 import { hasLiveRules } from "./settlement";
@@ -283,7 +284,20 @@ function ChoicePanel({
   return (
     <div role="group" aria-label={field.label} className="choicePanel">
       {heading && <h3>{field.label}</h3>}
-      {(max > 1 || !field.required || !!status) && (
+      {field.generator && (
+        <GenerationControls
+          m={mod}
+          d={draft}
+          field={field}
+          locked={locked}
+          send={(action) => {
+            search("");
+            setReview(false);
+            send(action);
+          }}
+        />
+      )}
+      {(max > 1 || !field.required || !!status || !!field.generator) && (
         <div className="row pickActions">
           <small aria-live="polite">
             {field.required
@@ -791,6 +805,7 @@ export function PlayerFlow({
               )}
             </div>
           )}
+          {call && <GeneratedSummary m={m} d={d} withinCall />}
           <div className={page?.columns === 2 ? "pageColumns" : "pageStack"}>
             {call?.step.type === "call" && (
               <CallEntry

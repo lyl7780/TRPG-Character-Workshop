@@ -49,7 +49,7 @@ if (!Object.keys(files).some((k) => k.endsWith(".mjs")))
 const catalog = JSON.parse(files["catalog.json"]);
 const vite = await createServer({
   configFile: false,
-  server: { middlewareMode: true, hmr: false },
+  server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
 const presets = JSON.parse(read("presets.json"));

@@ -117,6 +117,7 @@ export const specVersions = [
   "0.2.26",
   "0.2.27",
   "0.2.28",
+  "0.2.29",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -296,6 +297,19 @@ const deck = obj({
   weightColumn: T.Optional(id),
 });
 export type DeckRule = Static<typeof deck>;
+// Parent tables are named explicitly, nearest first. Each column belongs
+// to the child table. The player visits the path in the opposite order.
+export const maxGenerationDepth = 5;
+export const maxGenerationRetries = 5;
+const filters = { includeColumn: T.Optional(id), weightColumn: T.Optional(id) };
+const generator = obj({
+  ...filters,
+  parents: T.Optional(
+    list(obj({ via: id, table: id, ...filters }), maxGenerationDepth - 1),
+  ),
+  retries: T.Optional(T.Integer({ minimum: 1, maximum: maxGenerationRetries })),
+});
+export type GeneratorRule = Static<typeof generator>;
 const collection = obj({
   id,
   name: text,
@@ -457,6 +471,7 @@ export const schemas = {
           table: T.Optional(id),
           lookup: T.Optional(lookup),
           deck: T.Optional(deck),
+          generator: T.Optional(generator),
           thresholds: T.Optional(
             T.Array(
               obj({
@@ -740,6 +755,10 @@ export const checkRequest = ajv.compile(
   T.Union([
     payload("input.set", { target: id, value: T.String({ maxLength: 500 }) }),
     payload("choice.set", { target: id, value: id }),
+    payload("choice.generate", {
+      target: id,
+      onward: T.Optional(T.Literal(true)),
+    }),
     payload("choice.clear", {
       target: id,
       pausedOnly: T.Optional(T.Literal(true)),
@@ -821,12 +840,38 @@ const cardDraw = obj({
   rows: optionalRows(id),
 });
 export type CardDraw = Static<typeof cardDraw>;
+// A step without a row records an empty branch. The single remaining
+// candidate takes no ticket. A changed prerequisite must not reroll history.
+const generationStep = obj({
+  table: id,
+  row: T.Optional(id),
+  total: T.Integer({ minimum: 0, maximum: 500_000_000 }),
+  ticket: T.Optional(T.Integer({ minimum: 1, maximum: 500_000_000 })),
+});
+export const generationProof = obj({
+  field: id,
+  eligible: T.String({ maxLength: 500, pattern: "^[01]*$" }),
+  steps: list(generationStep, maxGenerationDepth * (1 + maxGenerationRetries)),
+  result: T.Union([
+    T.Literal("picked"),
+    T.Literal("empty"),
+    T.Literal("limit"),
+  ]),
+});
+export type GenerationProof = Static<typeof generationProof>;
+const generated = T.Optional(
+  list(
+    obj({ ...generationProof.properties, revision: T.Integer({ minimum: 1 }) }),
+  ),
+);
+export type GeneratedChoice = GenerationProof & { revision: number };
 // Only the writable values at entry are kept in a checkpoint. The locked
 // MOD supplies labels, prices and the order of steps on resume.
 const callFrame = obj({
   flow: id,
   index: T.Integer({ minimum: 0, maximum: 119 }),
   opened: T.Integer({ minimum: 1 }),
+  generated,
   inputs: T.Record(T.String(), T.String({ maxLength: 500 })),
   picks: T.Optional(T.Record(T.String(), list(id))),
   ledger: T.Optional(T.Record(T.String(), amount)),
@@ -964,6 +1009,7 @@ export const checkSave = ajv.compile(
     purchases: T.Optional(T.Array(purchase)),
     choiceChanges: T.Optional(T.Array(choiceChange, { minItems: 1 })),
     draws: T.Optional(T.Array(cardDraw, { minItems: 1, maxItems: 120 * 21 })),
+    generated,
     rolls: T.Array(
       obj({
         id,

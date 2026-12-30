@@ -1,0 +1,121 @@
+.generatorEditor .rollSetHeading > small,
+.generatorEditor .generatorLayer .row small {
+  flex: 0 1 auto;
+}
+.editor .rollSet.generatorEditor .formPair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 7px 0 0;
+}
+.editor .rollSet.generatorEditor .formPair label {
+  gap: 0;
+  font-size: 13px;
+}
+.generatorEditor .generatorLayer select {
+  margin-top: 2px;
+}
+.generatorEditor .rollSetBody {
+  font-size: 14px;
+}
+.generatorEditor p {
+  color: var(--dim);
+  margin: 8px 0 14px;
+}
+.addAncestor {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.addAncestor label {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.generatorEditor select,
+.generatorEditor input {
+  min-width: 0;
+  width: 100%;
+}
+.generatorEditor label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 500;
+}
+.generatorHelp {
+  display: block;
+  padding: 10px 12px;
+  background: #1d2633;
+  border-radius: 8px;
+}
+.generatorLayers {
+  margin: 14px 0;
+}
+.generatorLayer {
+  background: #141a23;
+  border: 1px solid var(--edge);
+  padding: 11px 14px;
+  border-radius: 10px;
+}
+.generatorEditor .generatorLayer .row {
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.generatorLayer b {
+  color: #f0f4fc;
+}
+.generatorLayer b span {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #37312a;
+  color: var(--gold);
+  font-size: 12px;
+  width: 23px;
+  height: 23px;
+  margin-right: 9px;
+}
+.generatorLayer .row button {
+  margin-left: auto;
+}
+.generatorLayer .randomCaution {
+  display: block;
+  margin-top: 8px;
+  color: var(--gold);
+}
+.generatorEditor .viaColumn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 6px 18px;
+}
+.generatorEditor .viaColumn svg {
+  flex-shrink: 0;
+  color: var(--gold);
+}
+.generatorEditor .rollSetBody > small:last-child {
+  display: block;
+  margin-top: 12px;
+}
+.generatorEditor .batchActions {
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  .editor .rollSet.generatorEditor .formPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .generatorEditor .addAncestor button {
+    width: 100%;
+    justify-content: center;
+  }
+  .generatorEditor .batchActions .space {
+    display: none;
+  }
+  .generatorEditor .batchActions {
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .generatorEditor .batchActions button:first-child:not(:nth-last-child(2)) {
+    margin-right: auto;
+  }
+}

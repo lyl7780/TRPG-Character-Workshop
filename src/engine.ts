@@ -38,6 +38,12 @@ import {
   closeCall,
   verifyCallPoint,
 } from "./subflowState";
+import {
+  clearGenerated,
+  generateChoice,
+  verifyGenerations,
+} from "./generation";
+import type { GeneratedChoice } from "./contracts";
 import { deckStatus, drawHand, verifyDraws, type DeckAction } from "./deck";
 import { filterInputs, resolveRoute, type InputState } from "./routes";
 import { costTo } from "./pricing";
@@ -93,6 +99,7 @@ export type Action =
       action: "input.set" | "choice.set";
       payload: { target: string; value: string };
     }
+  | { action: "choice.generate"; payload: { target: string; onward?: true } }
   | { action: "choice.clear"; payload: { target: string; pausedOnly?: true } }
   | { action: "roll" | "reroll"; payload: { target: string } }
   | { action: "roll.page"; payload: { table?: string } }
@@ -127,6 +134,7 @@ export type Draft = Accounts &
     choiceChanges?: ChoiceChange[];
     subflow?: CallStack;
     draws?: CardDraw[];
+    generated?: GeneratedChoice[];
     receipts: Record<string, { signature: string; result: Receipt }>;
     snapshot: ReturnType<typeof project>;
   };
@@ -639,6 +647,7 @@ export function verifyDraft(m: Mod, d: Draft) {
     }
     counts.set(item.id, attempts + 1);
   }
+  verifyGenerations(m, d);
   verifyGrowth(m, d);
   if (d.growthDraft?.topUps) projectGrowth(m, d);
   verifyPurchases(m, d, numericIds);
@@ -842,6 +851,7 @@ export function dispatch(
       "input.set",
       "choice.set",
       "choice.clear",
+      "choice.generate",
       "allocation.set",
       "allocation.release",
     ].includes(req.action)
@@ -861,6 +871,15 @@ export function dispatch(
         page?.components.some(
           (c) => c.type !== "summary" && c.type === type && c.bind === key,
         );
+  function recordSelection(field: string) {
+    if (!usesLiveRules(m.rules) || !fundingDependencies(m).fields.has(field))
+      return;
+    (d.choiceChanges ??= []).push({
+      revision: d.revision + 1,
+      field,
+      rows: [...selectedIds(d, field)],
+    });
+  }
   switch (req.action) {
     case "subflow.open":
       openCall(m, d, page, req.payload.target);
@@ -931,6 +950,36 @@ export function dispatch(
       )
         throw Error("FIELD_INVALID");
       d.inputs[target] = value;
+      break;
+    }
+    case "choice.generate": {
+      const { target, onward } = req.payload;
+      if (!allows("choice", target) || (onward && !call))
+        throw Error("CHOICE_INVALID");
+      let f = selection(m, target);
+      if (!f?.generator) throw Error("此处未设置随机填写，请手动选择");
+      // One atomic action may fill consecutive steps in this call only.
+      // Each accepted selection owns a distinct revision for live budgets.
+      for (;;) {
+        if (!generateChoice(m, d, f, roll)) break;
+        recordSelection(f.id);
+        if (!onward || !call || call.frame.index === call.flow.steps.length - 1)
+          break;
+        d.snapshot = project(m, d);
+        const step = call.flow.steps[call.frame.index];
+        if (callReview(m, d, step).required.length) break;
+        const next = call.flow.steps[++call.frame.index];
+        if (
+          next.type !== "choice" ||
+          selectedIds(d, next.bind).length ||
+          (d.snapshot.route && !d.snapshot.route.fields.includes(next.bind))
+        )
+          break;
+        const following = selection(m, next.bind);
+        if (!following?.generator) break;
+        f = following;
+        d.revision++;
+      }
       break;
     }
     case "choice.clear": {
@@ -1084,17 +1133,10 @@ export function dispatch(
     req.action === "reroll"
   )
     applyLookups(m, d);
-  if (
-    (req.action === "choice.set" || req.action === "choice.clear") &&
-    usesLiveRules(m.rules) &&
-    fundingDependencies(m).fields.has(req.payload.target)
-  ) {
+  if (req.action === "choice.set" || req.action === "choice.clear") {
     const field = req.payload.target;
-    (d.choiceChanges ??= []).push({
-      revision: d.revision + 1,
-      field,
-      rows: [...selectedIds(d, field)],
-    });
+    clearGenerated(d, field);
+    recordSelection(field);
   }
   d.snapshot = project(m, d);
   const after = d.snapshot.route?.nodes;

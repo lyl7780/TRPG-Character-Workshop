@@ -39,6 +39,7 @@ import { prerequisiteProblem } from "./prerequisiteChecks";
 import { thresholdsAllowed } from "./thresholds";
 import { thresholdProblem } from "./thresholdChecks";
 import { pairProblem, pairsAllowed, rollTargets } from "./dicePair";
+import { generationIssue, generatorsAllowed } from "./generation";
 import { deckProblem, decksAllowed } from "./deck";
 
 export function validate(d: Definition) {
@@ -79,6 +80,7 @@ export function validate(d: Definition) {
   ref("manifest", "specVersion", prerequisitesAllowed(d));
   ref("manifest", "specVersion", thresholdsAllowed(d));
   ref("manifest", "specVersion", pairsAllowed(d));
+  ref("manifest", "specVersion", generatorsAllowed(d));
   ref("manifest", "specVersion", decksAllowed(d));
   const fieldIssue = fieldLimitIssue(d);
   if (fieldIssue) throw Error(fieldIssue);
@@ -309,6 +311,18 @@ export function validate(d: Definition) {
             i +
             "/thresholds · " +
             issue,
+        );
+    }
+    if (v.type === "choice" && v.generator) {
+      const issue = generationIssue(d, v);
+      if (issue)
+        throw Error(
+          "MOD_REF " +
+            m.files.model +
+            "#/fields/" +
+            i +
+            "/generator · " +
+            issue.message,
         );
     }
     if (v.type === "choice" && v.deck) {

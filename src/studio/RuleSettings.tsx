@@ -58,6 +58,7 @@ import { type Change, type Project, requireSpec } from "./project";
 import { cardUses } from "./cardDesign";
 import { manualCall } from "../subflows";
 import { LookupButton } from "./LookupEditor";
+import { GeneratorButton } from "./GeneratorEditor";
 import { DeckButton } from "./DeckEditor";
 import { deckPool } from "../deckPool";
 import { GroupButton } from "./GroupEditor";
@@ -150,7 +151,9 @@ export function ChoiceSettings({ p, change, id }: Props) {
           来源数据表
           <select
             value={f.table ?? ""}
-            disabled={!!conditionRefs.length || !!f.lookup || !!f.deck}
+            disabled={
+              !!conditionRefs.length || !!f.lookup || !!f.deck || !!f.generator
+            }
             onChange={(e) => switchTo(e.target.value)}
           >
             <option value="">选择已有表，或新建数据表</option>
@@ -167,6 +170,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
             tables.length >= 120 ||
             !!conditionRefs.length ||
             !!f.lookup ||
+            !!f.generator ||
             !!f.deck
           }
           onClick={() => show(!adding)}
@@ -266,13 +270,33 @@ export function ChoiceSettings({ p, change, id }: Props) {
                   field={f}
                 />
               )}
+              {!f.lookup && max === 1 && (
+                <GeneratorButton
+                  key={id + "-random"}
+                  p={p}
+                  change={change}
+                  table={table}
+                  field={f}
+                />
+              )}
+              {f.generator && (
+                <small>
+                  随机填写 · {(f.generator.parents?.length ?? 0) + 1} 层
+                  {f.generator.retries
+                    ? " · 遇空最多重试 " + f.generator.retries + " 次"
+                    : ""}
+                  。切换来源表或多选前请先关闭随机填写功能。
+                </small>
+              )}
               {group && (
                 <small>
-                  子流程「{group.title}
-                  」使用手动选择。若要改为查表或抽牌，请先从子流程中移除此步骤。
+                  子流程「{group.title}」
+                  {f.generator ? "允许手选或随机填写" : "使用手动选择"}
+                  。若要改为查表或抽牌，请先从子流程中移除此步骤。
                 </small>
               )}
               {!group &&
+                !f.generator &&
                 !f.groupBy &&
                 !f.exclusive &&
                 !f.prerequisites &&
@@ -330,6 +354,7 @@ export function ChoiceSettings({ p, change, id }: Props) {
           <label>
             选择方式
             <select
+              disabled={!!f.generator}
               value={max > 1 ? "many" : "one"}
               onChange={(e) => {
                 const many = e.target.value === "many";

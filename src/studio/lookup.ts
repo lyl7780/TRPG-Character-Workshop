@@ -82,6 +82,8 @@ export function installLookup(
     throw Error("请先解除互斥组");
   if (config.field && selection(d, config.field)?.prerequisites)
     throw Error("请先解除前置条件");
+  if (config.field && selection(d, config.field)?.generator)
+    throw Error("请先解除随机填写");
   if (config.field && selection(d, config.field)?.deck)
     throw Error("请先解除无放回抽取");
   if (config.field && selection(d, config.field)?.thresholds)

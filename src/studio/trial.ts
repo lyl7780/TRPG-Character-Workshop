@@ -1,3 +1,5 @@
+import { sameGeneration } from "../generation";
+import type { GenerationProof } from "../contracts";
 import type { Definition, Mod } from "../contracts";
 import { encodePart } from "../wire";
 import { subflowById } from "../subflows";
@@ -25,6 +27,7 @@ type Step = {
   node: string;
   table?: string;
   hand?: { round: number; rows: string[]; weighted?: true };
+  generated?: GenerationProof[];
   action: Action;
   path: string[];
   callPath?: string[];
@@ -115,6 +118,7 @@ function apply(
   trace?: TestTrace,
 ): Trial {
   const { draft, steps, mode } = t;
+  const generating = action.action === "choice.generate";
   const dealing =
     action.action === "deck.draw" ||
     action.action === "deck.redraw" ||
@@ -125,7 +129,8 @@ function apply(
   const queue =
     !repeat &&
     mode === "fixed" &&
-    (dealing ||
+    (generating ||
+      dealing ||
       action.action === "roll" ||
       action.action === "reroll" ||
       action.action === "roll.page")
@@ -133,6 +138,7 @@ function apply(
       : undefined;
   if (repeat && draft.node !== repeat.node) throw Error("当前节点与记录不符");
   const table =
+    generating ||
     dealing ||
     action.action === "choice.set" ||
     (action.action === "choice.clear" && action.payload.pausedOnly)
@@ -146,6 +152,8 @@ function apply(
     let face: number;
     if (repeat) {
       const old = repeat.draws[draws.length];
+      if (generating && (!old || old.sides !== sides))
+        throw Error("随机填写的候选、权重总和或抽取次数已变化");
       if (dealing && (!old || old.sides !== sides))
         throw Error(
           weighted
@@ -157,21 +165,33 @@ function apply(
       face = old.face;
     } else if (mode === "fixed") {
       const raw = queue?.[draws.length];
-      const at = dealing
-        ? "本次第 " +
+      const at = generating
+        ? "随机填写第 " +
           (draws.length + 1) +
-          " 张需要 1 至 " +
+          " 次需要 1 至 " +
           sides +
-          (weighted ? " 的权重位置" : " 的位置")
-        : "本次第 " + (draws.length + 1) + " 颗需要 1 至 " + sides + " 的整数";
+          " 的位置"
+        : dealing
+          ? "本次第 " +
+            (draws.length + 1) +
+            " 张需要 1 至 " +
+            sides +
+            (weighted ? " 的权重位置" : " 的位置")
+          : "本次第 " +
+            (draws.length + 1) +
+            " 颗需要 1 至 " +
+            sides +
+            " 的整数";
       if (!raw) throw Error("固定序列不足。" + at + "，请补充后重试。");
       face = Number(raw);
       if (!/^\d+$/.test(raw) || face < 1 || face > sides)
         throw Error(
           at +
-            (dealing
-              ? "，请修改待用抽牌位置后重试。"
-              : "，请修改待用骰面后重试。"),
+            (generating
+              ? "，请修改待用位置后重试。"
+              : dealing
+                ? "，请修改待用抽牌位置后重试。"
+                : "，请修改待用骰面后重试。"),
         );
     } else face = mode === "high" ? sides : mode === "low" ? 1 : random(sides);
     draws.push({ sides, face });
@@ -212,6 +232,22 @@ function apply(
   });
   if (repeat && JSON.stringify(callPath) !== JSON.stringify(repeat.callPath))
     throw Error("子流程的调用位置或步骤已改变");
+  const generated = generating
+    ? next.generated
+        ?.filter((g) => g.revision > draft.revision)
+        .map(({ field, eligible, steps, result }) => ({
+          field,
+          eligible,
+          steps,
+          result,
+        }))
+    : undefined;
+  if (
+    repeat &&
+    (repeat.generated?.length !== generated?.length ||
+      generated?.some((v, i) => !sameGeneration(v, repeat.generated![i])))
+  )
+    throw Error("随机填写的条件、路径或对应记录已变化，请重新填写");
   const drawRecord = dealing ? next.draws?.at(-1) : undefined;
   const hand = drawRecord && {
     round: drawRecord.round,
@@ -251,6 +287,7 @@ function apply(
     table,
     action,
     hand,
+    ...(generated ? { generated } : {}),
     draws,
     path,
     ...(callPath ? { callPath } : {}),

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { RollHistory } from "./RollPanel";
 import { PairDisplay } from "./PairDisplay";
+import { GeneratedSummary } from "./GenerationPanel";
 import { DeckOverview } from "./DeckPanel";
 import { CharacterCard } from "./CharacterCard";
 import { CardReader } from "./CardReader";
@@ -576,6 +577,7 @@ export function Character({
               </div>
             ))}
           </dl>
+          <GeneratedSummary m={m} d={d} />
           <DeckOverview ws={ws} />
           <h3>锁定规则</h3>
           <small>

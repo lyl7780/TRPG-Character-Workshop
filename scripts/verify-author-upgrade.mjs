@@ -211,6 +211,93 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.10" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/雾海来信-" + version + ".zip"),
+    );
+    const send = async (label, key) => {
+      assert.ok(files[key], key);
+      await p
+        .getByLabel(label)
+        .setInputFiles({
+          name: key.split("/").at(-1),
+          mimeType: "application/zip",
+          buffer: Buffer.from(files[key]),
+        });
+    };
+    const author = "作者/雾海来信.trpgproject";
+    const role = "角色/01-绕过空栈桥，停在回信.trpgchar";
+    const read = (archive, key) =>
+      JSON.parse(strFromU8(archive[key + ".json"]));
+    const visit = (key) =>
+      p.goto(new URL("/?mail=" + key + "#/characters", p.url()).href);
+    const before = unzipSync(files[role]);
+    await send("选择工程或 MOD", author);
+    await expect(p.locator(".importNotice")).toContainText(
+      /规约版本.*本版最高支持 0\.2\.28/,
+    );
+    await expect(button("导入修复副本")).toHaveCount(0);
+    await expect(p.locator(".projectOpen")).toHaveCount(1);
+    await visit("old");
+    await expect(button("导入角色")).toBeEnabled();
+    await send("角色档文件", role);
+    await expect(p.getByRole("alert")).toContainText("角色档版本或清单不匹配");
+    await expect(p.locator(".openSheet")).toHaveCount(0);
+    await serve(version);
+    await run();
+    assert.deepEqual(await exportCases(), after);
+    await back();
+    await send("选择工程或 MOD", author);
+    const { def } = (await project())["project.json"];
+    assert.equal(def.manifest.specVersion, "0.2.29");
+    assert.equal(
+      def.model.fields.find((f) => f.id === "story").generator.parents.length,
+      2,
+    );
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await send("选择案例文件", "作者/八条航线.trpgtests");
+    await expect(rows).toHaveCount(8);
+    await click("全部复测");
+    await expect(p.locator(".caseCounts")).toContainText("未复测 0");
+    assert.deepEqual(
+      await rows.locator("span").allTextContents(),
+      Array(8).fill("一致"),
+    );
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await visit("restore");
+    await expect(button("导入角色")).toBeEnabled();
+    await send("角色档文件", role);
+    await click("确认导入副本", "备份角色");
+    const restored = await download("完整备份（含规则包）");
+    assert.equal(read(restored, "manifest").specVersion, "0.8.0");
+    for (const key of [
+      "character",
+      "snapshot/summary",
+      "dependencies",
+      "state/flow",
+    ])
+      assert.deepEqual(read(restored, key), read(before, key));
+    await p.getByRole("button", { name: /白露/ }).first().click();
+    await expect(p.locator(".generatedSummary")).toContainText("鸥羽信封");
+    await p.reload();
+    await expect(p.locator(".generatedSummary")).toContainText("守塔人");
+    await p.getByRole("textbox", { name: /写下回信/ }).fill("故人可好");
+    await click("确认并返回", "保存角色", "角色资料");
+    await expect(p.locator(".generatedSummary")).toContainText("鸥羽信封");
+    await click("返回工作区", "角色仓库", "备份角色");
+    const done = await download("完整备份（含规则包）");
+    assert.deepEqual(
+      read(done, "character").generated,
+      read(before, "character").generated,
+    );
+    assert.equal(read(done, "snapshot/summary").values.sight, 5);
+    assert.deepEqual(errors, []);
+    console.log(
+      "旧版保留原工程并拒绝新随机表和角色档。新版八条路线一致，恢复到手填步骤后成卡保留原路径。",
+    );
+  }
   if (previous === "0.3.0-alpha.9" && previewVersion(version).stage === 3) {
     await back();
     const source = unzipSync(

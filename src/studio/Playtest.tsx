@@ -89,7 +89,11 @@ export function Playtest({
   const deckItems = deckFields(mod);
   const decks = deckItems.length > 0;
   const weighted = deckItems.some((f) => f.deck.weightColumn);
-  const random = !!rolls.length || decks;
+  const generators = mod.model.fields.some(
+    (f) => f.type === "choice" && f.generator,
+  );
+  const positions = decks || generators;
+  const random = !!rolls.length || positions;
   const used = fixedFaces(steps);
   const sheet = node.type === "end" ? mod.model.sheet : undefined;
   const sections = sheet ? visibleSections(mod, sheet, draft) : [];
@@ -163,11 +167,13 @@ export function Playtest({
             {random && (
               <label className="trialMode">
                 <Dices />
-                {decks
-                  ? rolls.length
-                    ? "骰点和抽牌"
-                    : "试跑抽牌"
-                  : "试跑骰点"}
+                {generators
+                  ? "随机方式"
+                  : decks
+                    ? rolls.length
+                      ? "骰点和抽牌"
+                      : "试跑抽牌"
+                    : "试跑骰点"}
                 <select
                   value={mode}
                   onChange={(e) => {
@@ -178,10 +184,10 @@ export function Playtest({
                   <option value="random">随机</option>
                   <option value="fixed">固定序列</option>
                   <option value="low">
-                    {decks ? "取最小位置或点数" : "每颗取最低"}
+                    {positions ? "取最小位置或点数" : "每颗取最低"}
                   </option>
                   <option value="high">
-                    {decks ? "取最大位置或点数" : "每颗取最高"}
+                    {positions ? "取最大位置或点数" : "每颗取最高"}
                   </option>
                 </select>
               </label>
@@ -219,11 +225,15 @@ export function Playtest({
           {mode === "fixed" && random && (
             <div className="trialFixed">
               <label>
-                {decks
+                {generators
                   ? rolls.length
                     ? "待用骰面和位置"
-                    : "待用抽牌位置"
-                  : "待用骰面"}
+                    : "待用随机位置"
+                  : decks
+                    ? rolls.length
+                      ? "待用骰面和位置"
+                      : "待用抽牌位置"
+                    : "待用骰面"}
                 <textarea
                   rows={1}
                   value={pending}
@@ -231,7 +241,7 @@ export function Playtest({
                   autoComplete="off"
                   spellCheck={false}
                   placeholder={
-                    decks
+                    positions
                       ? "按操作顺序输入，例如 1 2 1"
                       : "逐颗输入，例如 6 4 2 3"
                   }
@@ -242,7 +252,13 @@ export function Playtest({
                 />
               </label>
               <small>
-                {decks ? (
+                {generators ? (
+                  <>
+                    按操作顺序输入。随机表每层从 1
+                    开始，按权重占用位置。重试排除已抽过的分支，只有一项时不消耗序列。已用{" "}
+                    {used.length} 个数。
+                  </>
+                ) : decks ? (
                   <>
                     {rolls.length ? "骰点与抽牌按操作顺序共用序列。" : ""}
                     {weighted
@@ -259,7 +275,9 @@ export function Playtest({
               </small>
               {used.length > 0 && (
                 <details>
-                  <summary>{decks ? "查看已用序列" : "查看已用骰面"}</summary>
+                  <summary>
+                    {positions ? "查看已用序列" : "查看已用骰面"}
+                  </summary>
                   <p>{used.join(" · ")}</p>
                 </details>
               )}
@@ -270,6 +288,8 @@ export function Playtest({
               <small>
                 上次试跑 · {previous.trial.steps.length} 步 ·{" "}
                 {previous.trial.draft.rolls.length} 次掷骰
+                {!!previous.trial.draft.generated?.length &&
+                  " · " + previous.trial.draft.generated.length + " 项随机填写"}
                 {!!previous.trial.draft.draws?.length &&
                   " · " + previous.trial.draft.draws.length + " 次抽牌记录"}
               </small>
@@ -312,7 +332,7 @@ export function Playtest({
           )}
         </div>
         <small className="trialNote">
-          返回编辑器会暂存有效操作和{decks ? "随机结果" : "骰面"}
+          返回编辑器会暂存有效操作和{positions ? "随机结果" : "骰面"}
           。刷新后仅保留主动保存的试跑案例。测试内容不会写入角色仓库和 MOD。
         </small>
       </div>

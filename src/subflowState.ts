@@ -78,8 +78,8 @@ function take<T>(source: Record<string, T>, allowed: Set<string>) {
   );
 }
 
-// Only capture controls a call is allowed to write. Random events, the main
-// path and other fields are never copied into an undo record.
+// Capture writable controls and the paths of their editable suggestions.
+// Restricted rolls, card draws and unrelated inputs never enter a checkpoint.
 export function openCall(
   m: Mod,
   d: Draft,
@@ -98,7 +98,9 @@ export function openCall(
     throw Error("当前页面不能打开这个子流程");
   if ((d.subflow?.frames.length ?? 0) >= maxCallDepth) invalid();
   const { fields, pools } = scope(m, flow);
+  const priorGenerated = d.generated?.filter((g) => fields.has(g.field));
   const frame: CallFrame = {
+    ...(priorGenerated?.length ? { generated: priorGenerated } : {}),
     flow: target,
     index: 0,
     opened: d.revision + 1,
@@ -131,6 +133,14 @@ export function closeCall(m: Mod, d: Draft, cancel: boolean) {
     const { fields, pools } = scope(m, c.flow),
       f = c.frame;
     restore(d.inputs, f.inputs, fields);
+    if (d.generated || f.generated) {
+      const rows = [
+        ...(d.generated ?? []).filter((g) => !fields.has(g.field)),
+        ...(f.generated ?? []),
+      ].sort((a, b) => a.revision - b.revision);
+      if (rows.length) d.generated = rows;
+      else delete d.generated;
+    }
     if (f.picks) restore((d.picks ??= {}), f.picks, fields);
     else if (d.picks) {
       restore(d.picks, {}, fields);
@@ -176,6 +186,12 @@ export function verifyCallPoint(m: Mod, d: Draft, page: Page | undefined) {
   const { pools, fields } = scope(m, c.flow),
     f = c.frame;
   if (
+    f.generated?.some((g) => !fields.has(g.field) || g.revision >= f.opened) ||
+    d.generated?.some(
+      (g) =>
+        g.revision >= f.opened &&
+        (g.revision === f.opened || !fields.has(g.field)),
+    ) ||
     Object.keys(f.inputs).some((k) => !fields.has(k)) ||
     Object.keys(f.picks ?? {}).some((k) => !fields.has(k)) ||
     !!f.ledger !== pools.has(m.rules.pool.id) ||

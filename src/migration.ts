@@ -2,6 +2,7 @@ import { verifyReserved } from "./growthChecks";
 import type { Lock, Mod, GrowthAttempt } from "./contracts";
 import { verifyGrowth, GrowthConflict } from "./growth";
 import { verifyCharacter } from "./backup";
+import { generationSource } from "./generation";
 import { deckPool } from "./deckPool";
 import {
   numericLabel,
@@ -81,6 +82,20 @@ function checkRandom(from: Mod, source: Draft, to: Mod, issues: Set<string>) {
       normalized(match.expression) !== normalized(rule.expression)
     )
       issues.add("「" + label + "」的掷骰规则已移除或变更，无法沿用原骰面。");
+  }
+  for (const { field: id } of source.generated ?? []) {
+    const old = selection(from, id)!,
+      next = selection(to, id);
+    if (
+      !next?.generator ||
+      generationSource(from, old) !== generationSource(to, next)
+    ) {
+      issues.add(
+        "「" +
+          old.label +
+          "」的随机表、关联路径、候选或权重已变化，不能沿用原抽取记录。",
+      );
+    }
   }
   for (const id of new Set(source.draws?.map((d) => d.field))) {
     const old = selection(from, id)!,

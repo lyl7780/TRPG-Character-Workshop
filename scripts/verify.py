@@ -521,3 +521,28 @@ station_files = {s: Path('output/studio/stations-' + s + '.pdf')
 if any(p.exists() for p in station_files.values()):
     for outcome, path in station_files.items():
         verify_stations(path, outcome)
+
+
+def verify_mist_mail(path, outcome=None):
+    doc = PdfReader(path)
+    assert len(doc.pages) == 1 and not doc.attachments
+    assert '雾海来信' in doc.pages[0].extract_text()
+    values = dict(name='', sight='', story='', beacon='', friend='', reply='',
+                  day='/Off', night='/Off')
+    if outcome:
+        story, beacon, friend, sight, reply = {
+            'day': ('鸥羽信封', '白塔', '守塔人', '5', '我会沿着羽毛的方向寻找那座岛。'),
+            'night': ('午夜铃声', '回声浮标', '领航员', '5', '两短一长，愿你也听到我的回音。'),
+            'manual': ('港口便笺', '', '邮差', '2', '一封普通的回信，请寄往港口。')
+        }[outcome]
+        values.update(name='白露', story=story, beacon=beacon, friend=friend, sight=sight, reply=reply)
+        values['night' if outcome == 'night' else 'day'] = '/Yes'
+    verify_editable_widgets(doc, path, values, ['day', 'night'], outcome)
+    assert int(doc.get_fields()['reply']['/Ff']) & (1 << 12)
+
+
+verify_mist_mail('examples/cases/mist-mail.pdf')
+mail_files = {s: Path('output/studio/mist-mail-' + s + '.pdf') for s in ('day', 'night', 'manual')}
+if any(path.exists() for path in mail_files.values()):
+    for outcome, path in mail_files.items():
+        verify_mist_mail(path, outcome)

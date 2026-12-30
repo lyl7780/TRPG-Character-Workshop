@@ -60,6 +60,7 @@ export function quickOption(d: Definition, field: string, name: string) {
 }
 export function optionUses(d: Definition, id: string) {
   return [
+    ...(selection(d, id)?.generator ? ["随机填写"] : []),
     ...(selection(d, id)?.lookup ? ["掷骰查表"] : []),
     ...(selection(d, id)?.deck ? ["无放回抽取"] : []),
     ...(selection(d, id)?.groupBy ? ["联动与名额"] : []),
@@ -81,6 +82,7 @@ export function bindTable(d: Definition, field: string, table: string) {
   if (cardUses(d, { kind: "choice", id: field }).length) return;
   delete f.lookup;
   delete f.deck;
+  delete f.generator;
   delete f.groupBy;
   delete f.exclusive;
   delete f.prerequisites;

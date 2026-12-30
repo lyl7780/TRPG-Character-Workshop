@@ -29,9 +29,19 @@ function checked(turns: unknown) {
     )
   );
 }
+function savedGenerations(stack: unknown) {
+  return (
+    !!stack &&
+    typeof stack === "object" &&
+    "frames" in stack &&
+    Array.isArray(stack.frames) &&
+    stack.frames.some((f) => f?.generated !== undefined)
+  );
+}
 function backupSpec(
   state: {
     advances?: unknown;
+    generated?: unknown;
     growthDraft?: unknown;
     subflow?: unknown;
     lock?: { recipe?: unknown };
@@ -39,6 +49,16 @@ function backupSpec(
   history?: ArchiveHistory,
   reserved?: GrowthAttempt[],
 ) {
+  if (
+    state.generated !== undefined ||
+    savedGenerations(state.subflow) ||
+    history?.ancestors.some(
+      (e) =>
+        e?.draft?.generated !== undefined ||
+        savedGenerations(e?.draft?.subflow),
+    )
+  )
+    return "0.8.0";
   if (
     linked(state.advances) ||
     reserved?.some((a) => a.campaign) ||
@@ -105,6 +125,7 @@ export function packCharacter(
       choiceChanges: d.choiceChanges,
       advances: d.advances,
       draws: d.draws,
+      generated: d.generated,
       rolls: d.rolls,
     }),
     "dependencies.json": json([d.lock]),
@@ -196,7 +217,13 @@ export function unpackCharacter(data: Uint8Array) {
     m?.kind !== "character" ||
     m.specVersion !==
       backupSpec(
-        { subflow, growthDraft, advances, lock: deps[0] },
+        {
+          subflow,
+          growthDraft,
+          advances,
+          generated: character.generated,
+          lock: deps[0],
+        },
         history,
         reserved,
       ) ||
@@ -233,6 +260,9 @@ export function unpackCharacter(data: Uint8Array) {
     ...(purchases !== undefined ? { purchases } : {}),
     ...(choiceChanges !== undefined ? { choiceChanges } : {}),
     ...(draws !== undefined ? { draws } : {}),
+    ...(character.generated !== undefined
+      ? { generated: character.generated }
+      : {}),
     rolls,
     lock: deps[0],
     snapshot: read("snapshot/summary.json"),

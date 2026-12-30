@@ -1,0 +1,93 @@
+.generationControls,
+.generatedSummary {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  margin: 10px 0 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #151d28;
+  border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.generationControls .row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.generationControls button {
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.generationControls button:first-child {
+  color: var(--gold);
+}
+.generationManual {
+  display: block;
+  margin-bottom: 9px;
+}
+.generationTrail {
+  min-width: 0;
+  color: #d9e6f5;
+  font-size: 14px;
+}
+.generationTrail summary {
+  cursor: pointer;
+  padding: 3px 0;
+}
+.generationTrail summary small {
+  display: inline-block;
+  color: var(--dim);
+  margin-left: 10px;
+  white-space: nowrap;
+}
+.generationTrail ol {
+  list-style: none;
+  margin: 6px 0 0 4px;
+  padding: 0 0 0 14px;
+  border-inline-start: 1px solid #53657a;
+}
+.generationTrail li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 3px 0;
+}
+.generationTrail li::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 12px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7e9bba;
+}
+.generationTrail li:last-child::before {
+  background: var(--gold);
+}
+.generationTrail em {
+  color: var(--gold);
+  font-style: normal;
+  margin-right: 6px;
+}
+.generationTrail li small,
+.generatedSummary > small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.generationControls small[role="status"] {
+  color: var(--gold);
+}
+@container tcw-screen (max-width:450px) {
+  .generationControls .row button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .generationTrail li small {
+    width: 100%;
+  }
+}

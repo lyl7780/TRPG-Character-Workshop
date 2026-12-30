@@ -57,6 +57,10 @@ const labels: Record<string, string> = {
   column: "数据列",
   base: "基础值",
   deck: "无放回抽取",
+  generator: "随机填写",
+  parents: "上级表",
+  via: "关联列",
+  retries: "空分支重试次数",
   scope: "牌堆范围",
   empty: "牌堆用尽",
   redraws: "重抽次数",
@@ -123,6 +127,13 @@ export function describePointer(
       (key === "model" && i < 2 && parts[i + 1])
     )
       continue;
+    if (
+      parts.includes("generator") &&
+      (key === "includeColumn" || key === "weightColumn")
+    ) {
+      names.push(key === "includeColumn" ? "开关筛选列" : "整数权重列");
+      continue;
+    }
     if (Object.hasOwn(groups, key) && /^\d+$/.test(parts[i + 1])) {
       names.push(
         "第 " +
@@ -164,6 +175,12 @@ export type ImportProblem = {
 };
 function sourceHelp(pointer: string, isMod: boolean) {
   const action = isMod ? "重新导出 MOD" : "重新备份工程";
+  if (pointer.includes("/generator"))
+    return (
+      "请在「页面布局 → 编辑随机填写」中核对上级表、关联列和重试次数，再" +
+      action +
+      "。最多串联 5 张表，停用重试时省略 retries。"
+    );
   if (pointer.endsWith("/deck/redrawMode"))
     return (
       "请在原工程的「页面布局 → 编辑抽牌」中重新选择重抽方式，再" +

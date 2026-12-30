@@ -56,6 +56,7 @@ import { prerequisiteProblem } from "../prerequisiteChecks";
 import { thresholdsAllowed } from "../thresholds";
 import { thresholdProblem } from "../thresholdChecks";
 import { pairProblem, pairsAllowed } from "../dicePair";
+import { generationIssue, generatorsAllowed } from "../generation";
 import { deckIssue, decksAllowed, minimumDeckSpec } from "../deck";
 
 export type Node = Definition["flows"]["nodes"][number];
@@ -526,12 +527,21 @@ export function inspectProject(d: Definition): ProjectIssue[] {
     });
   for (const field of d.model.fields) {
     if (field.type !== "choice") continue;
+    const generator = generationIssue(d, field);
+    if (generator?.row) {
+      note(generator.message, "规则数据", {
+        table: generator.table,
+        row: generator.row,
+      });
+      continue;
+    }
     const deck = deckIssue(d, field);
     if (deck?.row) {
       note(deck.message, "规则数据", { table: field.table, row: deck.row });
       continue;
     }
     const issue =
+      generator?.message ||
       deck?.message ||
       selectionIssue(d, field) ||
       lookupProblem(d, field) ||
@@ -758,6 +768,7 @@ export function packProject(p: Project) {
     throw Error("为子流程绑定不同内容需要规约 0.2.25");
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
+  if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
   if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
@@ -846,6 +857,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
     );
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
+  if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
   if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");

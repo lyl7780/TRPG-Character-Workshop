@@ -11,6 +11,7 @@ import { exclusionsAllowed } from "../exclusions";
 import { prerequisitesAllowed } from "../prerequisites";
 import { thresholdsAllowed } from "../thresholds";
 import { pairsAllowed } from "../dicePair";
+import { generatorsAllowed } from "../generation";
 import { decksAllowed, minimumDeckSpec } from "../deck";
 import { cardFeaturesAllowed, minimumCardSpec } from "../characterTests";
 import { parse } from "../contracts";
@@ -123,6 +124,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (d.flows.instances) d.manifest.specVersion = "0.2.25";
   if (d.rules.growth?.targets.some((t) => t.check))
     d.manifest.specVersion = "0.2.27";
+  if (!generatorsAllowed(d)) d.manifest.specVersion = "0.2.29";
   p.layout = arrange(d);
   return p;
 }

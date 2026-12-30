@@ -129,6 +129,19 @@ function recordedSteps(mod: Mod, item: TrialCase) {
               .join(" / ")}
           </small>
         )}
+        {step.generated?.map((g) => (
+          <small key={g.field}>
+            {mod.model.fields.find((f) => f.id === g.field)?.label ?? g.field} ·{" "}
+            {g.steps
+              .map((s) => {
+                const t = mod.tables.collections?.find((t) => t.id === s.table);
+                return s.row
+                  ? (t?.rows.find((r) => r.id === s.row)?.name ?? s.row)
+                  : "无候选";
+              })
+              .join(" → ")}
+          </small>
+        ))}
         {draws.length > 0 && (
           <small>{draws.map((d) => d.face).join("、")}</small>
         )}
@@ -851,6 +864,7 @@ const actionLabels = {
   "input.set": "填写内容",
   "choice.set": "选择记录",
   "choice.clear": "清除选项",
+  "choice.generate": "随机填写",
   roll: "掷骰",
   reroll: "重掷",
   "roll.page": "批量掷骰",

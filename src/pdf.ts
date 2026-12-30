@@ -395,7 +395,8 @@ export async function preparePdf(
     }
     if (
       row.missing ||
-      (field.isRequired() && (!row.included || row.value === ""))
+      (field.isRequired() &&
+        (!row.included || (typeof row.value === "string" && !row.value.trim())))
     ) {
       issue(name, "缺少必填值，请检查角色或恢复勾选。");
       continue;

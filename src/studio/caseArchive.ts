@@ -1,7 +1,12 @@
 import Ajv from "ajv";
 import { Type as T } from "@sinclair/typebox";
 import { strToU8, zipSync } from "fflate";
-import { checkRequest, schemas, maxCallDepth } from "../contracts";
+import {
+  checkRequest,
+  schemas,
+  maxCallDepth,
+  generationProof,
+} from "../contracts";
 import { readArchive } from "../loader";
 import {
   checkBook,
@@ -33,6 +38,9 @@ const step = object({
       }),
       { minItems: 1, maxItems: maxCallDepth },
     ),
+  ),
+  generated: T.Optional(
+    T.Array(generationProof, { minItems: 1, maxItems: 120 }),
   ),
   hand: T.Optional(
     object({
@@ -118,6 +126,8 @@ function validate(data: unknown, modId: string) {
       // Use the same payload schema as the player. Imported steps are never
       // dispatched during import and cannot perform formal-character edits.
       if (
+        (step.action.action === "choice.generate") !==
+          (step.generated !== undefined) ||
         step.action.action === "edit.jump" ||
         step.action.action.startsWith("growth.") ||
         !checkRequest({

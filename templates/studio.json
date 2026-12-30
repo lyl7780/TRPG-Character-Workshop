@@ -4448,6 +4448,511 @@
       ]
     }
   },
+  "generation": {
+    "name": "嵌套随机经历",
+    "description": "选择值守班次，沿海域、航标和见闻抽取一封来信。连续填写会在回信处停下，空分支可退回重试或改为手选。",
+    "nameField": "name",
+    "subtitleField": "shift",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "shift",
+        "label": "值守班次",
+        "type": "choice",
+        "table": "shifts",
+        "required": true
+      },
+      {
+        "id": "story",
+        "label": "收到的来信",
+        "type": "choice",
+        "table": "stories",
+        "required": true,
+        "generator": {
+          "weightColumn": "weight",
+          "parents": [
+            {
+              "table": "beacons",
+              "via": "beacon",
+              "includeColumn": "open"
+            },
+            {
+              "table": "waters",
+              "via": "water",
+              "weightColumn": "weight"
+            }
+          ],
+          "retries": 1
+        },
+        "prerequisites": [
+          {
+            "rows": [
+              "song",
+              "gull"
+            ],
+            "source": "shift",
+            "table": "shifts",
+            "match": "any",
+            "options": [
+              "day"
+            ],
+            "hint": "白班接收白塔的信"
+          },
+          {
+            "rows": [
+              "bell"
+            ],
+            "source": "shift",
+            "table": "shifts",
+            "match": "any",
+            "options": [
+              "night"
+            ],
+            "hint": "夜班接收回声浮标的信"
+          }
+        ]
+      },
+      {
+        "id": "friend",
+        "label": "同行人",
+        "type": "choice",
+        "table": "people",
+        "required": true,
+        "generator": {
+          "includeColumn": "open"
+        },
+        "prerequisites": [
+          {
+            "rows": [
+              "keeper"
+            ],
+            "source": "story",
+            "table": "stories",
+            "match": "any",
+            "options": [
+              "song",
+              "gull"
+            ],
+            "hint": "持白塔来信"
+          },
+          {
+            "rows": [
+              "pilot"
+            ],
+            "source": "story",
+            "table": "stories",
+            "match": "any",
+            "options": [
+              "bell"
+            ],
+            "hint": "持回声浮标来信"
+          }
+        ]
+      },
+      {
+        "id": "reply",
+        "label": "写下回信",
+        "type": "text",
+        "required": true,
+        "limit": 160
+      }
+    ],
+    "tables": [
+      {
+        "id": "shifts",
+        "name": "值守班次",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "day",
+            "name": "白班",
+            "description": "日出后巡过沿岸的航标。"
+          },
+          {
+            "id": "night",
+            "name": "夜班",
+            "description": "入夜后守在潮声传来的方向。"
+          }
+        ]
+      },
+      {
+        "id": "waters",
+        "name": "海域",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "weight",
+            "label": "权重",
+            "type": "integer",
+            "shown": false
+          }
+        ],
+        "rows": [
+          {
+            "id": "bay",
+            "name": "浅湾",
+            "description": "浅水中有两座航标。",
+            "values": {
+              "weight": 2
+            }
+          },
+          {
+            "id": "reef",
+            "name": "回声礁",
+            "description": "潮声在礁石间回荡。",
+            "values": {
+              "weight": 2
+            }
+          },
+          {
+            "id": "far",
+            "name": "外海",
+            "description": "冬日航标都已收回。",
+            "values": {
+              "weight": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "beacons",
+        "name": "航标",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "water",
+            "label": "海域",
+            "type": "reference",
+            "table": "waters"
+          },
+          {
+            "id": "open",
+            "label": "开放",
+            "type": "boolean",
+            "shown": false
+          }
+        ],
+        "rows": [
+          {
+            "id": "old",
+            "name": "旧栈桥",
+            "description": "木桩上的信箱已经搬空。",
+            "values": {
+              "water": "bay",
+              "open": true
+            }
+          },
+          {
+            "id": "tower",
+            "name": "白塔",
+            "description": "白天，送信的鸥鸟落在塔顶。",
+            "values": {
+              "water": "bay",
+              "open": true
+            }
+          },
+          {
+            "id": "buoy",
+            "name": "回声浮标",
+            "description": "雾中传来两短一长的铃音。",
+            "values": {
+              "water": "reef",
+              "open": true
+            }
+          },
+          {
+            "id": "pole",
+            "name": "远帆杆",
+            "description": "已停止值守。",
+            "values": {
+              "water": "far",
+              "open": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "stories",
+        "name": "见闻",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "beacon",
+            "label": "航标",
+            "type": "reference",
+            "table": "beacons"
+          },
+          {
+            "id": "weight",
+            "label": "权重",
+            "type": "integer",
+            "shown": false
+          }
+        ],
+        "rows": [
+          {
+            "id": "song",
+            "name": "风里的短歌",
+            "description": "信上写着渔人收网的时刻。",
+            "values": {
+              "beacon": "tower",
+              "weight": 3
+            }
+          },
+          {
+            "id": "gull",
+            "name": "鸥羽信封",
+            "description": "一根羽毛指向日光下的礁石。",
+            "values": {
+              "beacon": "tower",
+              "weight": 1
+            }
+          },
+          {
+            "id": "bell",
+            "name": "午夜铃声",
+            "description": "铃音传来时，信筒浮出水面。",
+            "values": {
+              "beacon": "buoy",
+              "weight": 1
+            }
+          },
+          {
+            "id": "port",
+            "name": "港口便笺",
+            "description": "在码头手动领取，不参加抽取。",
+            "values": {
+              "weight": 0
+            }
+          }
+        ]
+      },
+      {
+        "id": "people",
+        "name": "同行人",
+        "kind": "records",
+        "columns": [
+          {
+            "id": "open",
+            "label": "开放",
+            "type": "boolean",
+            "shown": false
+          }
+        ],
+        "rows": [
+          {
+            "id": "keeper",
+            "name": "守塔人",
+            "description": "他高举一面明镜。",
+            "values": {
+              "open": true
+            }
+          },
+          {
+            "id": "pilot",
+            "name": "领航员",
+            "description": "她熟悉潮汐和暗礁。",
+            "values": {
+              "open": true
+            }
+          },
+          {
+            "id": "clerk",
+            "name": "邮差",
+            "description": "可在码头直接邀请。",
+            "values": {
+              "open": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "航海本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "sight",
+            "name": "辨向",
+            "base": 2,
+            "description": "从信上的线索确认航向。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [],
+      "effects": [
+        {
+          "field": "story",
+          "source": "song",
+          "target": "sight",
+          "add": 1
+        },
+        {
+          "field": "story",
+          "source": "gull",
+          "target": "sight",
+          "add": 2
+        },
+        {
+          "field": "story",
+          "source": "bell",
+          "target": "sight",
+          "add": 3
+        },
+        {
+          "field": "friend",
+          "source": "keeper",
+          "target": "sight",
+          "add": 1
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "journal",
+        "title": "雾海来信",
+        "subflows": [
+          "write"
+        ],
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "shift"
+          },
+          {
+            "type": "choice",
+            "bind": "story"
+          },
+          {
+            "type": "choice",
+            "bind": "friend"
+          },
+          {
+            "type": "input",
+            "bind": "reply"
+          },
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "flows": {
+      "id": "create",
+      "start": "step0",
+      "nodes": [
+        {
+          "id": "step0",
+          "type": "page",
+          "page": "journal",
+          "out": {
+            "confirm": "finish"
+          }
+        },
+        {
+          "id": "finish",
+          "type": "end",
+          "result": "created"
+        }
+      ],
+      "subflows": [
+        {
+          "id": "write",
+          "title": "航海手记",
+          "steps": [
+            {
+              "type": "choice",
+              "bind": "story"
+            },
+            {
+              "type": "choice",
+              "bind": "friend"
+            },
+            {
+              "type": "input",
+              "bind": "reply"
+            }
+          ]
+        }
+      ]
+    },
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "letters",
+          "title": "雾海来信",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "shift"
+            },
+            {
+              "kind": "field",
+              "source": "story"
+            },
+            {
+              "kind": "field",
+              "source": "friend"
+            }
+          ]
+        },
+        {
+          "id": "abilities",
+          "title": "航海本领",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        },
+        {
+          "id": "words",
+          "title": "回信",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "reply"
+            }
+          ]
+        }
+      ]
+    }
+  },
   "instances": {
     "name": "同一流程分开填写",
     "description": "两站共用一组步骤，各自保存手记、任务和研习点。到核对页再次编辑，试试逐层取消。",

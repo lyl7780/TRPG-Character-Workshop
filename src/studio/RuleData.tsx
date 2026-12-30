@@ -35,6 +35,7 @@ import { TablePermissions } from "./LayerAuthor";
 import { RollBatch } from "./RollBatch";
 import { LookupButton } from "./LookupEditor";
 import { DeckButton } from "./DeckEditor";
+import { generatorColumnUsers } from "../generation";
 import { deckFields } from "../deck";
 import { lookupFields, readsColumn } from "../lookup";
 import { groupedFields } from "../choiceGroups";
@@ -314,6 +315,7 @@ function Columns({ table, p, change }: TableProps) {
       </p>
       {table.columns.map((c) => {
         const uses = columnUses(p.def, table, c);
+        const randomUsers = generatorColumnUsers(p.def, table.id, c.id);
         const grouped = groupedFields(p.def).filter(
           (f) => f.table === table.id && f.groupBy.column === c.id,
         );
@@ -364,6 +366,7 @@ function Columns({ table, p, change }: TableProps) {
                 !!uses.length ||
                 !!lookups.length ||
                 !!grouped.length ||
+                !!randomUsers.length ||
                 !!decks.length
               }
               onClick={() => {
@@ -399,6 +402,9 @@ function Columns({ table, p, change }: TableProps) {
               <small>
                 删除前先解除掷骰查表 · {lookups.map((f) => f.label).join("、")}
               </small>
+            )}
+            {!!randomUsers.length && (
+              <small>删除前先解除随机填写 · {randomUsers.join("、")}</small>
             )}
             {!!decks.length && (
               <small>
