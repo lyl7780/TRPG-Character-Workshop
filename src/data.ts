@@ -1,4 +1,4 @@
-import type { Definition } from "./contracts";
+import { supports, type Definition } from "./contracts";
 
 export type Table = NonNullable<Definition["tables"]["collections"]>[number];
 export type Row = Table["rows"][number];
@@ -174,6 +174,12 @@ export type DataProblem = {
   row?: string;
   column?: string;
 };
+export function openTables(d: Definition) {
+  return d.tables.collections?.filter((t) => t.extensions) ?? [];
+}
+export function allowsExtensions(d: Definition) {
+  return supports(d.manifest.specVersion, "0.2.26") || !openTables(d).length;
+}
 export function dataIssue(d: Definition): string {
   return dataProblem(d)?.message ?? "";
 }
@@ -201,6 +207,20 @@ export function dataProblem(d: Definition): DataProblem | undefined {
     seen.add(table.id);
     names.add(table.name.trim());
     if (!table.name.trim()) return problem("请填写数据表名称");
+    if (table.extensions) {
+      if (!supports(d.manifest.specVersion, "0.2.26"))
+        return problem("开放数据表扩展需要规约 0.2.26");
+      if (!Object.keys(table.extensions).length)
+        return problem(prefix + "没有开放任何扩展项");
+      if (table.extensions.base && table.kind !== "numbers")
+        return problem(prefix + "没有可开放的基础值");
+      const ids = table.extensions.columns ?? [];
+      if (
+        ids.length !== new Set(ids).size ||
+        ids.some((id) => !table.columns.some((c) => c.id === id))
+      )
+        return problem(prefix + "开放了重复或已移除的列");
+    }
     if (table.noAllocation && table.kind !== "numbers")
       return problem(prefix + "是资料表，不能设置点数分配");
     count += table.rows.length;

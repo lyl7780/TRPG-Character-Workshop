@@ -765,7 +765,28 @@ function Editor({
           ) : (
             <div className="panelBody" key={tab}>
               {tab === "工程信息" && (
-                <Info {...props} plainCopy={() => writeBackup(true)} />
+                <Info
+                  {...props}
+                  plainCopy={() => writeBackup(true)}
+                  publishLayer={async (layer) => {
+                    await session.queue;
+                    if (session.current !== p || failure)
+                      throw Error(
+                        "工程尚未保存或已变化，请关闭窗口核对后再导出。",
+                      );
+                    const { saved, unchecked } = await prepareDownload(
+                      session.entry,
+                      layer.lock,
+                    );
+                    session.entry = saved;
+                    const name =
+                      (filePart(layer.manifest.name) || "扩展") +
+                      "-v" +
+                      filePart(layer.lock.version);
+                    saveFile(layer.bytes, name, ".trpgmod");
+                    return unchecked;
+                  }}
+                />
               )}
               {tab === "页面布局" && !p.def.pages.length && (
                 <div className="studioForm">

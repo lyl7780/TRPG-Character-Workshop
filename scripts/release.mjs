@@ -56,14 +56,18 @@ const presets = JSON.parse(read("presets.json"));
 const examples = {};
 try {
   const { loadMod } = await vite.ssrLoadModule("/src/loader.ts");
+  const { loadLayer } = await vite.ssrLoadModule("/src/layerArchive.ts");
   const { create, dispatch, current } =
     await vite.ssrLoadModule("/src/engine.ts");
   const { packCharacter } = await vite.ssrLoadModule("/src/backup.ts");
   for (const entry of catalog) {
     if (!entry.file.endsWith(".trpgmod")) throw Error("Invalid package");
     add(entry.file);
-    const m = await loadMod(files[entry.file]);
+    const m = await (entry.kind === "extension" ? loadLayer : loadMod)(
+      files[entry.file],
+    );
     if (
+      (entry.kind === "combination") !== !!m.lock.recipe ||
       entry.digest !== m.lock.digest ||
       entry.version !== m.lock.version ||
       entry.id !== m.lock.id
@@ -78,6 +82,7 @@ try {
     // and arbitrary working-copy archives are never read by this process.
     const preset = presets.find((p) => p.file === entry.file);
     if (preset?.sample) {
+      if (entry.kind === "extension") throw Error("独立扩展不能单独生成角色");
       if (
         !/^[\w-]+$/.test(preset.source) ||
         !/^[-\w]+[.]json$/.test(preset.sample)
@@ -178,7 +183,7 @@ if (!process.argv.includes("--static")) {
     "GO-LICENSE.txt": read(join(goroot, "LICENSE")),
     "app-manifest.json": index,
     "mods/说明.txt": Buffer.from(
-      "将可信的 .trpgmod 放在此处，刷新规则库后确认安装。\r\n",
+      "将可信的 .trpgmod 放在此处，刷新规则库后安装基础包、组合包或选用扩展。\r\n",
     ),
     ...prefix("app"),
   });

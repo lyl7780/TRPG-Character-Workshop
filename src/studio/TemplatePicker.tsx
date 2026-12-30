@@ -65,7 +65,7 @@ export function TemplatePicker({
     const catalog = presets(abort.signal)
       .then(({ list, skipped }) => {
         if (stale) return;
-        set(list);
+        set(list.filter((m) => !m.kind || m.kind === "base"));
         if (skipped) warn("目录跳过 " + skipped + " 个无效文件");
       })
       .catch(() => {

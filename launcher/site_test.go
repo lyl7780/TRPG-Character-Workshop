@@ -59,6 +59,27 @@ func TestServingOnlyVerifiedAssets(t *testing.T) {
 	}
 }
 
+func TestCatalogPackageKinds(t *testing.T) {
+	for _, kind := range []string{"base", "combination", "extension", "project", "character"} {
+		var b bytes.Buffer
+		w := zip.NewWriter(&b)
+		f, err := w.Create("manifest.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = f.Write([]byte(`{"kind":"` + kind + `","id":"local","name":"目录项","version":"1.0.0"}`)); err != nil {
+			t.Fatal(err)
+		}
+		if err = w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		p, ok := describe(b.Bytes())
+		if ok != (kind == "base" || kind == "extension" || kind == "combination") || ok && p.Kind != kind {
+			t.Fatalf("wrong treatment of %s", kind)
+		}
+	}
+}
+
 func TestModDirectory(t *testing.T) {
 	s := &site{assets: map[string][]byte{"/catalog.json": []byte("[]")}, dir: t.TempDir()}
 	var b bytes.Buffer

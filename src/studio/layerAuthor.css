@@ -1,0 +1,260 @@
+.tablePermissions {
+  padding: 9px 14px;
+  border: 1px solid var(--studioLine);
+  border-radius: 9px;
+  margin: 12px 0;
+  color: #e1e8f3;
+  font-size: 14px;
+}
+.tablePermissions summary,
+.layerComposer summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 600;
+}
+.tablePermissions summary small {
+  display: inline;
+  margin-left: 8px;
+  font-weight: 400;
+}
+.tablePermissions > small,
+.layerLauncher > div > small,
+.layerComposer small {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.55;
+  color: #a6b8d0;
+}
+.tablePermissions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 14px 0;
+}
+.editor .tablePermissions .studioCheck {
+  margin: 0;
+  white-space: normal;
+  align-items: center;
+}
+.tablePermissions input,
+.layerComposer input[type="checkbox"] {
+  flex: none;
+}
+.layerLauncher,
+.layerLine,
+.layerHead,
+.layerFoot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.layerLauncher > div {
+  min-width: min(180px, 100%);
+  flex: 1;
+}
+.layerLauncher > button {
+  max-width: 100%;
+}
+dialog.layerComposer {
+  width: 1000px;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  max-height: calc(100dvh - 34px);
+  border: 1px solid #41526b;
+  border-radius: 14px;
+  background: #151d29;
+  color: #eaf0f9;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.layerComposer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.layerComposer::backdrop {
+  background: rgba(5, 10, 20, 0.76);
+}
+.layerHead,
+.layerFoot {
+  padding: 14px 20px;
+  background: #1d2736;
+}
+.layerHead {
+  border-bottom: 1px solid var(--studioLine);
+}
+.layerHead > svg {
+  color: var(--gold);
+}
+.editor .layerHead h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.layerBody {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  border: none;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.layerBody > div {
+  min-width: 0;
+  padding: 18px 22px 23px;
+}
+.layerCompare {
+  border-right: 1px solid var(--studioLine);
+}
+.layerLine {
+  margin-bottom: 8px;
+}
+.layerLine > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.layerComposer .layerLine > button,
+.layerComposer .layerLine > div > button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.layerComposer .layerCompare > .layerLine:not(:first-child) {
+  margin-top: 22px;
+}
+.layerRange {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.editor .layerMeta label {
+  display: block;
+  margin: 8px 0;
+}
+.editor .layerMeta .studioCheck {
+  display: flex;
+  margin-top: 12px;
+  align-items: center;
+}
+.layerComposer .layerDependencies {
+  border-top: 1px solid var(--studioLine);
+  padding-top: 12px;
+  margin-top: 18px;
+}
+.layerDependencies > b {
+  display: block;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.layerRequired,
+.layerDependencies > button {
+  margin-top: 14px;
+}
+.layerRequired {
+  padding-top: 10px;
+  border-top: 1px solid var(--studioLine);
+}
+.editor .layerDifference {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 7px;
+  border: 1px solid #34435a;
+  background: #101923;
+  cursor: pointer;
+}
+.editor .layerDifference:has(input:checked) {
+  background: #182d32;
+  border-color: #395c62;
+}
+.editor .layerDifference input {
+  margin-top: 2px;
+}
+.layerDifference > b,
+.layerDifference span > b {
+  color: #e5edf9;
+}
+.layerDifference > span > span {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.layerDifference span svg {
+  vertical-align: middle;
+  margin: 0 6px;
+}
+.layerDifference s {
+  color: #9aaec4;
+}
+.editor .layerDifference[data-blocked="true"] {
+  cursor: default;
+  background: #221f28;
+}
+.layerFoot {
+  border-top: 1px solid var(--studioLine);
+}
+.layerFoot > small {
+  flex: 1;
+  min-width: min(100%, 190px);
+  margin: 0;
+  max-height: 18dvh;
+  overflow: auto;
+}
+.layerComposer .layerWarn {
+  color: #ffbf92;
+}
+.layerComposer .layerSuccess {
+  color: #95dfcd;
+}
+@media (min-width: 781px) {
+  .layerBody > div {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 780px) {
+  .layerBody {
+    display: block;
+  }
+  .layerBody > div {
+    padding: 14px;
+  }
+  .layerCompare {
+    border-bottom: 1px solid var(--studioLine);
+    border-right: 0;
+  }
+  .layerHead,
+  .layerFoot {
+    padding: 10px 14px;
+  }
+  .layerFoot {
+    gap: 6px;
+  }
+  .layerRange {
+    gap: 8px;
+  }
+  .editor .layerHead h2 {
+    font-size: 16px;
+  }
+  .layerLauncher {
+    padding: 16px;
+  }
+}
+@media (max-height: 450px) {
+  .layerHead,
+  .layerFoot {
+    padding: 4px 12px;
+  }
+  .layerFoot > small {
+    max-height: 16dvh;
+  }
+}

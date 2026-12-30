@@ -1,5 +1,14 @@
 import { filePart } from "./fileName";
-import { characterName, numericRows } from "./data";
+import {
+  setupFor,
+  setupForLayer,
+  BundleDialog,
+  type Setup,
+} from "./BundleDialog";
+import { PackageSources } from "./PackageSources";
+import { ExtensionInput } from "./layerArchive";
+import { collision } from "./packageLocks";
+import { characterName, numericRows, openTables } from "./data";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -15,6 +24,7 @@ import {
   HardDrive,
   House,
   Library,
+  Layers3,
   Plus,
   Search,
   Sparkles,
@@ -66,6 +76,7 @@ export function linkedTab() {
   return tabs.find(([t]) => routes[t] === location.hash)?.[0];
 }
 type Panel =
+  | { type: "bundle"; initial: Setup }
   | { type: "preview"; mod: Mod; bytes?: Uint8Array }
   | { type: "remove"; mod: Mod }
   | { type: "backup" | "missing" | "organize"; card: Card }
@@ -251,9 +262,17 @@ export function Workshop({
     });
   }
   function preview(source: File | Preset) {
-    void task(async () =>
-      setPanel({ type: "preview", ...(await inspectPackage(source)) }),
-    );
+    void task(async () => {
+      try {
+        setPanel({ type: "preview", ...(await inspectPackage(source)) });
+      } catch (e) {
+        if (!(e instanceof ExtensionInput)) throw e;
+        setPanel({
+          type: "bundle",
+          initial: await setupForLayer(e.layer, entries),
+        });
+      }
+    });
   }
   function readCharacter(file: File) {
     void task(async () => {
@@ -323,15 +342,21 @@ export function Workshop({
     previewMod &&
     cards.filter((c) => c.draft.lock.digest === previewMod.lock.digest).length;
   const conflict =
-    previewMod &&
-    !already &&
-    entries.some(
-      (e) =>
-        e.id === previewMod.lock.id && e.version === previewMod.lock.version,
-    );
+    previewMod && !already && collision(previewMod.lock, entries);
   const sections = [
     { title: "已安装", items: entries },
-    { title: "可用预设", items: presetRules },
+    {
+      title: "可用预设",
+      items: presetRules.filter((p) => p.kind !== "extension"),
+    },
+    ...(presetRules.some((p) => p.kind === "extension")
+      ? [
+          {
+            title: "可用扩展",
+            items: presetRules.filter((p) => p.kind === "extension"),
+          },
+        ]
+      : []),
   ];
   function drop(e: React.DragEvent) {
     e.preventDefault();
@@ -414,7 +439,23 @@ export function Workshop({
               {create}
             </>
           )}
-          {catalog && importRules}
+          {catalog && (
+            <>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  setPanel({
+                    type: "bundle",
+                    initial: { extensions: [], decisions: [] },
+                  })
+                }
+              >
+                <Layers3 />
+                组合扩展
+              </button>
+              {importRules}
+            </>
+          )}
         </div>
         {!panel && alert}
         {notice && (
@@ -596,22 +637,27 @@ export function Workshop({
               </button>
             </div>
             <div className="tileGrid">
-              {(entries.length ? entries : presetRules).slice(0, 3).map((m) => (
-                <button
-                  className="shortcut"
-                  disabled={busy}
-                  key={m.digest}
-                  onClick={() =>
-                    "file" in m ? preview(m as Preset) : detail(m.digest)
-                  }
-                >
-                  <BookOpen />
-                  {m.name}
-                  <small>v{m.version}</small>
-                  <span className="space" />
-                  <ChevronRight />
-                </button>
-              ))}
+              {(entries.length
+                ? entries
+                : presetRules.filter((p) => p.kind !== "extension")
+              )
+                .slice(0, 3)
+                .map((m) => (
+                  <button
+                    className="shortcut"
+                    disabled={busy}
+                    key={m.digest}
+                    onClick={() =>
+                      "file" in m ? preview(m as Preset) : detail(m.digest)
+                    }
+                  >
+                    <BookOpen />
+                    {m.name}
+                    <small>v{m.version}</small>
+                    <span className="space" />
+                    <ChevronRight />
+                  </button>
+                ))}
               <button className="shortcut" onClick={() => change("工具箱")}>
                 <Dices />
                 独立骰点
@@ -655,7 +701,14 @@ export function Workshop({
                               <small>v{m.version}</small>
                             </div>
                             <p>{m.description}</p>
-                            <small>{m.id}</small>
+                            <small>
+                              {local && m.recipe
+                                ? "组合 · " +
+                                  m.recipe.layers.length +
+                                  " 个扩展 · " +
+                                  m.digest.slice(0, 8)
+                                : m.id}
+                            </small>
                             <div className="row">
                               {local ? (
                                 <>
@@ -685,8 +738,17 @@ export function Workshop({
                                   disabled={busy}
                                   onClick={() => preview(m as Preset)}
                                 >
-                                  <Download />
-                                  查看并安装
+                                  {preset?.kind === "extension" ? (
+                                    <>
+                                      <Layers3 />
+                                      加入组合
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Download />
+                                      查看并安装
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </div>
@@ -733,7 +795,25 @@ export function Workshop({
           </details>
         </footer>
       </main>
-      {panel && (
+      {panel?.type === "bundle" && (
+        <BundleDialog
+          presets={available}
+          entries={entries}
+          initial={panel.initial}
+          close={close}
+          save={saveFile}
+          commit={async ({ mod, bytes }) => {
+            await install(bytes);
+            setData(await library());
+            setPanel(undefined);
+            change("规则库");
+            setNotice(
+              "已安装组合 · " + mod.manifest.name + " v" + mod.lock.version,
+            );
+          }}
+        />
+      )}
+      {panel && panel.type !== "bundle" && (
         <Modal
           title={
             panel.type === "preview"
@@ -770,7 +850,13 @@ export function Workshop({
                 </div>
                 <div>
                   <dt>依赖</dt>
-                  <dd>独立基础包 · 无外部依赖</dd>
+                  <dd>
+                    {panel.mod.lock.recipe
+                      ? "基础包和 " +
+                        panel.mod.lock.recipe.layers.length +
+                        " 个扩展已随包锁定"
+                      : "独立基础包 · 无外部依赖"}
+                  </dd>
                 </div>
                 <div>
                   <dt>许可</dt>
@@ -785,9 +871,34 @@ export function Workshop({
                 </div>
               </dl>
               <small>SHA-256　{panel.mod.lock.digest}</small>
+              {panel.mod.lock.recipe && (
+                <PackageSources
+                  recipe={panel.mod.lock.recipe}
+                  mod={panel.mod}
+                />
+              )}
+              {(panel.mod.lock.recipe ||
+                (already && openTables(panel.mod).length > 0)) && (
+                <button
+                  className="bundleLink"
+                  disabled={busy}
+                  onClick={() =>
+                    task(async () =>
+                      setPanel({
+                        type: "bundle",
+                        initial: await setupFor(panel.mod, panel.bytes),
+                      }),
+                    )
+                  }
+                >
+                  <Layers3 />
+                  {panel.mod.lock.recipe ? "查看来源与调整组合" : "组合扩展"}
+                </button>
+              )}
               {conflict ? (
                 <p role="alert">
                   同一 ID 和版本已有不同内容。请使用新的版本号，原规则已保留。
+                  {conflict.id} v{conflict.version}
                 </p>
               ) : already ? (
                 <>
@@ -872,6 +983,9 @@ export function Workshop({
           {panel.type === "missing" && (
             <>
               <Snapshot draft={panel.card.draft} />
+              {panel.card.draft.lock.recipe && (
+                <PackageSources recipe={panel.card.draft.lock.recipe} />
+              )}
               <p>
                 当前缺少完全一致的规则包。请安装上方
                 ID、版本和内容摘要对应的原包，再继续车卡。
@@ -941,6 +1055,9 @@ export function Workshop({
               <p>
                 备份未加密，包含角色资料、流程和骰点。快照只保存当前状态。完整备份还包含历史版本与编辑草稿，请确认有权保存和分发规则包。
               </p>
+              {panel.card.draft.lock.recipe && (
+                <PackageSources recipe={panel.card.draft.lock.recipe} />
+              )}
               {panel.card.draft.subflow && (
                 <p>
                   子流程还未确认。备份会保留当前步骤和本次进入前的值，换浏览器后可继续填写或取消返回。
@@ -995,6 +1112,12 @@ export function Workshop({
           {panel.type === "import" && (
             <>
               <Snapshot draft={panel.data.draft} />
+              {panel.data.draft.lock.recipe && (
+                <PackageSources
+                  recipe={panel.data.draft.lock.recipe}
+                  mod={panel.mod}
+                />
+              )}
               <p>
                 {panel.data.final
                   ? "正式版 V" +

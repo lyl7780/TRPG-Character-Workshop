@@ -43,11 +43,12 @@ const catalog = JSON.parse(readFileSync("presets.json", "utf8")).map(
       strFromU8(metadata["manifest.json"]),
     );
     const key = id + "@" + version;
-    if (keys.has(key) || kind !== "base")
+    if (keys.has(key) || !["base", "extension", "combination"].includes(kind))
       throw Error("重复版本或不支持的规则包 " + file);
     keys.add(key);
     return {
       id,
+      ...(kind === "base" ? {} : { kind }),
       name,
       version,
       description,

@@ -71,6 +71,28 @@ async function checkInstances(p, press) {
   await press("从模板新建");
   await press("选择通用 · 同一流程分开填写");
   await press("用此模板创建");
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "规则数据" })
+    .click();
+  await p.locator(".tablePermissions summary").click();
+  await expect(p.getByLabel("允许新增完整记录")).not.toBeChecked();
+  await p.getByLabel("允许新增完整记录").check();
+  await expect(p.locator(".tablePermissions summary")).toContainText(
+    "新增记录",
+  );
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "工程信息" })
+    .click();
+  await press("制作数据扩展");
+  await expect(p.getByRole("dialog").getByRole("status")).toContainText(
+    "原版规则包",
+  );
+  await expect(
+    p.getByRole("button", { name: "导出扩展", exact: true }),
+  ).toBeDisabled();
+  await press("关闭扩展制作");
   await press("试跑");
   await p.getByRole("textbox", { name: "姓名", exact: true }).fill("青屿");
   for (const [station, note, task, record, amount] of [

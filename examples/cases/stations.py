@@ -1,4 +1,4 @@
-"""Rebuild the worksheet for exercise 11. Use --revised for the changed project."""
+"""Exercise 11. Choose --revised for the changed project or --open for the extension kit."""
 from argparse import ArgumentParser
 from pathlib import Path
 
@@ -8,9 +8,11 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 parser = ArgumentParser()
-parser.add_argument('--revised', action='store_true')
-revised = parser.parse_args().revised
-name = 'stations-revised' if revised else 'stations'
+variant = parser.add_mutually_exclusive_group()
+variant.add_argument('--revised', action='store_true')
+variant.add_argument('--open', action='store_true')
+args = parser.parse_args()
+name = 'stations-open' if args.open else 'stations-revised' if args.revised else 'stations'
 root = Path(__file__).resolve().parents[2]
 font = TTFont('TCW', str(root / 'public/form.ttf'))
 pdfmetrics.registerFont(font)
@@ -138,7 +140,10 @@ for i, (part, name) in enumerate([('chart', '测绘'), ('sail', '航行')]):
     x = 59+i*257
     label(x, 169, name, 15)
     field(part, x+60, 159, 160)
-if revised:
+if args.open:
+    label(40, 111, '测绘与航行的基础值取自本次规则组合，任务与研习点另计。', 11, quiet)
+    label(40, 90, '任务栏填写实际选择。选择其他任务时，踏勘和领航两项都不勾选。', 11, quiet)
+elif args.revised:
     label(40, 111, '测绘基础为 1，航行基础为 2。两站踏勘各增加 1 点测绘。', 11, quiet)
     label(40, 90, '晨湾领航增加 1 点航行，暮港领航增加 2 点航行。暮港测绘最多投入 2 点。', 11, quiet)
 else:

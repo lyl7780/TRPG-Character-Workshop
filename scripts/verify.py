@@ -467,19 +467,27 @@ def verify_stations(path, outcome=None):
     text = doc.pages[0].extract_text()
     assert all(phrase in text for phrase in ('双港手册', '晨湾登记', '暮港登记', '旅途本领'))
     revised = 'stations-revised' in str(path)
-    assert ('暮港领航增加 2 点航行' if revised else '分别为对应的本领增加 1 点') in text
-    keep = outcome in ('player', 'keep')
+    combined = 'stations-open' in str(path) or 'extension-' in str(path)
+    if combined:
+        assert '取自本次规则组合' in text and '踏勘和领航两项都不勾选' in text
+    else:
+        assert ('暮港领航增加 2 点航行' if revised else '分别为对应的本领增加 1 点') in text
+    keep = not combined and outcome in ('player', 'keep')
     values = dict(traveller='青屿', chart='7' if keep else '4',
                   sail='3' if keep else '7' if revised else '6')
+    if combined:
+        values.update(chart='9' if outcome == 'upgrade' else '8',
+                      sail='7' if outcome == 'lamp' else '8')
     flags = []
     for prefix, budget, note, scout in [
             ('dawn', '2', '灯塔外的浅滩', True),
             ('dusk', '3', '潮水转向' if keep else '潮水向东', keep)]:
         values[prefix + 'Note'] = note
-        values[prefix + 'Task'] = '踏勘' if scout else '领航'
+        other = prefix == 'dusk' and outcome == 'lamp'
+        values[prefix + 'Task'] = '守灯' if other else '踏勘' if scout else '领航'
         values[prefix + '_budget'] = values[prefix + '_paid'] = budget
         values[prefix + '_remaining'] = '0'
-        for task, check in [('scout', scout), ('guide', not scout)]:
+        for task, check in [('scout', scout), ('guide', not scout and not other)]:
             key = prefix + '_' + task
             flags.append(key)
             values[key] = '/Yes' if outcome and check else '/Off'
@@ -490,6 +498,12 @@ def verify_stations(path, outcome=None):
 
 verify_stations('examples/cases/stations.pdf')
 verify_stations('examples/cases/stations-revised.pdf')
+verify_stations('examples/cases/stations-open.pdf')
+combination_files = {s: Path('output/studio/extension-' + s + '.pdf')
+                     for s in ('player', 'lamp', 'upgrade')}
+if any(p.exists() for p in combination_files.values()):
+    for outcome, path in combination_files.items():
+        verify_stations(path, outcome)
 station_files = {s: Path('output/studio/stations-' + s + '.pdf')
                  for s in ('cancel', 'keep', 'player', 'revised')}
 if any(p.exists() for p in station_files.values()):

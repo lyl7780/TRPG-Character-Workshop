@@ -1,5 +1,7 @@
 import { numericRows, numericLabel, optionEntries, optionKey } from "../data";
 export { Data } from "./RuleData";
+import { LayerAuthor } from "./LayerAuthor";
+import type { LayerFile } from "../extensionRules";
 import { GrowthSettings } from "./GrowthSettings";
 import { Requirements } from "./CharacterCondition";
 import { effectKey } from "./projectIndex";
@@ -19,7 +21,11 @@ export function Info({
   p,
   change,
   plainCopy,
-}: Props & { plainCopy: () => void }) {
+  publishLayer,
+}: Props & {
+  plainCopy: () => void;
+  publishLayer: (file: LayerFile) => Promise<boolean>;
+}) {
   const m = p.def.manifest;
   return (
     <div className="studioForm">
@@ -147,6 +153,7 @@ export function Info({
           填写本规则包实际采用的许可。保留「未指定」时，玩家导出含规则包的完整备份前会看到确认提示。
         </small>
       </div>
+      <LayerAuthor project={p} publish={publishLayer} />
       <h3>角色显示</h3>
       <div className="formCard">
         <div className="formPair">

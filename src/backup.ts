@@ -1,4 +1,5 @@
 import { zipSync, unzipSync, strToU8 } from "fflate";
+import { sameLock, validRecipe } from "./packageLocks";
 import { checkSave, type Mod } from "./contracts";
 import { type Draft, verifyDraft, current, problems } from "./engine";
 import { requireGrowthBase } from "./growth";
@@ -9,9 +10,15 @@ const rulesPath = "mods/base.trpgmod";
 const historyPath = "history/versions.json";
 type ArchiveHistory = { ancestors: Revision[]; stamp?: Stamp };
 function backupSpec(
-  state: { advances?: unknown; growthDraft?: unknown; subflow?: unknown },
+  state: {
+    advances?: unknown;
+    growthDraft?: unknown;
+    subflow?: unknown;
+    lock?: { recipe?: unknown };
+  },
   history?: ArchiveHistory,
 ) {
+  if (state.lock?.recipe !== undefined) return "0.5.0";
   if (
     state.growthDraft !== undefined ||
     state.advances !== undefined ||
@@ -120,6 +127,9 @@ export function unpackCharacter(data: Uint8Array) {
     );
   };
   const m = read("manifest.json");
+  const deps = read("dependencies.json");
+  if (!Array.isArray(deps) || deps.length !== 1)
+    throw Error("不支持该角色的规则组合");
   const { node, path, revision, subflow, growthDraft } =
     read("state/flow.json");
   const character = read("character.json");
@@ -141,7 +151,8 @@ export function unpackCharacter(data: Uint8Array) {
   }
   if (
     m?.kind !== "character" ||
-    m.specVersion !== backupSpec({ subflow, growthDraft, advances }, history) ||
+    m.specVersion !==
+      backupSpec({ subflow, growthDraft, advances, lock: deps[0] }, history) ||
     ((subflow !== undefined || growthDraft !== undefined) && m.version !== 0) ||
     ![0, (history?.ancestors.length ?? 0) + 1].includes(m.version) ||
     m.level !== (bytes ? "full" : "snapshot") ||
@@ -150,9 +161,6 @@ export function unpackCharacter(data: Uint8Array) {
     paths.some((p) => !m.files.includes(p))
   )
     throw Error("角色档版本或清单不匹配");
-  const deps = read("dependencies.json");
-  if (!Array.isArray(deps) || deps.length !== 1)
-    throw Error("不支持该角色的规则组合");
   const {
     inputs,
     picks,
@@ -184,6 +192,7 @@ export function unpackCharacter(data: Uint8Array) {
     receipts: {},
   };
   if (!checkSave(draft)) throw Error("角色档数据格式错误");
+  if (!validRecipe(draft.lock)) throw Error("角色档的扩展来源或冲突选择无效");
   if (history) {
     if (
       m.version
@@ -197,9 +206,7 @@ export function unpackCharacter(data: Uint8Array) {
         !validStamp(record, i) ||
         !checkSave(d) ||
         d.draftId !== draft.draftId ||
-        d.lock.digest !== draft.lock.digest ||
-        d.lock.id !== draft.lock.id ||
-        d.lock.version !== draft.lock.version ||
+        !sameLock(d.lock, draft.lock) ||
         Object.keys(d.receipts).length
       )
         throw Error("历史版本数据有误");

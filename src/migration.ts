@@ -22,19 +22,13 @@ import { RepriceConflict, repriceCopy } from "./purchases";
 import { hasSharedLedger } from "./settlement";
 import { costTo } from "./pricing";
 
-export function compareVersions(a: string, b: string) {
-  const rhs = b.split(".");
-  for (const [index, left] of a.split(".").entries()) {
-    const right = rhs[index];
-    if (left !== right)
-      return left.length - right.length || (left < right ? -1 : 1);
-  }
-  return 0;
-}
+import { compareVersions, compatibleSources } from "./packageLocks";
+export { compareVersions } from "./packageLocks";
 
 export function isUpgrade(from: Lock, to: Lock) {
   return (
     from.id === to.id &&
+    compatibleSources(from, to) &&
     from.digest !== to.digest &&
     compareVersions(to.version, from.version) > 0
   );

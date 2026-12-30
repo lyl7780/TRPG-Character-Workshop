@@ -1,4 +1,6 @@
-import { unzipSync } from "fflate";
+import { readArchive, readJSON as jsonFile, packageDigest } from "./modArchive";
+import { resolveBundle, ExtensionInput, loadLayer } from "./layerArchive";
+export { readArchive } from "./modArchive";
 import { growthProblem } from "./growth";
 import { subflowIssues } from "./subflows";
 import {
@@ -529,41 +531,27 @@ export function validate(d: Definition) {
   });
 }
 
-export function readArchive(bytes: Uint8Array) {
-  if (bytes.length > 12_000_000) throw Error("MOD_SIZE");
-  let size = 0;
-  const paths = new Set<string>();
-  const files = unzipSync(bytes, {
-    filter: (entry) => {
-      const key = entry.name;
-      size += entry.originalSize;
-      if (
-        paths.has(key) ||
-        paths.size >= 24 ||
-        size > 16_000_000 ||
-        !/^[\w-]+(?:\/[\w-]+)*\.(json|pdf)$/.test(key)
-      )
-        throw Error("MOD_ARCHIVE " + key);
-      paths.add(key);
-      return true;
-    },
-  });
-  return files;
-}
 export async function loadMod(bytes: Uint8Array): Promise<Mod> {
-  const files = readArchive(bytes);
-  function readJSON(path: string) {
-    if (!files[path]) throw Error("MOD_MISSING " + path);
-    let value: unknown;
-    try {
-      value = JSON.parse(
-        new TextDecoder("utf-8", { fatal: true }).decode(files[path]),
-      );
-    } catch {
-      throw Error("MOD_JSON " + path);
+  const files = readArchive(bytes, "envelope");
+  const raw = jsonFile(files, "manifest.json");
+  if (raw && typeof raw === "object" && "kind" in raw) {
+    if (raw.kind === "combination") {
+      const result = await resolveBundle(bytes, raw, files, loadBase);
+      validate(result);
+      return result;
     }
-    return value;
+    if (raw.kind === "extension")
+      throw new ExtensionInput(await loadLayer(bytes));
   }
+  if (Object.keys(files).some((name) => name.endsWith(".trpgmod")))
+    throw Error("MOD_ARCHIVE 基础包不能嵌入规则包");
+  return loadBase(bytes, files);
+}
+async function loadBase(
+  bytes: Uint8Array,
+  files = readArchive(bytes),
+): Promise<Mod> {
+  const readJSON = (path: string) => jsonFile(files, path);
   function read<K extends keyof Definition>(key: K, path: string) {
     return parse(key, path, readJSON(path));
   }
@@ -590,10 +578,7 @@ export async function loadMod(bytes: Uint8Array): Promise<Mod> {
     (!template || new TextDecoder().decode(template.slice(0, 5)) !== "%PDF-")
   )
     throw Error("PDF_UNSUPPORTED " + def.pdf.template);
-  const hash = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
-  const digest = Array.from(new Uint8Array(hash), (v) =>
-    v.toString(16).padStart(2, "0"),
-  ).join("");
+  const digest = await packageDigest(bytes);
   return {
     ...def,
     template,

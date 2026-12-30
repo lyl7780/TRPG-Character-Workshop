@@ -114,6 +114,7 @@ export const specVersions = [
   "0.2.23",
   "0.2.24",
   "0.2.25",
+  "0.2.26",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -298,6 +299,15 @@ const collection = obj({
   name: text,
   kind: T.Union([T.Literal("records"), T.Literal("numbers")]),
   noAllocation: T.Optional(T.Literal(true)),
+  extensions: T.Optional(
+    obj({
+      append: flag,
+      name: flag,
+      description: flag,
+      base: flag,
+      columns: T.Optional(list(id, 24)),
+    }),
+  ),
   columns: optionalRows(column, 24),
   rows: optionalRows(
     obj({
@@ -599,8 +609,85 @@ export function fieldLimitIssue(d: Definition) {
   if (remainingRuleFields(d) < 0) return "掷骰与选项列表合计最多 120 个";
   return "";
 }
-export type Lock = { id: string; version: string; digest: string };
-export type Mod = Definition & { lock: Lock; template: Uint8Array };
+// A composed package is pinned to its complete inputs. A single base still
+// uses the original three-field lock and character archive format.
+const part = { id, version, digest: T.String({ pattern: "^[a-f0-9]{64}$" }) };
+export const maxLayers = 12;
+const dependency = obj({ id, min: version, max: T.Optional(version) });
+const layerManifest = obj({
+  kind: T.Literal("extension"),
+  specVersion: T.Literal("0.2.26"),
+  id,
+  name: text,
+  version,
+  author: T.Optional(text),
+  license: text,
+  description: text,
+  base: dependency,
+  requires: optionalRows(dependency, maxLayers - 1),
+  houseRule: flag,
+});
+const address = { table: id, row: id };
+const layerChange = T.Union([
+  obj({
+    op: T.Literal("append"),
+    table: id,
+    record: collection.properties.rows.items,
+  }),
+  obj({ op: T.Literal("name"), ...address, value: text }),
+  obj({
+    op: T.Literal("description"),
+    ...address,
+    value: T.String({ maxLength: 2000 }),
+  }),
+  obj({ op: T.Literal("base"), ...address, value: amount }),
+  obj({
+    op: T.Literal("cell"),
+    ...address,
+    column: id,
+    value: T.Union([cell, T.Null()]),
+  }),
+]);
+export const layerSchema = obj({
+  manifest: layerManifest,
+  changes: list(layerChange, 500),
+});
+export type Layer = Static<typeof layerSchema>;
+export type LayerChange = Static<typeof layerChange>;
+export type Dependency = Static<typeof dependency>;
+const assembly = obj({
+  base: obj(part),
+  layers: list(obj(part), maxLayers),
+  resolutions: optionalRows(
+    obj({ key: T.String({ minLength: 1, maxLength: 260 }), use: id }),
+    500,
+  ),
+});
+export const combinationSchema = obj({
+  kind: T.Literal("combination"),
+  specVersion: T.Literal("0.2.26"),
+  id,
+  name: text,
+  description: text,
+  version,
+  recipe: assembly,
+});
+export type Recipe = Static<typeof assembly>;
+export type PackageLock = Static<typeof assembly.properties.base>;
+const roleLock = obj({ ...part, recipe: T.Optional(assembly) });
+export type Lock = Static<typeof roleLock>;
+export type SourceInfo = {
+  id: string;
+  name: string;
+  author?: string;
+  license: string;
+  houseRule?: true;
+};
+export type Mod = Definition & {
+  lock: Lock;
+  template: Uint8Array;
+  sources?: SourceInfo[];
+};
 export type Page = Definition["pages"][number];
 export type ActiveRoute = {
   nodes: string[];
@@ -741,7 +828,7 @@ export const checkSave = ajv.compile(
     subflow: T.Optional(callStack),
     advances: T.Optional(T.Array(advancement, { minItems: 1 })),
     growthDraft: T.Optional(growthDraft),
-    lock: obj({ id, version, digest: T.String({ pattern: "^[a-f0-9]{64}$" }) }),
+    lock: roleLock,
     inputs: T.Record(T.String(), T.String()),
     picks: T.Optional(T.Record(T.String(), list(id))),
     ledger: T.Record(T.String(), amount),

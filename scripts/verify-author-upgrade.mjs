@@ -211,6 +211,104 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.6" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/扩展组合对照-" + version + ".zip"),
+    );
+    const input = async (control, path) => {
+      assert.ok(files[path], path);
+      await p
+        .getByLabel(control)
+        .setInputFiles({
+          name: path.split("/").at(-1),
+          mimeType: "application/zip",
+          buffer: Buffer.from(files[path]),
+        });
+    };
+    const character = "对照/青屿-V1.trpgchar";
+    const previousRole = unzipSync(files[character]);
+    const visit = (label) =>
+      p.goto(new URL("/?extensions=" + label + "#/characters", p.url()).href);
+    const read = (content, file) =>
+      JSON.parse(strFromU8(content[file + ".json"]));
+    await input("选择工程或 MOD", "作者/基础工程.trpgproject");
+    await expect(p.locator(".importNotice")).toContainText(
+      /规约版本.*本版最高支持 0\.2\.25/,
+    );
+    await expect(button("导入修复副本")).toHaveCount(0);
+    await expect(p.locator(".projectOpen")).toHaveCount(1);
+    await visit("previous");
+    await expect(button("导入角色")).toBeEnabled();
+    await input("角色档文件", character);
+    await expect(p.getByRole("alert")).toContainText("角色档版本或清单不匹配");
+    await expect(p.locator(".openSheet")).toHaveCount(0);
+
+    await serve(version);
+    await run();
+    assert.deepEqual(await exportCases(), after);
+    await back();
+    await input("选择工程或 MOD", "作者/基础工程.trpgproject");
+    const { def } = (await project())["project.json"];
+    assert.equal(def.manifest.specVersion, "0.2.26");
+    assert.equal(def.tables.collections[1].extensions.base, true);
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await input("选择案例文件", "作者/四条路线.trpgtests");
+    await expect(rows).toHaveCount(4);
+    await click("全部复测");
+    await expect(p.locator(".caseCounts")).toContainText("未复测 0");
+    assert.deepEqual(
+      await rows.locator("span").allTextContents(),
+      Array(4).fill("一致"),
+    );
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await visit("current");
+    await expect(button("导入角色")).toBeEnabled();
+    await input("角色档文件", character);
+    await click("确认导入副本", "备份角色");
+    const restored = await download("完整备份（含规则包）");
+    assert.equal(read(restored, "manifest").specVersion, "0.5.0");
+    for (const path of [
+      "dependencies",
+      "character",
+      "snapshot/summary",
+      "state/flow",
+    ])
+      assert.deepEqual(read(restored, path), read(previousRole, path));
+    assert.deepEqual(
+      restored["mods/base.trpgmod"],
+      previousRole["mods/base.trpgmod"],
+    );
+    await click("规则库");
+    await input("规则包文件", "对照/选港口房规-1.2.0.trpgmod");
+    await click("确认安装", "角色仓库");
+    await p.locator(".openSheet").click();
+    await click("预览新版规则");
+    await expect(p.locator(".migrationChanges")).toContainText(
+      /测绘 · 最终值\s*8\s*9/,
+    );
+    await click("创建新版副本");
+    await expect(p.locator(".roleCover")).toContainText("v1.2.0");
+    await click("返回工作区", "角色仓库");
+    await expect(p.locator(".openSheet")).toHaveCount(2);
+    await button("备份角色").first().click();
+    const copied = await download("完整备份（含规则包）");
+    const oldLock = read(restored, "dependencies")[0],
+      newLock = read(copied, "dependencies")[0];
+    assert.equal(newLock.id, oldLock.id);
+    assert.equal(newLock.recipe.base.version, "1.2.0");
+    assert.deepEqual(newLock.recipe.layers, oldLock.recipe.layers);
+    assert.deepEqual(newLock.recipe.resolutions, oldLock.recipe.resolutions);
+    assert.notEqual(
+      read(restored, "manifest").characterId,
+      read(copied, "manifest").characterId,
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "旧版拒绝 0.2.26 工程和 0.5.0 角色档并保留原案例。新版 4 条原版路线、组合完整备份、升级后的来源和冲突选择全部一致",
+    );
+  }
   if (previous === "0.3.0-alpha.4" && previewVersion(version).stage === 3) {
     await back();
     const files = unzipSync(

@@ -66,6 +66,7 @@ func loadSite(dir, expected string) (*site, error) {
 }
 
 type preset struct {
+	Kind        string `json:"kind,omitempty"`
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -118,11 +119,11 @@ func describe(b []byte) (preset, bool) {
 			Kind                           string
 			ID, Name, Description, Version string
 		}
-		if err != nil || len(buf) > 500000 || json.Unmarshal(buf, &meta) != nil || meta.Kind != "base" || meta.ID == "" || meta.Name == "" || meta.Version == "" {
+		if err != nil || len(buf) > 500000 || json.Unmarshal(buf, &meta) != nil || (meta.Kind != "base" && meta.Kind != "extension" && meta.Kind != "combination") || meta.ID == "" || meta.Name == "" || meta.Version == "" {
 			break
 		}
 		hash := digest(b)
-		return preset{ID: meta.ID, Name: meta.Name, Description: meta.Description, Version: meta.Version, Digest: hash, File: "mods/" + hash + ".trpgmod"}, true
+		return preset{Kind: meta.Kind, ID: meta.ID, Name: meta.Name, Description: meta.Description, Version: meta.Version, Digest: hash, File: "mods/" + hash + ".trpgmod"}, true
 	}
 	return preset{}, false
 }

@@ -5,7 +5,7 @@ import {
   ModifierProblem,
   referencesAllowed,
 } from "../derivation";
-import { selectionIssue, dataProblem } from "../data";
+import { selectionIssue, dataProblem, allowsExtensions } from "../data";
 import { encodePart, expandRules } from "../wire";
 import {
   budgetsAllowed,
@@ -733,6 +733,8 @@ export async function fromMod(
   asStarter = false,
 ): Promise<Project> {
   const { lock, template, ...def } = await loadMod(data);
+  if (lock.recipe)
+    throw Error("组合包保留所有来源，不能直接改作工程。请导入其中的基础包。");
   const names = checkFiles(def);
   if (Object.keys(readArchive(data)).some((k) => !names.includes(k)))
     throw Error("此包有当前编辑器无法保存的额外文件，已停止导入。");
@@ -748,6 +750,7 @@ export function packProject(p: Project) {
   const { def, layout, template } = p;
   if (def.flows.instances && !supports(def.manifest.specVersion, "0.2.25"))
     throw Error("为子流程绑定不同内容需要规约 0.2.25");
+  if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   const current = !!def.tables.collections;
@@ -833,6 +836,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
         ? "为子流程绑定不同内容需要规约 0.2.25"
         : "子流程需要规约 0.2.23",
     );
+  if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");

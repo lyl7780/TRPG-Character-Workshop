@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
+import { createServer as createVite } from "vite";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { unzipSync, zipSync } from "fflate";
@@ -357,13 +358,64 @@ await portable(async () => {
   files["manifest.json"] = Buffer.from(JSON.stringify(m));
   writeFileSync(join(win, "mods/本地包.trpgmod"), zipSync(files));
   writeFileSync(join(win, "mods/损坏.trpgmod"), "bad");
+  const vite = await createVite({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    logLevel: "warn",
+  });
+  const kit = await (async () => {
+    try {
+      const { layerKit } = await vite.ssrLoadModule(
+        "/examples/cases/layers.ts",
+      );
+      return await layerKit();
+    } finally {
+      await vite.close();
+    }
+  })();
+  for (const [i, f] of [
+    kit.base,
+    kit,
+    kit.pilots,
+    kit.charts,
+    kit.house,
+  ].entries())
+    writeFileSync(join(win, "mods/组合练习" + i + ".trpgmod"), f.bytes);
   await session("msedge", "mods", local + "#/rules", 1280, async (p) => {
     await expect(p.getByText("本机扩展示例", { exact: true })).toBeVisible();
     await expect(p.getByText(/mods 目录中有 1 项/)).toBeVisible();
-    await p.getByLabel("搜索规则").fill("1.1.0");
+    const tile = (name) =>
+      p
+        .locator(".ruleTile")
+        .filter({ has: p.getByRole("heading", { name, exact: true }) });
+    await tile(kit.base.mod.manifest.name)
+      .getByRole("button", { name: "查看并安装" })
+      .click();
+    await click(p, "确认安装");
+    await tile("引航班").getByRole("button", { name: "加入组合" }).click();
+    const dialog = p.getByRole("dialog");
+    await expect(dialog.getByRole("status")).toContainText("缺少依赖");
+    const source = dialog.getByLabel("从预设添加扩展");
+    await source.selectOption(kit.charts.lock.digest);
+    await expect(
+      dialog.getByRole("button", { name: "安装组合" }),
+    ).toBeEnabled();
+    await source.selectOption(kit.house.lock.digest);
+    await dialog.getByRole("radio", { name: /港口房规/ }).check();
+    await click(p, "安装组合");
+    await expect(
+      tile(kit.mod.manifest.name).getByRole("button", { name: "版本详情" }),
+    ).toBeVisible();
+    record(
+      "Portable mods catalog: base, standalone dependencies and locked combination matched",
+    );
+    await p.getByLabel("搜索规则").fill("本机扩展示例");
     await click(p, "查看并安装");
     await click(p, "确认安装");
-    await expect(p.getByRole("button", { name: "开始车卡" })).toBeVisible();
+    await expect(
+      tile("本机扩展示例").getByRole("button", { name: "开始车卡" }),
+    ).toBeVisible();
     await p.goto(local + "#/studio");
     await click(p, "从模板新建");
     await click(p, "选择站点预设 · 星灯档案");

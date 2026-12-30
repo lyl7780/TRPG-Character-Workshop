@@ -1,0 +1,323 @@
+.workshop dialog.bundleDialog {
+  width: min(96vw, 1040px);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  background: #1a202b;
+}
+.bundleDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.bundleHead,
+.bundleFoot,
+.bundleLabel,
+.layerItem > div,
+.layerItem label,
+.bundleConflict label,
+.bundleDelta span,
+.bundleChanges > b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bundleDialog button {
+  font-size: 14px;
+  min-height: 36px;
+  padding: 7px 13px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.bundleDialog button.icon {
+  width: 35px;
+  padding: 6px;
+}
+.bundleDialog input:is([type="checkbox"], [type="radio"]) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--gold);
+  margin: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.bundleHead,
+.bundleFoot {
+  padding: 13px 22px;
+  flex: none;
+  gap: 12px;
+}
+.bundleHead > svg,
+.bundleLink svg,
+.bundleConflict legend,
+.bundleFoot .bundleWarning {
+  color: var(--gold);
+}
+.bundleContent {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.45fr);
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.bundleContent > div {
+  padding: 21px 23px;
+  min-width: 0;
+}
+.bundleInventory {
+  background: #151b25;
+  border-right: 1px solid var(--edge);
+}
+.bundleLabel {
+  margin-bottom: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.bundleLabel:not(:first-child) {
+  margin-top: 22px;
+  border-top: 1px solid var(--edge);
+  padding-top: 20px;
+}
+.workshop .bundleLabel h3 {
+  font-size: 17px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bundleDialog small {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.bundleDialog p {
+  font-size: 14px;
+  margin: 9px 0 10px;
+}
+.bundleInventory > small {
+  margin-top: 7px;
+}
+.bundleInventory select {
+  font: inherit;
+  width: 100%;
+  min-height: 42px;
+  max-width: 100%;
+  border-radius: 8px;
+  padding: 6px 28px 6px 10px;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #101620;
+  border: 1px solid #405268;
+}
+.layerPresets {
+  margin-bottom: 12px;
+}
+.bundleEmpty,
+.bundleConflict,
+.layerItem,
+.bundleChanges {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 12px 15px;
+}
+.bundleEmpty {
+  border-style: dashed;
+  display: grid;
+  gap: 6px;
+  color: #acbdd1;
+  text-align: center;
+  justify-items: center;
+  padding: 30px 14px;
+}
+.bundleEmpty svg {
+  color: #6b849d;
+  margin-bottom: 10px;
+}
+.layerItem {
+  background: #202838;
+  margin-bottom: 9px;
+}
+.layerItem:last-child {
+  margin-bottom: 0;
+}
+.layerItem[data-enabled="false"] {
+  background: #171b23;
+  color: var(--dim);
+}
+.layerItem label {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  font-size: 15px;
+  cursor: pointer;
+}
+.layerItem .icon {
+  background: none;
+  border-color: transparent;
+  color: var(--dim);
+}
+.layerItem > small {
+  margin-left: 28px;
+}
+.bundleDialog summary,
+.recipe summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #a6c4df;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.bundleDialog details > small {
+  margin: 5px 0;
+}
+.layerItem details {
+  margin-left: 28px;
+}
+.bundleDialog details[open] summary,
+.recipe[open] summary {
+  color: var(--gold);
+}
+.bundleConflict {
+  background: #2a2724;
+  border-color: #705936;
+  min-width: 0;
+  margin: 12px 0;
+}
+.bundleConflict legend {
+  font-size: 15px;
+  font-weight: 700;
+  padding: 0 6px;
+}
+.bundleConflict legend svg {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+.bundleConflict label {
+  background: #191d25;
+  border: 1px solid #48433c;
+  border-radius: 7px;
+  cursor: pointer;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.bundleConflict label span {
+  min-width: 0;
+  flex: 1;
+}
+.bundleConflict label b {
+  max-width: 62%;
+  text-align: right;
+  white-space: pre-wrap;
+}
+.bundleConflict label[data-checked="true"] {
+  border-color: var(--gold);
+  background: #3c3426;
+  color: #ffe0a7;
+}
+.bundleChanges {
+  padding: 0;
+  background: #161c26;
+}
+.bundleDelta,
+.bundleChanges > b {
+  padding: 13px 16px;
+}
+.bundleChanges > b {
+  font-size: 14px;
+  color: #91d8be;
+}
+.bundleDelta {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr);
+  gap: 12px;
+  font-size: 14px;
+  border-top: 1px solid var(--edge);
+}
+.bundleDelta span {
+  font-weight: 600;
+  gap: 8px;
+  flex-wrap: wrap;
+  white-space: pre-wrap;
+}
+.bundleDelta span svg,
+.bundleDelta s {
+  color: var(--dim);
+  font-weight: 400;
+}
+.bundleDelta > div {
+  min-width: 0;
+}
+.bundleDelta small {
+  margin-top: 3px;
+}
+.bundleFoot {
+  border-top: 1px solid var(--edge);
+  flex-wrap: wrap;
+  background: #181e29;
+}
+.bundleFoot > small {
+  flex: 1 1 255px;
+  max-height: 14dvh;
+  overflow: auto;
+}
+.recipe {
+  padding: 10px 13px;
+  background: #131923;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  margin: 14px 0;
+}
+.recipe > div {
+  margin-top: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.recipe small {
+  display: block;
+  font-size: 12px;
+}
+.bundleLink {
+  margin: 15px 0 0;
+}
+@media (max-width: 760px) {
+  .bundleContent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bundleContent > div {
+    padding: 16px;
+  }
+  .bundleInventory {
+    border-right: none;
+    border-bottom: 1px solid var(--edge);
+  }
+  .bundleHead,
+  .bundleFoot {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .bundleDialog .bundleLabel h3 {
+    font-size: 16px;
+  }
+  .bundleFoot small {
+    flex-basis: 100%;
+  }
+  .bundleFoot button {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .bundleInventory select {
+    font-size: 14px;
+  }
+  .bundleDialog .bundleConflict {
+    padding: 9px;
+  }
+  .bundleDelta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+}

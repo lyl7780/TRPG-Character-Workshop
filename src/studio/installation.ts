@@ -10,7 +10,11 @@ export type Compiled = { mod: Mod; bytes: Uint8Array };
 export function prepareDownload(entry: Entry, lock: Lock) {
   return publishLocally(async () => {
     const index = await packageIndex(lock.id).catch(() => undefined);
-    const saved = await recordExport(entry, lock, index?.entries ?? []);
+    const saved = await recordExport(
+      entry,
+      lock,
+      index ? [...index.entries, ...index.pinned] : [],
+    );
     return { saved, unchecked: !index || !!index.warnings.length };
   });
 }
@@ -18,10 +22,11 @@ export function prepareDownload(entry: Entry, lock: Lock) {
 // Also used by the optional checklist. This reads the same version history
 // as confirmation, without installing a package or recording an export.
 export async function checkPublication(entry: Entry, lock: Lock) {
-  const { entries, warnings } = await packageIndex(lock.id);
+  const { entries, warnings, pinned } = await packageIndex(lock.id);
   const history = await projects();
   currentProject(entry, history);
-  const status = localVersion(lock, history, entries);
+  const status = localVersion(lock, history, [...entries, ...pinned]);
+  status.present = entries.some((m) => m.digest === lock.digest);
   return { entries, warnings, status };
 }
 export async function reviewInstall(entry: Entry, lock: Lock) {

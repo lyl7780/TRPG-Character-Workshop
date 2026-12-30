@@ -25,6 +25,7 @@ import {
   requireSpec,
 } from "./project";
 import { poolRules } from "../mechanics";
+import { TablePermissions } from "./LayerAuthor";
 import { RollBatch } from "./RollBatch";
 import { LookupButton } from "./LookupEditor";
 import { DeckButton } from "./DeckEditor";
@@ -308,6 +309,14 @@ function Columns({ table, p, change }: TableProps) {
                 change((next) => {
                   const t = get(next, table);
                   t.columns = t.columns.filter((x) => x.id !== c.id);
+                  if (t.extensions?.columns) {
+                    t.extensions.columns = t.extensions.columns.filter(
+                      (id) => id !== c.id,
+                    );
+                    if (!t.extensions.columns.length)
+                      delete t.extensions.columns;
+                    if (!Object.keys(t.extensions).length) delete t.extensions;
+                  }
                   for (const r of t.rows) if (r.values) delete r.values[c.id];
                 });
               }}
@@ -748,6 +757,7 @@ function TableEditor({
           </small>
         </div>
       )}
+      <TablePermissions key={table.id} table={table} change={change} />
       <small className="dataUsage">
         <button
           className="referenceAction"

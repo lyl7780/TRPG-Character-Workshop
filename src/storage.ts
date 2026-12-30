@@ -1,5 +1,6 @@
+import { collision, partsOf, sameLock } from "./packageLocks";
 import { allSubflows } from "./subflows";
-import { characterName } from "./data";
+import { characterName, openTables } from "./data";
 import Dexie, { type Table } from "dexie";
 import {
   type Draft,
@@ -48,6 +49,7 @@ type Organizer = {
 const defaults: Organizer = { location: "current", favorite: false };
 
 export type Entry = Mod["lock"] & {
+  extendable?: true;
   name: string;
   description: string;
   license: string;
@@ -136,6 +138,9 @@ function entry(m: Mod): Entry {
       }));
   return {
     ...m.lock,
+    ...(!m.lock.recipe && openTables(m).length
+      ? { extendable: true as const }
+      : {}),
     name,
     description,
     license,
@@ -152,7 +157,7 @@ function entry(m: Mod): Entry {
   };
 }
 export async function installedTemplates() {
-  return db.catalog.toArray();
+  return (await db.catalog.toArray()).filter((m) => !m.recipe);
 }
 export async function templateBytes(digest: string) {
   const bytes = await db.packages.get(digest);
@@ -192,7 +197,15 @@ export async function installedVersions(id: string) {
 }
 export async function packageIndex(id: string) {
   const warnings = await indexPackages();
-  return { entries: await installedVersions(id), warnings };
+  const catalog = await db.catalog.toArray();
+  const pinned = catalog
+    .flatMap((row) => partsOf(row).slice(1))
+    .filter((item) => item.id === id);
+  return {
+    entries: catalog.filter((m) => m.id === id).sort(compareEntries),
+    pinned,
+    warnings,
+  };
 }
 
 // Only the counts go to Studio. Never transfer the character contents or
@@ -259,15 +272,16 @@ export async function installed(digest: string) {
 }
 async function storePackage(mod: Mod, data: Uint8Array) {
   const item = entry(mod);
-  const matches = await db.catalog
-    .where("[id+version]")
-    .equals([item.id, item.version])
-    .toArray();
-  if (
-    matches.some((x) => x.digest !== item.digest) &&
-    !matches.some((x) => x.digest === item.digest)
-  )
-    throw Error("同一 ID 和版本已有不同内容。请使用新的版本号，原规则已保留。");
+  // A combined ruleset pins every component. Check the complete catalog
+  // inside the same write transaction as install / backup restore.
+  const conflict = collision(mod.lock, await db.catalog.toArray());
+  if (conflict)
+    throw Error(
+      "同一 ID 和版本已有不同内容。请使用新的版本号，原规则已保留。 · " +
+        conflict.id +
+        " v" +
+        conflict.version,
+    );
   await db.packages.put(data, item.digest);
   await db.catalog.put(item);
 }
@@ -510,7 +524,7 @@ function checkOriginal(
     journal?.editToken ||
     !head ||
     head.draftId !== ws.draft.draftId ||
-    head.lock.digest !== ws.mod.lock.digest ||
+    !sameLock(head.lock, ws.mod.lock) ||
     ws.version !== numberOf(head, journal) ||
     head.revision !== ws.draft.revision
   )
@@ -528,12 +542,7 @@ export async function createMigration(
   const data = await db.packages.get(lock.digest);
   if (!data || !isUpgrade(ws.mod.lock, lock)) throw Error(lost);
   const mod = await loadMod(data);
-  if (
-    mod.lock.digest !== lock.digest ||
-    mod.lock.id !== lock.id ||
-    mod.lock.version !== lock.version
-  )
-    throw Error(lost);
+  if (!sameLock(mod.lock, lock)) throw Error(lost);
   return db.transaction(
     "rw",
     [...characterTables, db.catalog, db.packages, db.active],

@@ -1,3 +1,4 @@
+import { PackageSources } from "./PackageSources";
 import { characterName, titleField, subtitleField, numericLabel } from "./data";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -566,6 +567,7 @@ export function Character({
             {m.lock.id} · v{m.lock.version}
           </small>
           <small>SHA-256　{m.lock.digest}</small>
+          {m.lock.recipe && <PackageSources recipe={m.lock.recipe} mod={m} />}
         </section>
       )}
       {tab === "版本历史" && (

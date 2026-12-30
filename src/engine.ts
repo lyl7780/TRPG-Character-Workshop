@@ -1,3 +1,4 @@
+import { sameLock } from "./packageLocks";
 import {
   type Field,
   minimumPicks,
@@ -159,7 +160,7 @@ export function create(m: Mod, draftId: string): Draft {
     ...base,
     draftId,
     revision: 0,
-    lock: { ...m.lock },
+    lock: structuredClone(m.lock),
     node: m.flows.start,
     path: [m.flows.start],
     receipts: {},
@@ -552,13 +553,7 @@ function verifyPurchases(m: Mod, d: Draft, numericIds: Set<string>) {
   }
 }
 export function verifyDraft(m: Mod, d: Draft) {
-  if (
-    !checkSave(d) ||
-    d.lock.digest !== m.lock.digest ||
-    d.lock.id !== m.lock.id ||
-    d.lock.version !== m.lock.version
-  )
-    throw Error("SAVE_INVALID");
+  if (!checkSave(d) || !sameLock(d.lock, m.lock)) throw Error("SAVE_INVALID");
   if (
     d.path.at(-1) !== d.node ||
     d.path[0] !== m.flows.start ||
@@ -773,12 +768,7 @@ export function dispatch(
   traversed?: FlowHop[],
 ) {
   if (!checkRequest(req)) throw Error("ACTION_INVALID");
-  if (
-    m.lock.digest !== old.lock.digest ||
-    m.lock.id !== old.lock.id ||
-    m.lock.version !== old.lock.version
-  )
-    throw Error("MOD_LOCK");
+  if (!sameLock(m.lock, old.lock)) throw Error("MOD_LOCK");
   if (
     req.draftId !== old.draftId ||
     !req.actionId ||
