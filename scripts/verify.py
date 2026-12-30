@@ -390,7 +390,6 @@ def verify_crossing(path, choice=None):
     assert '渡口行记' in text and f'同时花费 {rate} 工时' in text
     if rate == 1:
         assert '每 5 点传译会为向导增加 1 点' in text
-    fields = doc.get_fields()
     keep = choice == 'keep'
     values = dict.fromkeys(['traveller', 'note', 'languages', 'interpret', 'guide'], '')
     if choice:
@@ -411,6 +410,11 @@ def verify_crossing(path, choice=None):
     checked = {'coast', 'river', 'ridge' if keep else 'sand'} if choice else set()
     for key in flags:
         values[key] = '/Yes' if key in checked else '/Off'
+    verify_editable_widgets(doc, path, values, flags, choice)
+
+
+def verify_editable_widgets(doc, path, values, flags, choice):
+    fields = doc.get_fields()
     assert set(fields) == set(values)
     seen = set()
     for ref in doc.pages[0]['/Annots']:
@@ -455,3 +459,39 @@ if growth.exists() or trial_growth.exists() or grown_budget.exists():
     verify_crossing(trial_growth, 'growth')
     verify_journal(grown_budget, dict(investigate='4', note='35', insight='10', budget='40', paid='36',
                                       remaining='4', memo='月亮落下时，山道的尽头亮起了一盏灯。'))
+
+def verify_stations(path, outcome=None):
+    """Check both independent budgets, the printed rule and the task widgets."""
+    doc = PdfReader(path)
+    assert len(doc.pages) == 1 and not doc.attachments
+    text = doc.pages[0].extract_text()
+    assert all(phrase in text for phrase in ('双港手册', '晨湾登记', '暮港登记', '旅途本领'))
+    revised = 'stations-revised' in str(path)
+    assert ('暮港领航增加 2 点航行' if revised else '分别为对应的本领增加 1 点') in text
+    keep = outcome in ('player', 'keep')
+    values = dict(traveller='青屿', chart='7' if keep else '4',
+                  sail='3' if keep else '7' if revised else '6')
+    flags = []
+    for prefix, budget, note, scout in [
+            ('dawn', '2', '灯塔外的浅滩', True),
+            ('dusk', '3', '潮水转向' if keep else '潮水向东', keep)]:
+        values[prefix + 'Note'] = note
+        values[prefix + 'Task'] = '踏勘' if scout else '领航'
+        values[prefix + '_budget'] = values[prefix + '_paid'] = budget
+        values[prefix + '_remaining'] = '0'
+        for task, check in [('scout', scout), ('guide', not scout)]:
+            key = prefix + '_' + task
+            flags.append(key)
+            values[key] = '/Yes' if outcome and check else '/Off'
+    if not outcome:
+        values.update({key: '' for key in values if key not in flags})
+    verify_editable_widgets(doc, path, values, flags, outcome)
+
+
+verify_stations('examples/cases/stations.pdf')
+verify_stations('examples/cases/stations-revised.pdf')
+station_files = {s: Path('output/studio/stations-' + s + '.pdf')
+                 for s in ('cancel', 'keep', 'player', 'revised')}
+if any(p.exists() for p in station_files.values()):
+    for outcome, path in station_files.items():
+        verify_stations(path, outcome)

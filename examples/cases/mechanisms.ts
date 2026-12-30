@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Mod } from "../../src/contracts";
+import { subflowById } from "../../src/subflows";
 import { selection } from "../../src/data";
 import type { Action } from "../../src/engine";
 import { verifyCharacter } from "../../src/backup";
@@ -753,6 +754,164 @@ export function crossing(): Exercise {
   };
 }
 
+export function stations(): Exercise {
+  const project = starter("同一流程分开填写");
+  project.template = new Uint8Array(
+    readFileSync("examples/cases/stations.pdf"),
+  );
+  const { pdf } = project.def;
+  pdf.mode = "editable";
+  pdf.bindings = [
+    { field: "traveller", source: "name", type: "text" },
+    ...["dawn", "dusk"].flatMap((prefix) => [
+      {
+        field: prefix + "Note",
+        source: prefix + "Note",
+        type: "text" as const,
+      },
+      {
+        field: prefix + "Task",
+        source: prefix + "Task",
+        type: "text" as const,
+      },
+      ...["scout", "guide"].map((equals) => ({
+        field: prefix + "_" + equals,
+        source: prefix + "Task",
+        type: "checkbox" as const,
+        equals,
+      })),
+      ...(["budget", "paid", "remaining"] as const).map((poolValue) => ({
+        field: prefix + "_" + poolValue,
+        source: prefix + "Study",
+        type: "integer" as const,
+        poolValue,
+      })),
+    ]),
+    { field: "chart", source: "chart", type: "integer" },
+    { field: "sail", source: "sail", type: "integer" },
+  ];
+  const open = (target: string): Action => ({
+    action: "subflow.open",
+    payload: { target },
+  });
+  const move = (
+    flow: string,
+    index: number,
+    port: "next" | "confirm" | "cancel",
+  ): Action => ({
+    action: "subflow.move",
+    payload: {
+      flow,
+      index,
+      port,
+      ...subflowById(project.def, flow)!.steps[index],
+    },
+  });
+  const begin = [
+    open("morning"),
+    text("dawnNote", "灯塔外的浅滩"),
+    move("morning", 0, "next"),
+    pick("dawnTask", "scout"),
+    move("morning", 1, "next"),
+    pay("chart", 2, "dawnStudy"),
+    move("morning", 2, "confirm"),
+    open("evening"),
+    text("duskNote", "潮水向东"),
+    move("evening", 0, "next"),
+  ];
+  const register = [
+    ...begin,
+    pick("duskTask", "guide"),
+    move("evening", 1, "next"),
+  ];
+  const review: Action[] = [
+    ...register,
+    pay("sail", 3, "duskStudy"),
+    move("evening", 2, "confirm"),
+    next,
+    open("tour"),
+    { action: "subflow.jump", payload: { flow: "tour", from: 0, to: 1 } },
+    open("evening"),
+    text("duskNote", "潮水转向"),
+    move("evening", 0, "next"),
+    pick("duskTask", "scout"),
+    move("evening", 1, "next"),
+    pay("sail", 1, "duskStudy"),
+    pay("chart", 2, "duskStudy"),
+    move("evening", 2, "confirm"),
+  ];
+  return {
+    key: "stations",
+    name: "同一流程分开填写",
+    modName: "双港手册",
+    project,
+    change:
+      "修改后，暮港的领航任务额外增加 1 点航行。暮港测绘最多投入 2 点，晨湾的任务和投入不变。第二、三条在两站核对中改动暮港，分别取消和确认外层。",
+    routes: [
+      {
+        name: "中途停点 · 暮港选任务",
+        input: "",
+        partial: true,
+        actions: begin,
+        expect: {
+          chart: 4,
+          sail: 2,
+          dawnNote: "灯塔外的浅滩",
+          duskNote: "潮水向东",
+        },
+        after: "一致",
+      },
+      {
+        name: "核对两站 · 取消外层",
+        input: "",
+        actions: [...review, move("tour", 1, "cancel"), next],
+        expect: {
+          chart: 4,
+          sail: 6,
+          dawnNote: "灯塔外的浅滩",
+          duskNote: "潮水向东",
+        },
+        after: "变化",
+      },
+      {
+        name: "核对两站 · 确认外层",
+        input: "",
+        actions: [...review, move("tour", 1, "confirm"), next],
+        expect: {
+          chart: 7,
+          sail: 3,
+          dawnNote: "灯塔外的浅滩",
+          duskNote: "潮水转向",
+        },
+        after: "一致",
+      },
+      {
+        name: "暮港投入三点测绘",
+        input: "",
+        actions: [
+          ...register,
+          pay("chart", 3, "duskStudy"),
+          move("evening", 2, "confirm"),
+          next,
+          next,
+        ],
+        expect: { chart: 7, sail: 3 },
+        after: "中断",
+      },
+    ],
+    revise(p) {
+      const rules = p.def.rules;
+      p.template = new Uint8Array(
+        readFileSync("examples/cases/stations-revised.pdf"),
+      );
+      rules.extraPools![0].limits = [{ record: "chart", max: 2 }];
+      rules.effects.find(
+        (e) => e.field === "duskTask" && e.source === "guide",
+      )!.add = 2;
+    },
+  };
+}
+
 export const exercises = [
   paths,
   buying,
@@ -764,6 +923,7 @@ export const exercises = [
   journal,
   expedition,
   crossing,
+  stations,
 ];
 
 function record(mod: Mod, route: Route) {

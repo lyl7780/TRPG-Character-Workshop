@@ -60,6 +60,15 @@ const subflow = obj({
   steps: list(subflowStep),
   free: T.Optional(T.Literal(true)),
 });
+// An instance follows the step order and jump policy of its template.
+// Override by original binding, never by position in a mutable list.
+const subflowInstance = obj({
+  id,
+  title: T.String({ minLength: 1, maxLength: 100, pattern: "\\S" }),
+  template: id,
+  bindings: list(obj({ type: subflowKind, from: id, to: id })),
+});
+export type SubflowInstance = Static<typeof subflowInstance>;
 export type Subflow = Static<typeof subflow>;
 export type SubflowStep = Static<typeof subflowStep>;
 const binding = { field: text, source: id, readOnly: T.Optional(T.Boolean()) };
@@ -104,6 +113,7 @@ export const specVersions = [
   "0.2.22",
   "0.2.23",
   "0.2.24",
+  "0.2.25",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -495,6 +505,7 @@ export const schemas = {
     id,
     start: id,
     subflows: T.Optional(list(subflow)),
+    instances: T.Optional(list(subflowInstance)),
     nodes: list(
       T.Union([
         obj({

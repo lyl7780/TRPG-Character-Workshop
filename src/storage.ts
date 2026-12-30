@@ -1,3 +1,4 @@
+import { allSubflows } from "./subflows";
 import { characterName } from "./data";
 import Dexie, { type Table } from "dexie";
 import {
@@ -141,7 +142,7 @@ function entry(m: Mod): Entry {
     steps,
     ...(m.flows.subflows
       ? {
-          subflows: m.flows.subflows.map((f) => ({
+          subflows: allSubflows(m).map((f) => ({
             id: f.id,
             title: f.title,
             count: f.steps.length,

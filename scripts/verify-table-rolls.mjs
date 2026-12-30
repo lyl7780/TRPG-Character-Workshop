@@ -64,6 +64,46 @@ export async function checkTableRolls(p) {
   await checkConditionalPools(p, press);
   await checkSubflows(p, press);
   await checkGrowth(p, press);
+  await checkInstances(p, press);
+}
+
+async function checkInstances(p, press) {
+  await press("从模板新建");
+  await press("选择通用 · 同一流程分开填写");
+  await press("用此模板创建");
+  await press("试跑");
+  await p.getByRole("textbox", { name: "姓名", exact: true }).fill("青屿");
+  for (const [station, note, task, record, amount] of [
+    ["晨湾", "浅滩", "踏勘", "测绘", "2"],
+    ["暮港", "东风", "领航", "航行", "3"],
+  ]) {
+    await press("打开子流程 · " + station + "登记");
+    const text = p.getByRole("textbox", { name: new RegExp(station + "手记") });
+    await expect(text).toHaveValue("");
+    await text.fill(note);
+    await press("下一步");
+    await p.getByRole("button", { name: new RegExp("^" + task) }).click();
+    await press("下一步");
+    await p.getByLabel("给" + record + "分配点数").fill(amount);
+    await press("确认并返回");
+  }
+  await expect(p.locator(".callEntry").first()).toContainText("浅滩");
+  await expect(p.locator(".callEntry").last()).toContainText("东风");
+  await press("下一步");
+  await press("打开子流程 · 两站核对");
+  await press("跳到子流程步骤 · 暮港登记");
+  await press("打开子流程 · 暮港登记");
+  await expect(p.getByRole("textbox", { name: /暮港手记/ })).toHaveValue(
+    "东风",
+  );
+  await press("跳到子流程步骤 · 暮港研习点");
+  await expect(p.getByLabel("给航行分配点数")).toHaveValue("3");
+  await press("确认并返回");
+  await press("确认并返回");
+  await press("完成试跑");
+  await expect(p.getByText("试跑完成")).toBeVisible();
+  await press("返回编辑器");
+  await press("返回工程列表");
 }
 
 async function checkGrowth(p, press) {

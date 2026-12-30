@@ -21,7 +21,7 @@ import { optionUses } from "./records";
 import { cardUses } from "./cardDesign";
 import { PageLayout } from "./PageLayout";
 import { SubflowTools } from "./SubflowTools";
-import { controlKey, pageCalls } from "../subflows";
+import { controlKey, pageCalls, usesParameter } from "../subflows";
 import { RollBatch } from "./RollBatch";
 import { ChoiceSettings, RollSettings, PoolSettings } from "./RuleSettings";
 import {
@@ -422,11 +422,14 @@ export function Pages({
                           <select
                             value={field.type}
                             title={
-                              field.type === "text" && choiceFull
-                                ? "掷骰与选项列表合计最多 120 个"
-                                : undefined
+                              usesParameter(d, field.id)
+                                ? "此字段已绑定在子流程中，请先调整关联入口。"
+                                : field.type === "text" && choiceFull
+                                  ? "掷骰与选项列表合计最多 120 个"
+                                  : undefined
                             }
                             disabled={
+                              usesParameter(d, field.id) ||
                               (field.type === "text" && choiceFull) ||
                               (field.type === "choice" &&
                                 !!(field.lookup || field.deck)) ||
@@ -478,6 +481,11 @@ export function Pages({
                             <option value="text">文本输入</option>
                             <option value="choice">选项列表</option>
                           </select>
+                          {usesParameter(d, field.id) && (
+                            <small>
+                              此字段用于子流程绑定。请先在「复用与管理」中调整关联入口，再更换类型。
+                            </small>
+                          )}
                         </label>
                       )}
                       {field.type === "text" && (

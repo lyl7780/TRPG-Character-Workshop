@@ -5,11 +5,79 @@ import {
   type Page,
   type Subflow,
   type SubflowStep,
+  type SubflowInstance,
 } from "./contracts";
 import { poolRules } from "./mechanics";
 
-export const subflowById = (d: Definition, id: string) =>
+export const templateById = (d: Definition, id: string) =>
   d.flows.subflows?.find((f) => f.id === id);
+export const instanceById = (d: Definition, id: string) =>
+  d.flows.instances?.find((f) => f.id === id);
+export function bindSubflow(d: Definition, instance: SubflowInstance): Subflow {
+  const source = templateById(d, instance.template);
+  const map = new Map(
+    instance.bindings.map((b) => [
+      controlKey({ type: b.type, bind: b.from }),
+      b.to,
+    ]),
+  );
+  return {
+    id: instance.id,
+    title: instance.title,
+    ...(source?.free ? { free: true as const } : {}),
+    steps: (source?.steps ?? []).map((s) => ({
+      type: s.type,
+      bind: map.get(controlKey(s)) ?? s.bind,
+    })),
+  };
+}
+export function subflowById(d: Definition, id: string) {
+  const direct = templateById(d, id);
+  if (direct) return direct;
+  const bound = instanceById(d, id);
+  return bound && bindSubflow(d, bound);
+}
+export function allSubflows(d: Definition) {
+  return [
+    ...(d.flows.subflows ?? []),
+    ...(d.flows.instances ?? []).map((i) => bindSubflow(d, i)),
+  ];
+}
+export const usesParameter = (d: Definition, id: string) =>
+  d.flows.instances?.some((f) =>
+    f.bindings.some(
+      (s) =>
+        (s.type === "input" || s.type === "choice") &&
+        (s.from === id || s.to === id),
+    ),
+  );
+export function instanceProblem(d: Definition, i: SubflowInstance) {
+  const template = templateById(d, i.template);
+  if (!template) return "找不到来源子流程，不能以其他关联入口为模板";
+  if (!i.bindings.length) return "请至少为一个步骤选择不同的内容";
+  const seen = new Set<string>();
+  for (const { type, from, to } of i.bindings) {
+    const source = { type, bind: from },
+      key = controlKey(source);
+    if (!template.steps.some((s) => controlKey(s) === key))
+      return (
+        "来源子流程不再包含「" +
+        stepLabel(d, source) +
+        "」，请先调整此入口的绑定"
+      );
+    if (seen.has(key)) return "同一步骤只能设置一次绑定";
+    seen.add(key);
+    if (from === to) return "与原步骤相同时请移除此项绑定";
+    if (type === "call") {
+      const original = instanceById(d, from)?.template ?? from;
+      const target = instanceById(d, to)?.template ?? to;
+      if (original !== target) return "嵌套入口须使用同一个来源子流程";
+    }
+    const reason = stepProblem(d, { type, bind: to });
+    if (reason) return "「" + stepLabel(d, { type, bind: to }) + "」" + reason;
+  }
+  return "";
+}
 export const controlKey = (c: { type: string; bind?: string }) =>
   c.type + ":" + (c.bind ?? "");
 export type DirectStep = SubflowStep & { type: "input" | "choice" | "pool" };
@@ -21,7 +89,7 @@ export function stepLabel(d: Definition, step: SubflowStep) {
   return d.model.fields.find((f) => f.id === id)?.label || id;
 }
 export const manualCall = (d: Definition, id: string) =>
-  d.flows.subflows?.find((f) =>
+  allSubflows(d).find((f) =>
     f.steps.some((s) => s.type === "choice" && s.bind === id),
   );
 export function stepProblem(d: Definition, c: SubflowStep) {
@@ -51,6 +119,11 @@ export function expandSubflow(d: Definition, root: Subflow) {
       return "同一子流程内不能重复调用「" + current.title + "」";
     if (path.length >= maxCallDepth)
       return "子流程嵌套最多 " + maxCallDepth + " 层";
+    const instance = instanceById(d, current.id);
+    if (instance) {
+      const issue = instanceProblem(d, instance);
+      if (issue) return issue;
+    }
     entered.add(current.id);
     for (const c of current.steps) {
       if (c.type === "call") {
@@ -99,23 +172,56 @@ export function visibleCalls(d: Definition, page?: Page) {
     }) ?? []
   );
 }
+// Look up callers even if an incomplete draft cannot be fully expanded.
+// An instance inherits the template's structure, not the calls it replaced.
+export function affectedCalls(d: Definition, id: string) {
+  const dependents = new Map<string, Set<string>>();
+  const include = (key: string, owner: string) => {
+    const uses = dependents.get(key) ?? new Set<string>();
+    uses.add(owner);
+    dependents.set(key, uses);
+  };
+  for (const f of allSubflows(d))
+    for (const step of f.steps)
+      if (step.type === "call") include(step.bind, f.id);
+  const result = new Set([
+    id,
+    ...(d.flows.instances ?? [])
+      .filter((i) => i.template === id)
+      .map((i) => i.id),
+  ]);
+  for (const key of result)
+    for (const owner of dependents.get(key) ?? []) result.add(owner);
+  return result;
+}
 export function callingPages(d: Definition, id: string) {
-  return d.pages.filter((p) =>
-    p.subflows?.some((key) => {
-      const f = subflowById(d, key);
-      return f && expandSubflow(d, f).entered.has(id);
-    }),
-  );
+  const affected = affectedCalls(d, id);
+  return d.pages.filter((p) => p.subflows?.some((key) => affected.has(key)));
 }
 export const subflowsAllowed = (d: Definition) =>
-  supports(d.manifest.specVersion, "0.2.23") ||
-  (!d.flows.subflows && !d.pages.some((p) => p.subflows));
+  d.flows.instances
+    ? supports(d.manifest.specVersion, "0.2.25")
+    : supports(d.manifest.specVersion, "0.2.23") ||
+      (!d.flows.subflows && !d.pages.some((p) => p.subflows));
 export function subflowIssues(d: Definition) {
   const issues: { message: string; page?: string; flow?: string }[] = [];
-  if (!d.flows.subflows && !d.pages.some((p) => p.subflows)) return issues;
-  if (!subflowsAllowed(d)) issues.push({ message: "子流程需要规约 0.2.23" });
+  if (
+    !d.flows.instances &&
+    !d.flows.subflows &&
+    !d.pages.some((p) => p.subflows)
+  )
+    return issues;
+  if (!subflowsAllowed(d))
+    issues.push({
+      message: d.flows.instances
+        ? "为子流程绑定不同内容需要规约 0.2.25"
+        : "子流程需要规约 0.2.23",
+    });
+  const flows = allSubflows(d);
+  if (flows.length > 120)
+    issues.push({ message: "子流程与关联入口合计最多 120 个" });
   const definitions = new Map<string, ReturnType<typeof expandSubflow>>();
-  for (const f of d.flows.subflows ?? []) {
+  for (const f of flows) {
     const { id, title } = f;
     const report = (message: string) =>
       issues.push({

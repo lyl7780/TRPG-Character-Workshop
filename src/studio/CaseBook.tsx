@@ -1,3 +1,4 @@
+import { subflowById } from "../subflows";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -69,8 +70,7 @@ function recordedSteps(mod: Mod, item: TrialCase) {
   return item.recording.steps.map((step, i) => {
     const { action, hand, draws } = step;
     let label: string = actionLabels[action.action];
-    const flowName = (id: string) =>
-      mod.flows.subflows?.find((f) => f.id === id)?.title ?? id;
+    const flowName = (id: string) => subflowById(mod, id)?.title ?? id;
     if (action.action === "subflow.open")
       label += " · " + flowName(action.payload.target);
     if (action.action === "subflow.jump")

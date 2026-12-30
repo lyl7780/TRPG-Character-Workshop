@@ -1,0 +1,124 @@
+.sfBinding .bindInfo {
+  color: #aebdd2;
+  line-height: 1.65;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.sfBinding .bindHead,
+.sfBinding .bindDetach,
+.sfBinding .bindStale {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sfBinding .bindHead {
+  margin: 18px 0 10px;
+}
+.sfBinding .bindHead input {
+  font-size: 14px;
+  width: 235px;
+  max-width: 100%;
+  flex: 0 1 auto;
+  margin: 0 0 0 auto;
+}
+.sfBinding .sfBindingRows {
+  background: #121923;
+  border-radius: 10px;
+  border: 1px solid var(--studioLine);
+  overflow: hidden;
+}
+.sfBinding .sfBindingRow {
+  display: grid;
+  grid-template-columns: minmax(0, 0.83fr) 18px minmax(0, 1.4fr);
+  gap: 15px;
+  align-items: center;
+  padding: 12px 16px;
+}
+.sfBinding .sfBindingRow + .sfBindingRow {
+  border-top: 1px solid var(--studioLine);
+}
+.sfBinding .sfBindingRow > div {
+  min-width: 0;
+}
+.sfBinding .sfBindingRow b {
+  display: block;
+  font-size: 15px;
+  margin-top: 3px;
+}
+.sfBinding .sfBindingRow select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+.sfBinding .sfBindingRow > svg {
+  color: #758599;
+}
+.sfBinding .sfBindingRow[data-changed="true"] {
+  background: #1b2735;
+}
+.sfBinding .sfBindingRow[data-changed="true"] > svg,
+.sfBinding .bindWarning,
+.sfBinding .bindStale small {
+  color: var(--gold);
+}
+.sfBinding .sfBindingRow[data-changed="true"] select {
+  border-color: #52708c;
+}
+.sfBinding .bindDetach {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--studioLine);
+}
+.sfBinding .bindDetach small,
+.sfBinding .bindStale small {
+  flex: 1 1 235px;
+}
+.sfBinding .sfBindingRow select + small,
+.sfBinding .bindWarning {
+  display: block;
+  margin-top: 8px;
+}
+.sfRelated {
+  border-top: 1px solid var(--studioLine);
+  margin-top: 16px;
+}
+.sfRelated .bindHead select {
+  margin: 0;
+  max-width: 100%;
+  flex: 1 1 220px;
+}
+.sfRelated .bindHead b + b {
+  color: var(--gold);
+}
+.sfRelated > small {
+  display: block;
+  margin: 6px 0 10px;
+}
+.sfRelated .sfBindingRows {
+  max-height: 34dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 560px) {
+  .sfBinding .sfBindingRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+  .sfBinding .sfBindingRow > svg {
+    display: none;
+  }
+  .sfBinding .bindHead input {
+    flex: 1 0 100%;
+  }
+  .sfBinding .sfBindingRow b {
+    display: inline;
+    margin-left: 9px;
+  }
+  .sfBinding .sfBindingRow small {
+    display: inline;
+  }
+}

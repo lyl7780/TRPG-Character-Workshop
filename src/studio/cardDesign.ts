@@ -1,3 +1,4 @@
+import { allSubflows } from "../subflows";
 import type {
   CardItem,
   CardLayout,
@@ -217,7 +218,7 @@ function reads(t: CharacterTest | undefined, to: LinkTarget) {
 export function cardUses(d: Definition, to: LinkTarget) {
   const users: string[] = [];
   if (to.kind === "pool" || to.kind === "field")
-    for (const f of d.flows.subflows ?? []) {
+    for (const f of allSubflows(d)) {
       if (
         f.steps.some(
           (s) =>

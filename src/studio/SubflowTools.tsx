@@ -13,7 +13,15 @@ import {
   X,
 } from "lucide-react";
 import type { Definition, Page, Subflow, SubflowStep } from "../contracts";
-import { controlKey, expandSubflow, stepLabel, subflowById } from "../subflows";
+import { StepBindings, RelatedBindings } from "./StepBindings";
+import {
+  allSubflows,
+  instanceById,
+  controlKey,
+  expandSubflow,
+  stepLabel,
+  subflowById,
+} from "../subflows";
 import { uid, type Change } from "./project";
 import { controlNames } from "./components";
 import {
@@ -24,18 +32,23 @@ import {
   removeCall,
   unlinkCall,
   orderAdvice,
+  sourceEdits,
+  changeTarget,
+  type Rebindings,
 } from "./subflowDesign";
 import "./subflowDesign.css";
 
 type Props = { def: Definition; page: Page; change: Change };
 type Panel = { mode: "new" | "library" | "edit"; id?: string };
+type Binding = { mode: "bind"; id: string };
 const typeLabel = (s: SubflowStep) =>
   s.type === "call" ? "调用子流程" : controlNames[s.type];
 
 export function SubflowTools(props: Props) {
   const { def: d, page, change } = props;
-  const [panel, show] = useState<Panel>();
-  const list = d.flows.subflows ?? [];
+  const [panel, show] = useState<Panel | Binding>();
+  const list = allSubflows(d);
+  const bind = (id: string) => show({ mode: "bind", id });
   const active = page.subflows ?? [];
   function unlink(id: string) {
     change(({ def }) => unlinkCall(def, page.id, id));
@@ -67,22 +80,44 @@ export function SubflowTools(props: Props) {
       {active.map((id, i) => {
         const f = subflowById(d, id);
         const label = f?.title || id;
+        const instance = instanceById(d, id);
         return (
           <div className="sfLink" key={id + ":" + i}>
             <div>
               <b>{label}</b>
+              {instance && (
+                <small>
+                  沿用「
+                  {subflowById(d, instance.template)?.title ??
+                    instance.template}
+                  」的步骤 · {instance.bindings.length} 处改用其他内容
+                </small>
+              )}
               <small>
                 {f
                   ? f.steps.map((s) => stepLabel(d, s)).join(" → ")
                   : "找不到定义，请解除调用"}
               </small>
             </div>
+            {f && !instance && (
+              <button
+                type="button"
+                aria-label={"改用其他字段 · " + label}
+                onClick={() => bind(id)}
+              >
+                改用其他字段
+              </button>
+            )}
             {f && (
               <button
-                aria-label={"编辑子流程 · " + label}
-                onClick={() => show({ mode: "edit", id })}
+                aria-label={
+                  (instance ? "编辑绑定 · " : "编辑子流程 · ") + label
+                }
+                onClick={() =>
+                  instance ? bind(id) : show({ mode: "edit", id })
+                }
               >
-                编辑
+                {instance ? "编辑绑定" : "编辑"}
               </button>
             )}
             <button
@@ -101,8 +136,17 @@ export function SubflowTools(props: Props) {
           第一个关联组件的位置就是入口。解除调用后，所有组件恢复为平铺显示。
         </small>
       )}
-      {panel && (
-        <CallDialog {...props} initial={panel} close={() => show(undefined)} />
+      {panel?.mode === "bind" ? (
+        <StepBindings {...props} id={panel.id} close={() => show(undefined)} />
+      ) : (
+        panel && (
+          <CallDialog
+            {...props}
+            initial={panel}
+            bind={bind}
+            close={() => show(undefined)}
+          />
+        )
       )}
     </div>
   );
@@ -113,12 +157,13 @@ function CallDialog({
   page,
   change,
   initial,
+  bind,
   close,
-}: Props & { initial: Panel; close: () => void }) {
+}: Props & { initial: Panel; bind: (id: string) => void; close: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [panel, open] = useState(initial);
   const [query, search] = useState("");
-  const all = d.flows.subflows ?? [];
+  const all = allSubflows(d);
   const [selected, select] = useState(
     () => all.find((f) => !page.subflows?.includes(f.id))?.id ?? all[0]?.id,
   );
@@ -132,13 +177,22 @@ function CallDialog({
   const [attach, place] = useState(true);
   const flow = library ? subflowById(d, selected)! : draft;
   const original = subflowById(d, flow.id);
+  const instance = instanceById(d, flow.id);
   const users = callUsers(d, flow.id);
   const here = page.subflows?.includes(flow.id);
   const options = useMemo(
     () => choicesForCall(d, page, flow.id),
     [d, page, flow.id],
   );
+  const [rebindings, revise] = useState<Rebindings>(() => new Map());
+  const linked =
+    !fresh && !library && users.instances.length
+      ? sourceEdits(d, flow, rebindings)
+      : [];
   const plan = {
+    related: linked.length
+      ? new Map(linked.map((row) => [row.entry.id, row.bindings] as const))
+      : undefined,
     flow,
     place: library || (fresh && attach) ? page.id : undefined,
   };
@@ -214,25 +268,36 @@ function CallDialog({
                 {all.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.title}
+                    {instanceById(d, f.id) ? " · 关联入口" : ""}
                     {page.subflows?.includes(f.id) ? " · 本页已调用" : ""}
                   </option>
                 ))}
               </select>
             </label>
-            <button
-              onClick={() => {
-                write(structuredClone(flow));
-                open({ mode: "edit", id: flow.id });
-              }}
-            >
-              编辑步骤
+            <button type="button" onClick={() => bind(flow.id)}>
+              {instance ? "编辑绑定" : "改用其他字段"}
             </button>
-            {!users.pages.length && !users.parents.length && (
-              <button aria-label={"删除子流程 · " + flow.title} onClick={erase}>
-                <Trash2 size={16} />
-                删除
+            {!instance && (
+              <button
+                onClick={() => {
+                  write(structuredClone(flow));
+                  open({ mode: "edit", id: flow.id });
+                }}
+              >
+                编辑步骤
               </button>
             )}
+            {!users.pages.length &&
+              !users.parents.length &&
+              !users.instances.length && (
+                <button
+                  aria-label={"删除子流程 · " + flow.title}
+                  onClick={erase}
+                >
+                  <Trash2 size={16} />
+                  删除
+                </button>
+              )}
           </div>
         ) : (
           <div className="sfPick">
@@ -262,6 +327,11 @@ function CallDialog({
             {users.pages.length
               ? "页面入口 · " + users.pages.map((p) => p.title).join("、")
               : "暂无直接入口"}
+            {instance &&
+              "　来源 · " +
+                (subflowById(d, instance.template)?.title ?? instance.template)}
+            {!!users.instances.length &&
+              "　关联入口 · " + users.instances.map((i) => i.title).join("、")}
             {!!users.parents.length &&
               "　上层子流程 · " + users.parents.map((f) => f.title).join("、")}
           </small>
@@ -430,9 +500,31 @@ function CallDialog({
                 )}
               </div>
             )}
-            <small>各页共享同一份填写和投入。最后一步统一检查必填项。</small>
+            <small>
+              同一入口在各页共享填写和投入。要分别保存，可选择「改用其他字段」。最后一步统一检查必填项。
+            </small>
           </div>
         </div>
+        {!!linked.length && (
+          <RelatedBindings
+            d={d}
+            flow={flow}
+            options={options}
+            changes={linked}
+            update={(entry, step, target) => {
+              revise((previous) =>
+                new Map(previous).set(
+                  entry.id,
+                  changeTarget(
+                    previous.get(entry.id) ?? entry.bindings,
+                    step,
+                    target,
+                  ),
+                ),
+              );
+            }}
+          />
+        )}
         {impacts.length > 0 && (
           <div className="sfImpact">
             <b>涉及 {impacts.length} 个页面</b>
@@ -458,6 +550,19 @@ function CallDialog({
               ? "保存在工程内，可从其他子流程调用。"
               : "保存后可整体撤销。")}
         </small>
+        {!!linked.length && (
+          <button
+            type="button"
+            onClick={() => {
+              const section =
+                modal.current?.querySelector<HTMLElement>(".sfRelated");
+              section?.scrollIntoView({ block: "center" });
+              section?.focus({ preventScroll: true });
+            }}
+          >
+            查看关联入口
+          </button>
+        )}
         <button onClick={close}>取消</button>
         {library && here ? (
           <button

@@ -360,12 +360,14 @@ describe("Rule migration on an independent copy", () => {
           item.name,
         ).toEqual(["ready", [], [], 0]);
         expect(r.draft!.snapshot).toEqual(d.snapshot);
+        expect(r.draft!.inputs).toEqual(d.inputs);
+        expect(r.draft!.picks).toEqual(d.picks);
         expect(r.draft!.draws).toEqual(d.draws);
         expect(r.draft!.rolls).toEqual(d.rolls);
         expect(r.draft!.purchases).toEqual(d.purchases);
         total++;
       }
     }
-    expect(total).toBe(26);
+    expect(total).toBe(29);
   });
 });

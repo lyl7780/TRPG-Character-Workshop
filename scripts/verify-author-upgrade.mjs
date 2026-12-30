@@ -34,8 +34,15 @@ const file = (name) => ({
 // Open the most recent unsupported exercise with the previous build first.
 const nested =
   previous === "0.3.0-alpha.2" && previewVersion(version).stage === 3;
-const folder = nested ? "10 可复用子流程/" : "09 按选择启用点数池/";
+const bound =
+  previous === "0.3.0-alpha.5" && previewVersion(version).stage === 3;
+const folder = bound
+  ? "11 同一流程分开填写/"
+  : nested
+    ? "10 可复用子流程/"
+    : "09 按选择启用点数池/";
 const exercises =
+  bound ||
   nested ||
   (previous === "0.3.0-alpha.1" && previewVersion(version).stage === 3)
     ? unzipSync(
@@ -187,9 +194,11 @@ try {
   if (exercises) {
     await chooseExercise(p, "原工程.trpgproject");
     await expect(p.locator(".importNotice")).toContainText(
-      nested
-        ? /规约版本.*本版最高支持 0\.2\.22/
-        : /规约版本.*本版最高支持 0\.2\.21/,
+      bound
+        ? /规约版本.*本版最高支持 0\.2\.24/
+        : nested
+          ? /规约版本.*本版最高支持 0\.2\.22/
+          : /规约版本.*本版最高支持 0\.2\.21/,
     );
     await expect(button("导入修复副本")).toHaveCount(0);
     await p.reload();
@@ -471,15 +480,25 @@ try {
       "旧版拒绝导入新规约并保留旧工程，新版识别最终值和倍率，2 条一致、4 条预算变化",
     );
   }
-  if (nested) {
+  if (bound || nested) {
     await back();
     await serve(version);
     await chooseExercise(p, "原工程.trpgproject");
     const { def } = (await project())["project.json"];
-    assert.equal(def.manifest.specVersion, "0.2.23");
+    assert.equal(def.manifest.specVersion, bound ? "0.2.25" : "0.2.23");
     assert.equal(def.flows.subflows[0].free, true);
-    assert.equal(def.flows.subflows[0].steps[1].bind, "local");
-    assert.deepEqual(def.pages[0].subflows, def.pages[1].subflows);
+    if (bound) {
+      assert.equal(def.flows.instances[0].template, "morning");
+      assert.deepEqual(
+        def.flows.instances[0].bindings.map((b) => b.to),
+        ["duskNote", "duskTask", "duskStudy"],
+      );
+      assert.deepEqual(def.pages[0].subflows, ["morning", "evening"]);
+      assert.deepEqual(def.pages[1].subflows, ["tour"]);
+    } else {
+      assert.equal(def.flows.subflows[0].steps[1].bind, "local");
+      assert.deepEqual(def.pages[0].subflows, def.pages[1].subflows);
+    }
     await click("试跑", "试跑案例");
     await expect(button("导入案例")).toBeEnabled();
     await chooseExercise(p, "路线.trpgtests");
@@ -490,25 +509,37 @@ try {
       await rows.locator("span").allTextContents(),
       Array(4).fill("一致"),
     );
-    await click("中途停点 · 已选两门语言", "带入试跑");
-    await expect(p.locator(".callHeading")).toContainText("沿途交流");
-    await expect(p.locator("aside")).toContainText(/海湾语.*河谷语/);
-    await expect(button("确认并返回")).toBeDisabled();
-    await p.getByRole("button", { name: /^山岭语/ }).click();
-    await click("确认并返回", "下一步");
-    await p.getByLabel("给传译分配点数").fill("3");
-    await click("确认并返回", "下一步");
-    await expect(p.locator(".allocation")).toContainText("0 / 6");
+    if (bound) {
+      await click("中途停点 · 暮港选任务", "带入试跑");
+      await expect(p.locator(".callHeading")).toContainText("暮港登记");
+      await expect(p.locator("aside")).toContainText(/灯塔外的浅滩.*潮水向东/);
+      await p.getByRole("button", { name: /^领航/ }).click();
+      await click("下一步");
+      await p.getByLabel("给航行分配点数").fill("3");
+      await click("确认并返回", "下一步");
+    } else {
+      await click("中途停点 · 已选两门语言", "带入试跑");
+      await expect(p.locator(".callHeading")).toContainText("沿途交流");
+      await expect(p.locator("aside")).toContainText(/海湾语.*河谷语/);
+      await expect(button("确认并返回")).toBeDisabled();
+      await p.getByRole("button", { name: /^山岭语/ }).click();
+      await click("确认并返回", "下一步");
+      await p.getByLabel("给传译分配点数").fill("3");
+      await click("确认并返回", "下一步");
+      await expect(p.locator(".allocation")).toContainText("0 / 6");
+    }
     await click("完成试跑");
     await expect(p.getByText("试跑完成")).toBeVisible();
     await click("返回编辑器", "返回工程列表");
     await expect(p.locator(".projectOpen")).toHaveCount(2);
     assert.deepEqual(errors, []);
     console.log(
-      "旧版拒绝导入 0.2.23 并保留旧工程，新版共享入口与 4 条路线一致，带入已选两门语言的停点后完成试跑",
+      bound
+        ? "旧版拒绝导入 0.2.25 并保留旧工程，新版 4 条路线一致，从暮港停点继续完成两站登记"
+        : "旧版拒绝导入 0.2.23 并保留旧工程，新版共享入口与 4 条路线一致，带入已选两门语言的停点后完成试跑",
     );
   }
-  if (exercises && !nested) {
+  if (exercises && !nested && !bound) {
     await back();
     await serve(version);
     await chooseExercise(p, "原工程.trpgproject");
@@ -546,9 +577,11 @@ try {
     await click("规则库");
     const chooser = p.waitForEvent("filechooser");
     await click("导入规则包");
-    const example = nested
-      ? "09 按选择启用点数池/旅团调令.trpgmod"
-      : "08 最终值预算与动态上下限/观星手记.trpgmod";
+    const example = bound
+      ? "10 可复用子流程/渡口行记.trpgmod"
+      : nested
+        ? "09 按选择启用点数池/旅团调令.trpgmod"
+        : "08 最终值预算与动态上下限/观星手记.trpgmod";
     const journal = exercises[example];
     assert.ok(journal);
     await (
@@ -574,7 +607,40 @@ try {
     }
 
     let finished;
-    if (nested) {
+    if (bound) {
+      const card = p.locator(".callHeading");
+      await click("打开子流程 · 行前准备");
+      await p.getByRole("textbox", { name: /旅途代号/ }).fill("青鹭");
+      await click("下一步", "打开子流程 · 沿途交流");
+      for (const name of ["海湾语", "河谷语"])
+        await p.getByRole("button", { name: new RegExp("^" + name) }).click();
+      await expect(button("确认并返回")).toBeDisabled();
+      const before = await saved();
+      assert.deepEqual(
+        before.path.subflow.frames.map((f) => f.flow),
+        ["prepare", "local"],
+      );
+      await serve(version);
+      await home("resume");
+      await click("继续车卡");
+      await expect(card).toContainText("沿途交流");
+      await expect(button("确认并返回")).toBeDisabled();
+      assert.deepEqual(await saved(), before);
+      await home("finish");
+      await click("继续车卡");
+      await p.getByRole("button", { name: /^沙原语/ }).click();
+      await click("确认并返回", "下一步");
+      await p.getByLabel("给传译分配点数").fill("3");
+      await click("确认并返回", "下一步", "保存角色");
+      await expect(p.locator(".characterCard")).toContainText("沙原语");
+      finished = await saved();
+      assert.equal(finished.path.subflow, undefined);
+      assert.deepEqual(finished.character.picks.languages, [
+        "coast",
+        "river",
+        "sand",
+      ]);
+    } else if (nested) {
       const group = (name) => p.getByRole("group", { name, exact: true });
       const special = group("专修点");
       const common = group("通用点").getByLabel("给勘察分配点数");
@@ -666,15 +732,17 @@ try {
     await home("read");
     await p.getByRole("button", { name: /归舟/ }).first().click();
     await expect(p.locator(".characterCard")).toContainText(
-      nested ? "记录员" : "抄录员",
+      bound ? "沙原语" : nested ? "记录员" : "抄录员",
     );
     assert.deepEqual(await saved(), finished);
     assert.deepEqual(errors, []);
     console.log(
       channel,
-      nested
-        ? "旧版暂留 4 点工时的草稿原样恢复，退回后保留通用点并成卡，旧版回读核对一致"
-        : "旧版欠 8 点的草稿在新版原样恢复，修正后回旧版核对规则包、角色、路径和快照一致",
+      bound
+        ? "旧版两层子流程草稿、已选两项和规则包原样恢复，选完第三项并成卡，旧版回读一致"
+        : nested
+          ? "旧版暂留 4 点工时的草稿原样恢复，退回后保留通用点并成卡，旧版回读核对一致"
+          : "旧版欠 8 点的草稿在新版原样恢复，修正后回旧版核对规则包、角色、路径和快照一致",
     );
   }
 } finally {

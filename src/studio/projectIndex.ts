@@ -7,7 +7,13 @@ import { conditionText } from "../limits";
 import { poolRules, rollRules } from "../mechanics";
 import { results, rollTargets } from "../dicePair";
 import { controlNames } from "./components";
-import { callingPages, stepLabel } from "../subflows";
+import {
+  allSubflows,
+  instanceById,
+  subflowById,
+  callingPages,
+  stepLabel,
+} from "../subflows";
 import {
   kind,
   ports,
@@ -210,7 +216,8 @@ export function projectIndex(
       );
     }
   }
-  for (const flow of d.flows.subflows ?? []) {
+  for (const flow of allSubflows(d)) {
+    const instance = instanceById(d, flow.id);
     const key = "subflow:" + flow.id;
     const callers = callingPages(d, flow.id);
     add(
@@ -224,8 +231,13 @@ export function projectIndex(
         anchor: "subflows",
       },
       flow.steps.length + " 步 · " + callers.length + " 页调用",
-      flow.steps.map((s) => stepLabel(d, s)).join(" "),
+      flow.steps.map((s) => stepLabel(d, s)).join(" ") +
+        (instance
+          ? " 关联入口 " +
+            (subflowById(d, instance.template)?.title ?? instance.template)
+          : ""),
     );
+    if (instance) link(key, "subflow:" + instance.template, "复用步骤顺序");
     flow.steps.forEach((s, i) =>
       link(
         key,

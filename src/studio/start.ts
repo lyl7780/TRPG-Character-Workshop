@@ -120,6 +120,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (!decksAllowed(d)) d.manifest.specVersion = minimumDeckSpec(d);
   if (d.flows.subflows) d.manifest.specVersion = "0.2.23";
   if (d.rules.growth) d.manifest.specVersion = "0.2.24";
+  if (d.flows.instances) d.manifest.specVersion = "0.2.25";
   p.layout = arrange(d);
   return p;
 }

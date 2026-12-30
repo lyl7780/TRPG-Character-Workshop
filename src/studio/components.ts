@@ -1,3 +1,4 @@
+import { usesParameter } from "../subflows";
 import { bindTable } from "./records";
 import { cardUses } from "./cardDesign";
 import { dieKeys } from "../dicePair";
@@ -308,6 +309,7 @@ export function changeFieldType(
   const f = d.model.fields[index];
   if (!d.tables.collections || !f || f.type === "roll" || f.type === type)
     return;
+  if (usesParameter(d, id)) return;
   if (type === "choice" && remainingRuleFields(d) <= 0) return;
   if (f.type === "choice") {
     if (cardUses(d, { kind: "choice", id }).length) return;

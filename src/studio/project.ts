@@ -746,6 +746,8 @@ export async function fromMod(
 
 export function packProject(p: Project) {
   const { def, layout, template } = p;
+  if (def.flows.instances && !supports(def.manifest.specVersion, "0.2.25"))
+    throw Error("为子流程绑定不同内容需要规约 0.2.25");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   const current = !!def.tables.collections;
@@ -825,7 +827,12 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
         tables: { ...input.def.tables, skills: [], choices: [] },
       }
     : input.def;
-  if (!subflowsAllowed(def)) throw Error("子流程需要规约 0.2.23");
+  if (!subflowsAllowed(def))
+    throw Error(
+      def.flows.instances
+        ? "为子流程绑定不同内容需要规约 0.2.25"
+        : "子流程需要规约 0.2.23",
+    );
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");

@@ -73,6 +73,9 @@ const fields: Record<string, string> = {
   amount: "计算公式",
   components: "页面组件",
   subflows: "子流程入口",
+  template: "来源子流程",
+  instances: "关联入口",
+  bindings: "绑定内容",
   steps: "子流程步骤",
   free: "子流程自由跳转",
   navigation: "按钮设置",
@@ -204,7 +207,9 @@ function definitionParts(m: Mod) {
   );
   group(
     "子流程",
-    (flows.subflows ?? []).map((f) => item(f.id, f.title, f)),
+    [...(flows.subflows ?? []), ...(flows.instances ?? [])].map((f) =>
+      item(f.id, f.title, f),
+    ),
   );
   group("车卡流程", [
     item("flow", "流程标识", flows.id),

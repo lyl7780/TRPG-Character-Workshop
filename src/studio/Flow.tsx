@@ -1,3 +1,4 @@
+import { subflowById } from "../subflows";
 import { useLayoutEffect, useState } from "react";
 import {
   AppWindow,
@@ -269,8 +270,7 @@ export function Flow({
                 </label>
                 {page.subflows?.map((id) => (
                   <small key={id}>
-                    子流程 ·{" "}
-                    {d.flows.subflows?.find((f) => f.id === id)?.title || id}
+                    子流程 · {subflowById(d, id)?.title || id}
                   </small>
                 ))}
                 <button onClick={() => selectPage(page.id)}>

@@ -4324,5 +4324,365 @@
         }
       ]
     }
+  },
+  "instances": {
+    "name": "同一流程分开填写",
+    "description": "两站共用一组步骤，各自保存手记、任务和研习点。到核对页再次编辑，试试逐层取消。",
+    "nameField": "name",
+    "fields": [
+      {
+        "id": "name",
+        "label": "姓名",
+        "type": "text",
+        "limit": 60,
+        "required": true
+      },
+      {
+        "id": "dawnNote",
+        "label": "晨湾手记",
+        "type": "text",
+        "limit": 80,
+        "required": true
+      },
+      {
+        "id": "dawnTask",
+        "label": "晨湾任务",
+        "type": "choice",
+        "table": "missions",
+        "required": true
+      },
+      {
+        "id": "duskNote",
+        "label": "暮港手记",
+        "type": "text",
+        "limit": 80,
+        "required": true
+      },
+      {
+        "id": "duskTask",
+        "label": "暮港任务",
+        "type": "choice",
+        "table": "missions",
+        "required": true
+      }
+    ],
+    "tables": [
+      {
+        "id": "missions",
+        "name": "任务清单",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "scout",
+            "name": "踏勘",
+            "description": "选中后，测绘增加 1 点。"
+          },
+          {
+            "id": "guide",
+            "name": "领航",
+            "description": "选中后，航行增加 1 点。"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "旅途本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "chart",
+            "name": "测绘",
+            "base": 1,
+            "description": "在两站获得的研习点和任务加值累计计算。"
+          },
+          {
+            "id": "sail",
+            "name": "航行",
+            "base": 2,
+            "description": "在两站获得的研习点和任务加值累计计算。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [],
+      "pools": [
+        {
+          "id": "dawnStudy",
+          "label": "晨湾研习点",
+          "budget": 2,
+          "table": "skills",
+          "spendAll": true
+        },
+        {
+          "id": "duskStudy",
+          "label": "暮港研习点",
+          "budget": 3,
+          "table": "skills",
+          "spendAll": true
+        }
+      ],
+      "effects": [
+        {
+          "field": "dawnTask",
+          "source": "scout",
+          "target": "chart",
+          "add": 1
+        },
+        {
+          "field": "dawnTask",
+          "source": "guide",
+          "target": "sail",
+          "add": 1
+        },
+        {
+          "field": "duskTask",
+          "source": "scout",
+          "target": "chart",
+          "add": 1
+        },
+        {
+          "field": "duskTask",
+          "source": "guide",
+          "target": "sail",
+          "add": 1
+        }
+      ],
+      "validation": {
+        "id": "required"
+      }
+    },
+    "pages": [
+      {
+        "id": "signup",
+        "title": "分站登记",
+        "subflows": [
+          "morning",
+          "evening"
+        ],
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "input",
+            "bind": "dawnNote"
+          },
+          {
+            "type": "choice",
+            "bind": "dawnTask"
+          },
+          {
+            "type": "pool",
+            "bind": "dawnStudy"
+          },
+          {
+            "type": "input",
+            "bind": "duskNote"
+          },
+          {
+            "type": "choice",
+            "bind": "duskTask"
+          },
+          {
+            "type": "pool",
+            "bind": "duskStudy"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对手册",
+        "subflows": [
+          "tour"
+        ],
+        "components": [
+          {
+            "type": "input",
+            "bind": "dawnNote"
+          },
+          {
+            "type": "choice",
+            "bind": "dawnTask"
+          },
+          {
+            "type": "pool",
+            "bind": "dawnStudy"
+          },
+          {
+            "type": "input",
+            "bind": "duskNote"
+          },
+          {
+            "type": "choice",
+            "bind": "duskTask"
+          },
+          {
+            "type": "pool",
+            "bind": "duskStudy"
+          },
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "flows": {
+      "id": "create",
+      "start": "step0",
+      "nodes": [
+        {
+          "id": "step0",
+          "type": "page",
+          "page": "signup",
+          "out": {
+            "confirm": "step1"
+          }
+        },
+        {
+          "id": "step1",
+          "type": "page",
+          "page": "review",
+          "out": {
+            "back": "step0",
+            "confirm": "finish"
+          }
+        },
+        {
+          "id": "finish",
+          "type": "end",
+          "result": "created"
+        }
+      ],
+      "subflows": [
+        {
+          "id": "morning",
+          "title": "晨湾登记",
+          "free": true,
+          "steps": [
+            {
+              "type": "input",
+              "bind": "dawnNote"
+            },
+            {
+              "type": "choice",
+              "bind": "dawnTask"
+            },
+            {
+              "type": "pool",
+              "bind": "dawnStudy"
+            }
+          ]
+        },
+        {
+          "id": "tour",
+          "title": "两站核对",
+          "free": true,
+          "steps": [
+            {
+              "type": "call",
+              "bind": "morning"
+            },
+            {
+              "type": "call",
+              "bind": "evening"
+            }
+          ]
+        }
+      ],
+      "instances": [
+        {
+          "id": "evening",
+          "title": "暮港登记",
+          "template": "morning",
+          "bindings": [
+            {
+              "type": "input",
+              "from": "dawnNote",
+              "to": "duskNote"
+            },
+            {
+              "type": "choice",
+              "from": "dawnTask",
+              "to": "duskTask"
+            },
+            {
+              "type": "pool",
+              "from": "dawnStudy",
+              "to": "duskStudy"
+            }
+          ]
+        }
+      ]
+    },
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "title",
+          "layout": "spotlight",
+          "wide": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "dawn",
+          "title": "晨湾",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "dawnNote"
+            },
+            {
+              "kind": "field",
+              "source": "dawnTask"
+            },
+            {
+              "kind": "pool",
+              "source": "dawnStudy"
+            }
+          ]
+        },
+        {
+          "id": "dusk",
+          "title": "暮港",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "duskNote"
+            },
+            {
+              "kind": "field",
+              "source": "duskTask"
+            },
+            {
+              "kind": "pool",
+              "source": "duskStudy"
+            }
+          ]
+        },
+        {
+          "id": "results",
+          "title": "旅途本领",
+          "layout": "list",
+          "wide": true,
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        }
+      ]
+    }
   }
 }
