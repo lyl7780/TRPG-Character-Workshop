@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { ArrowLeft, HardDrive } from "lucide-react";
+import { MemberHint } from "./MemberGrowth";
 import { GrowthEditor } from "./GrowthEditor";
 import { PlayerFlow } from "./PlayerFlow";
 import { type Action, current, dispatch } from "./engine";
@@ -45,6 +46,7 @@ function App({ initial }: { initial?: Workspace }) {
   const queue = useRef(Promise.resolve());
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
+  const returnCampaign = useRef<string | undefined>(undefined);
   const retry = useRef<Action[]>([]);
   useLeaveWarning(
     failed
@@ -156,6 +158,10 @@ function App({ initial }: { initial?: Workspace }) {
       return;
     void open(async () => {
       await leave();
+      if (ws?.campaign) {
+        returnCampaign.current = ws.campaign.id;
+        history.replaceState(null, "", "#/campaigns");
+      }
       return undefined;
     });
   }
@@ -211,6 +217,7 @@ function App({ initial }: { initial?: Workspace }) {
     ) : (
       <Workshop
         initialError={error}
+        initialCampaign={returnCampaign.current}
         enter={(next) => {
           history.replaceState(null, "", location.pathname + location.search);
           active.current = next;
@@ -246,7 +253,7 @@ function App({ initial }: { initial?: Workspace }) {
             readOnly={lock === "other"}
             back={home}
             edit={() => open(() => beginEdit(ws))}
-            grow={() => open(() => beginEdit(ws, "growth"))}
+            grow={(choice) => open(() => beginEdit(ws, "growth", choice))}
             migrated={(next) => {
               window.scrollTo(0, 0);
               void open(async () => next);
@@ -306,6 +313,7 @@ function App({ initial }: { initial?: Workspace }) {
             {ws.editToken ? "编辑 V" + ws.version : "草稿 · " + d.revision}
           </small>
         </div>
+        <MemberHint ws={ws} />
         {ws.editToken && !d.subflow && (
           <div className="editNote">
             <small>

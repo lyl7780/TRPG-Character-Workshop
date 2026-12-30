@@ -1,0 +1,556 @@
+.campaignBoard,
+.campaignModal,
+.campBody,
+.campLayout,
+.campSection,
+.campList,
+.campSession,
+.campStocks,
+.campStocks > div,
+.campActions,
+.campMember > div,
+.campRow > * {
+  min-width: 0;
+}
+.campaignBoard h1,
+.campaignBoard h2,
+.campaignBoard h3,
+.campaignModal h2,
+.campaignModal h3,
+.workshop .campaignModal h3 {
+  margin: 0;
+  line-height: 1.35;
+}
+.campaignBoard small,
+dialog.campaignModal small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.campHero > p,
+.campPrivate > p,
+.campSession > p,
+.campaignModal p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  margin: 9px 0;
+  color: #d7dfeb;
+}
+.campEmpty,
+.campIntro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 13px;
+  padding: 54px 15px;
+  color: #dae3f2;
+}
+.campEmpty {
+  background: linear-gradient(150deg, #1e2d3f, #161e2c);
+  border: 1px solid #38475b;
+  border-radius: 15px;
+}
+.campEmpty p,
+.campIntro p {
+  max-width: 500px;
+  margin: 0;
+  color: var(--dim);
+  line-height: 1.7;
+}
+.campEmpty > svg,
+.campIntro > svg {
+  color: var(--gold);
+}
+.campLayout {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(200px, 24%) minmax(0, 1fr);
+  align-items: start;
+}
+.campList {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  border: 1px solid var(--edge);
+  padding: 13px;
+  border-radius: 14px;
+  background: #171d28;
+}
+.campList > small {
+  padding: 3px 8px;
+}
+.campList button {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  justify-content: stretch;
+  background: transparent;
+  border-color: transparent;
+  padding: 13px;
+}
+.campList button[aria-pressed="true"] {
+  background: #2e2d2a;
+  border-color: #90713f;
+  color: var(--gold);
+}
+.campList button b,
+.campList button small {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.campBody,
+.campJoin,
+.campGrowthPick {
+  display: grid;
+  gap: 16px;
+}
+.campHero {
+  border: 1px solid #35475c;
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(100deg, #152439 4%, #152439c0 55%, #17233635),
+    #172336 url("/observatory.svg") center right/cover;
+  border-radius: 15px;
+  padding: 19px 24px;
+}
+.campHero h2 {
+  font-size: clamp(22px, 3vw, 30px);
+  margin: 11px 0;
+}
+.campHero p {
+  max-width: 70%;
+  max-height: 190px;
+  overflow: auto;
+}
+.campHero > .campRow small {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--gold);
+  font-size: 14px;
+}
+.campHero svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.campHero > small {
+  color: #becde1;
+}
+.campRow,
+.campActions,
+.campEnd,
+.campTabs,
+.campMember,
+.campHint {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.campRow,
+.campMember {
+  justify-content: space-between;
+}
+.campActions,
+.campEnd {
+  justify-content: flex-end;
+}
+.campRow button,
+.campMember button,
+.campActions button,
+.campClaims button {
+  font-size: 14px;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.campStocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 12px;
+}
+.campStocks > div {
+  border: 1px solid var(--edge);
+  background: #1c2533;
+  padding: 15px 18px;
+  border-radius: 12px;
+}
+.campStocks b {
+  font-size: 14px;
+  color: #d0daea;
+}
+.campStocks strong {
+  display: block;
+  font-size: 26px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.campStocks strong small {
+  display: inline;
+  font-size: 16px;
+  font-weight: 500;
+}
+.campTabs {
+  gap: 3px;
+  border-bottom: 1px solid var(--edge);
+}
+.campTabs button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 21px;
+  color: var(--dim);
+  background: none;
+}
+.campTabs button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.campSection {
+  display: grid;
+  gap: 16px;
+}
+.campSection > p {
+  margin: 0;
+  color: var(--dim);
+  line-height: 1.6;
+}
+.campMember,
+.campSession,
+.campLock {
+  padding: 17px 20px;
+  border: 1px solid var(--edge);
+  background: #1a2230;
+  border-radius: 12px;
+}
+.campLock {
+  display: grid;
+  gap: 6px;
+  background: #141d29;
+}
+.campLock p,
+.campMember small {
+  margin: 4px 0 0;
+}
+.campMember > div:first-child {
+  flex: 1 1 150px;
+}
+.campSession > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 32px;
+}
+.campSession > summary::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--dim);
+  border-bottom: 2px solid var(--dim);
+  transform: rotate(-45deg);
+  margin: 0 2px;
+}
+.campSession[open] > summary::before {
+  transform: rotate(45deg);
+  margin-top: -5px;
+}
+.campSession > summary span {
+  color: var(--gold);
+  font-size: 14px;
+}
+.campSession > summary small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.campChange {
+  color: #91e1cd;
+  margin: 14px 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+.campPrivate,
+.campClaims {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--edge);
+  padding-top: 15px;
+  margin-top: 15px;
+  font-size: 14px;
+}
+.campPrivate p {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 2px solid #a58c5d;
+  background: #121a25;
+}
+.campPrivate b,
+.campClaims b {
+  color: #d2def1;
+}
+.campError {
+  background: #451f25;
+  color: #ffd7ce;
+  border: 1px solid #834143;
+  border-radius: 10px;
+  padding: 13px 16px;
+  line-height: 1.65;
+}
+.campHint,
+.campNote {
+  background: #1a2635;
+  border: 1px solid #394a63;
+  border-radius: 10px;
+  padding: 12px 15px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.campHint {
+  margin: 12px 0;
+  color: var(--dim);
+}
+.campHint strong {
+  color: var(--gold);
+}
+dialog.campaignModal,
+.workshop dialog.campaignModal {
+  width: min(94%, 635px);
+  padding: 23px 26px;
+  border-radius: 14px;
+  border: 1px solid #465366;
+  background: #1b2230;
+  color: inherit;
+  max-height: 91dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+dialog.campaignModal::backdrop {
+  background: #050912ae;
+  backdrop-filter: blur(4px);
+}
+.campaignModal form,
+.campGrowthPick,
+.campJoin {
+  display: grid;
+  gap: 14px;
+  margin-top: 15px;
+  min-width: 0;
+}
+.campaignModal label,
+.campSection label {
+  font-size: 14px;
+  min-width: 0;
+  margin: 0;
+  display: block;
+}
+.campaignModal label input,
+.campaignModal textarea,
+.campaignModal select {
+  margin: 6px 0 0;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.campaignModal textarea {
+  min-height: 78px;
+}
+.campaignModal select {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #3a465a;
+  background: #111720;
+  color: inherit;
+  padding: 10px 11px;
+  min-height: 43px;
+}
+.campSection .campCheck,
+.campaignModal .campCheck {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+.campaignModal .campCheck input[type="checkbox"],
+.campSection .campCheck input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.campCols,
+.campResourceEdit,
+.campDelta {
+  display: grid;
+  min-width: 0;
+  align-items: end;
+  gap: 11px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.campCols > small:only-of-type:last-child {
+  grid-column: 1/-1;
+}
+.campResourceEdit {
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)) auto;
+}
+.campDelta {
+  grid-template-columns: minmax(0, 1fr) 28% minmax(0, 1.2fr);
+  align-items: center;
+  margin-top: 8px;
+}
+.campDelta input:not([hidden]) {
+  margin-top: 0;
+  min-width: 0;
+}
+.campDelta strong {
+  justify-self: end;
+  color: #91e1cd;
+  font-variant-numeric: tabular-nums;
+}
+.campDelta strong[data-error="true"] {
+  color: #ffac95;
+}
+.campEnd {
+  margin-top: 6px;
+}
+@media (max-width: 900px) {
+  .campLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .campList {
+    display: flex;
+    overflow-x: auto;
+    align-items: stretch;
+    max-width: 100%;
+    gap: 7px;
+    padding: 8px;
+  }
+  .campList > small {
+    display: none;
+  }
+  .campList button {
+    flex: none;
+    width: 185px;
+    padding: 7px 10px;
+  }
+  .campList b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .campHero p {
+    max-width: 93%;
+  }
+}
+@media (max-width: 560px) {
+  .campaignBoard .headRow {
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+  }
+  .campaignBoard .headRow h1 {
+    font-size: 25px;
+  }
+  .campaignBoard .headRow button {
+    padding: 8px 9px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .campaignBoard .headRow .icon {
+    width: 36px;
+  }
+  @media (max-width: 358px) {
+    .campaignBoard .headRow button:not(.icon) svg {
+      display: none;
+    }
+    .campaignBoard .headRow h1 {
+      font-size: 22px;
+    }
+  }
+  .campHero,
+  .campLock,
+  .campMember,
+  .campSession {
+    padding: 14px;
+  }
+  .campHero small {
+    font-size: 12px;
+  }
+  .campHero > .campRow small {
+    font-size: 13px;
+    flex: 1 1 115px;
+  }
+  .campHero h2 {
+    font-size: 23px;
+  }
+  .campHero p {
+    max-width: 100%;
+    font-size: 14px;
+  }
+  .campTabs button {
+    flex: 1;
+  }
+  .campStocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .campStocks > div {
+    padding: 10px 13px;
+  }
+  .campStocks strong {
+    font-size: 22px;
+  }
+  .campActions,
+  .campRow {
+    gap: 6px;
+  }
+  .campActions {
+    justify-content: flex-start;
+  }
+  .campRow button,
+  .campActions button {
+    font-size: 13px;
+    padding: 8px 9px;
+    gap: 6px;
+    min-height: 43px;
+  }
+  .campSession > summary small {
+    margin-left: 0;
+  }
+  dialog.campaignModal,
+  .workshop dialog.campaignModal {
+    padding: 15px;
+  }
+  .campResourceEdit {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 43px;
+    gap: 7px;
+  }
+  .campResourceEdit label:first-child {
+    grid-column: 1/-1;
+  }
+  .campCols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .campCols input[type="date"] {
+    appearance: none;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .campDelta {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .campDelta input:not([hidden]) {
+    padding: 10px 7px;
+  }
+}

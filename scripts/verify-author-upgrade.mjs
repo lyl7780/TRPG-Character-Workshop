@@ -211,6 +211,106 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.8" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/战役场次对照-" + version + ".zip"),
+    );
+    const send = async (control, path) => {
+      assert.ok(files[path], path);
+      await p
+        .getByLabel(control)
+        .setInputFiles({
+          name: path.split("/").at(-1),
+          mimeType: "application/octet-stream",
+          buffer: Buffer.from(files[path]),
+        });
+    };
+    const visit = (label, route = "characters") =>
+      p.goto(new URL("/?party=" + label + "#/" + route, p.url()).href);
+    const read = (archive, key) =>
+      JSON.parse(strFromU8(archive[key + ".json"]));
+    const v1 = "角色/青屿-V1.trpgchar";
+    await visit("old");
+    await expect(button("导入角色")).toBeEnabled();
+    await send("角色档文件", "角色/首场已成长-V2.trpgchar");
+    await expect(p.getByRole("alert")).toContainText("角色档版本或清单不匹配");
+    await expect(p.locator(".openSheet")).toHaveCount(0);
+    await send("角色档文件", v1);
+    await click("确认导入副本", "备份角色");
+    const source = await download("完整备份（含规则包）");
+    const before = read(source, "snapshot/summary");
+    assert.deepEqual(before, read(unzipSync(files[v1]), "snapshot/summary"));
+    await serve(version);
+    await run();
+    assert.deepEqual(await exportCases(), after);
+    await back();
+    await visit("new", "campaigns");
+    await expect(button("导入战役")).toBeEnabled();
+    await send("战役配置文件", "战役/第一场.trpgcampaign");
+    await click("确认导入战役", "成员", "加入已有角色", "加入战役 · 青屿");
+    await expect(p.locator(".campHero")).toContainText("1 名成员");
+    await click("设置");
+    await p.getByLabel("开启本机日志").check();
+    await click("场次", "编辑日志");
+    await p.getByRole("textbox", { name: "本机日志" }).fill("往返旧版后仍在");
+    await click("保存日志");
+    await expect(p.locator(".campPrivate")).toContainText("往返旧版后仍在");
+    // A pre-campaign client may still read an unchanged original role. Do not edit newer data with it.
+    await serve(previous);
+    await run();
+    assert.deepEqual(await exportCases(), after);
+    await back();
+    await visit("before");
+    await expect(button("战役")).toHaveCount(0);
+    await expect(p.locator(".openSheet")).toHaveCount(1);
+    await click("备份角色");
+    const rechecked = await download("完整备份（含规则包）");
+    for (const path of [
+      "dependencies",
+      "character",
+      "state/flow",
+      "snapshot/summary",
+    ])
+      assert.deepEqual(read(rechecked, path), read(source, path));
+    await serve(version);
+    await visit("after", "campaigns");
+    await expect(p.locator(".campPrivate")).toContainText("往返旧版后仍在");
+    await send("战役配置文件", "战役/第二场.trpgcampaign");
+    await click("追加新场次");
+    await expect(p.locator(".campStocks strong")).toHaveText([
+      "7 / 8",
+      "5 / 20",
+    ]);
+    const first = p.locator(".campSession").last();
+    await first.locator("summary").click();
+    await expect(first).toContainText("往返旧版后仍在");
+    await first.getByRole("button", { name: "按本场成长 · 青屿" }).click();
+    await expect(p.locator(".growthFunds")).toContainText("剩余 1 / 1");
+    await p
+      .locator(".growthItem")
+      .getByLabel("给研习项目 · 记录分配点数")
+      .fill("1");
+    await expect(p.locator(".growthFunds")).toContainText("已用 1 点");
+    await click("确认成长为 V2");
+    await expect(p.locator(".roleCover")).toContainText("正式版 V2");
+    await click("返回工作区", "角色仓库", "备份角色");
+    const grown = await download("完整备份（含规则包）");
+    assert.equal(read(grown, "manifest").specVersion, "0.7.0");
+    assert.deepEqual(
+      read(grown, "character").advances[0].campaign,
+      read(unzipSync(files["角色/首场已成长-V2.trpgchar"]), "character")
+        .advances[0].campaign,
+    );
+    assert.equal(
+      read(grown, "snapshot/summary").values.note,
+      before.values.note + 1,
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "旧版读回原角色，新版保留战役成员和本机日志、追加场次并按首场额度成长为 V2",
+    );
+  }
   if (previous === "0.3.0-alpha.7" && previewVersion(version).stage === 3) {
     await back();
     const files = unzipSync(

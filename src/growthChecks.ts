@@ -8,6 +8,7 @@ import {
 } from "./contracts";
 import { budgetRollTotals, evaluateDice, type Roller } from "./dice";
 import type { Draft } from "./engine";
+import { sameSession, validDate } from "./campaign";
 
 export type GrowthTarget = GrowthRules["targets"][number];
 export class GrowthConflict extends Error {}
@@ -178,6 +179,8 @@ function idOf(a: GrowthAttempt) {
 }
 function sameAttempt(a: GrowthAttempt, b: GrowthAttempt) {
   return (
+    ((!a.campaign && !b.campaign) ||
+      (!!a.campaign && !!b.campaign && sameSession(a.campaign, b.campaign))) &&
     sameRule(a.rule, b.rule) &&
     a.before === b.before &&
     a.price === b.price &&
@@ -242,13 +245,35 @@ export function verifyReserved(
   const items = new Map(plan.targets.map((t) => [t.record, t]));
   if (draft.growthDraft && reserved.some((a) => a.round === nextRound(draft)))
     invalid("本轮已投检定须随成长草稿一并恢复。");
+  const sessions = new Map<string, number>(),
+    linked = new Map<number, NonNullable<GrowthAttempt["campaign"]>>();
   const spent = new Map<number, number>();
   for (const attempt of ledger(draft, reserved).values()) {
     const price = (spent.get(attempt.round) ?? 0) + attempt.price;
     if (price > plan.budget) invalid("已投检定的费用超出了本次成长额度。");
+    if (attempt.campaign) {
+      const link = attempt.campaign;
+      const key = link.campaignId + ":" + link.sessionId;
+      const prev = sessions.get(key),
+        other = linked.get(attempt.round);
+      if (
+        (prev !== undefined && prev !== attempt.round) ||
+        (other && !sameSession(other, link)) ||
+        !validDate(link.date) ||
+        !link.name.trim() ||
+        !link.title.trim() ||
+        link.allowance > plan.budget
+      )
+        invalid("保留的检定与原战役场次或规则不一致。");
+      sessions.set(key, attempt.round);
+      linked.set(attempt.round, link);
+    }
     spent.set(attempt.round, price);
     verifyCheck(items.get(attempt.record), attempt, attempt.round);
   }
+  for (const [round, link] of linked)
+    if (spent.get(round)! > link.allowance)
+      invalid("保留检定的费用超出原场次额度。");
 }
 export function resumeChecks(head: Draft, held?: GrowthAttempt[]) {
   const round = nextRound(head);

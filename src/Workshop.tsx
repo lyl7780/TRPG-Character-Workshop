@@ -10,7 +10,14 @@ import { PackageSources } from "./PackageSources";
 import { ExtensionInput } from "./layerArchive";
 import { collision } from "./packageLocks";
 import { characterName, numericRows, openTables } from "./data";
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useRef,
+  lazy,
+  Suspense,
+  type ReactNode,
+} from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -18,6 +25,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Compass,
   Dices,
   Download,
   FileUp,
@@ -60,10 +68,12 @@ import type { Mod } from "./contracts";
 import "./workshop.css";
 import { Warehouse } from "./Warehouse";
 
+const CampaignBoard = lazy(() => import("./CampaignBoard"));
 const tabs = [
   ["首页", House],
   ["角色仓库", FolderOpen],
   ["规则库", Library],
+  ["战役", Compass],
   ["工具箱", Dices],
 ] as const;
 type Tab = (typeof tabs)[number][0];
@@ -71,6 +81,7 @@ const routes: Record<Tab, string> = {
   首页: "#/home",
   角色仓库: "#/characters",
   规则库: "#/rules",
+  战役: "#/campaigns",
   工具箱: "#/tools",
 };
 export function linkedTab() {
@@ -173,18 +184,23 @@ export function saveFile(
 }
 
 export function Workshop({
+  initialCampaign,
   initialError,
   enter,
 }: {
   initialError: string;
+  initialCampaign?: string;
   enter: (w: Workspace) => void;
 }) {
   const [tab, setTab] = useState<Tab>(() => linkedTab() ?? "首页");
-  const [{ cards, entries, warnings }, setData] = useState<Data>({
-    cards: [],
-    entries: [],
-    warnings: [],
-  });
+  const [{ cards, entries, warnings, campaignCount }, setData] = useState<Data>(
+    {
+      campaignCount: 0,
+      cards: [],
+      entries: [],
+      warnings: [],
+    },
+  );
   const [available, setAvailable] = useState<Preset[]>([]);
   const [dirError, setDirError] = useState("");
   const [busy, setBusy] = useState(true);
@@ -434,33 +450,35 @@ export function Workshop({
             if (f) readCharacter(f);
           }}
         />
-        <div className="headRow">
-          <h1>{activeHome ? "我的工坊" : tab}</h1>
-          <span className="space" />
-          {(activeHome || warehouse) && (
-            <>
-              {importChar}
-              {create}
-            </>
-          )}
-          {catalog && (
-            <>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  setPanel({
-                    type: "bundle",
-                    initial: { extensions: [], decisions: [] },
-                  })
-                }
-              >
-                <Layers3 />
-                组合扩展
-              </button>
-              {importRules}
-            </>
-          )}
-        </div>
+        {tab !== "战役" && (
+          <div className="headRow">
+            <h1>{activeHome ? "我的工坊" : tab}</h1>
+            <span className="space" />
+            {(activeHome || warehouse) && (
+              <>
+                {importChar}
+                {create}
+              </>
+            )}
+            {catalog && (
+              <>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    setPanel({
+                      type: "bundle",
+                      initial: { extensions: [], decisions: [] },
+                    })
+                  }
+                >
+                  <Layers3 />
+                  组合扩展
+                </button>
+                {importRules}
+              </>
+            )}
+          </div>
+        )}
         {!panel && alert}
         {notice && (
           <p role="status" className="notice">
@@ -530,6 +548,16 @@ export function Workshop({
                 </>
               )}
             </article>
+            {campaignCount > 0 && (
+              <button
+                className="campaignShortcut"
+                onClick={() => change("战役")}
+              >
+                <Compass />
+                我的战役<span>{campaignCount} 个本地战役</span>
+                <ChevronRight />
+              </button>
+            )}
             <div className="shelf">
               <h2>最近使用的角色</h2>
               <span className="space" />
@@ -774,6 +802,20 @@ export function Workshop({
             );
           })}
         {(catalog || activeHome) && dirError && <p>{dirError}</p>}
+        {tab === "战役" && (
+          <Suspense fallback={<p>正在打开战役…</p>}>
+            <CampaignBoard
+              initial={initialCampaign}
+              entries={entries}
+              cards={cards}
+              open={openCard}
+              goRules={() => change("规则库")}
+              enter={enter}
+              refresh={async () => setData(await library())}
+              save={saveFile}
+            />
+          </Suspense>
+        )}
         {tab === "工具箱" && <DiceTool />}
         <footer>
           <HardDrive />

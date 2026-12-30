@@ -8,6 +8,24 @@
   scroll-margin-bottom: 100px;
 }
 
+.workshop .campaignShortcut {
+  margin-top: 14px;
+  width: 100%;
+  min-height: 52px;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 10px 16px;
+  background: #1a2433;
+}
+.campaignShortcut span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 400;
+}
+.campaignShortcut svg {
+  color: var(--gold);
+}
 .workshop header > div {
   max-width: 1280px;
   width: 94%;

@@ -14,7 +14,8 @@ import {
   checksAllowed,
 } from "./growthChecks";
 export { GrowthConflict } from "./growthChecks";
-import type { GrowthAttempt } from "./contracts";
+import type { GrowthAttempt, CampaignLink } from "./contracts";
+import { validDate, claimed, sameSession } from "./campaign";
 import type { Roller } from "./dice";
 import { numericRows, numericLabel } from "./data";
 import type { Draft } from "./engine";
@@ -109,8 +110,20 @@ function quote(
   round: number,
   checks: GrowthAttempt[] = [],
   declined: string[] = [],
+  campaign?: CampaignLink,
 ) {
   const plan = rules(m);
+  const budget = campaign?.allowance ?? plan.budget;
+  if (
+    campaign &&
+    (!validDate(campaign.date) ||
+      !campaign.name.trim() ||
+      !campaign.title.trim() ||
+      !Number.isInteger(budget) ||
+      budget < 0 ||
+      budget > plan.budget)
+  )
+    invalid("战役场次或成长额度与规则不匹配。");
   let spent = 0;
   const entries: Advancement["entries"] = Object.entries(points).map(
     ([record, amount]) => {
@@ -136,10 +149,8 @@ function quote(
         );
       const paid = amount * item.cost;
       spent += paid;
-      if (spent > plan.budget)
-        return invalid(
-          plan.label + "不足，本次最多可用 " + plan.budget + " 点。",
-        );
+      if (spent > budget)
+        return invalid(plan.label + "不足，本次最多可用 " + budget + " 点。");
       return { record, amount, paid };
     },
   );
@@ -151,12 +162,14 @@ function quote(
     const item = items.get(record);
     if (!item || seen.has(record))
       invalid("同一次成长有重复或无效的检定项目。");
+    if (check.campaign && (!campaign || !sameSession(campaign, check.campaign)))
+      invalid("已投骰面属于另一场战役成长。");
     verifyCheck(item, check, round);
     seen.add(record);
     const paid = item.cost;
     spent += paid;
-    if (spent > plan.budget)
-      invalid(plan.label + "不足，本次最多可用 " + plan.budget + " 点。");
+    if (spent > budget)
+      invalid(plan.label + "不足，本次最多可用 " + budget + " 点。");
     const potential = yieldOf(item, check, earned.get(record) ?? 0);
     const declined = skipped.delete(record);
     if (declined && !potential) invalid("这次检定没有可放弃的提升。");
@@ -169,7 +182,7 @@ function quote(
     });
   }
   if (skipped.size) invalid("找不到已经投过的成长检定。");
-  return { entries, spent, remaining: plan.budget - spent };
+  return { entries, spent, remaining: budget - spent };
 }
 export function growthBill(m: Definition, d: Draft) {
   const plan = rules(m);
@@ -181,6 +194,7 @@ export function growthBill(m: Definition, d: Draft) {
     nextRound(d),
     d.growthDraft?.checks,
     d.growthDraft?.declined,
+    d.growthDraft?.campaign,
   );
 }
 export function verifyGrowth(m: Definition, d: Draft) {
@@ -194,8 +208,16 @@ export function verifyGrowth(m: Definition, d: Draft) {
     ...(d.purchases ?? []).map((r) => r.revision),
     ...(d.draws ?? []).map((r) => r.revision),
   ]);
+  const sessions = new Set<string>();
+  const recordSession = (link?: CampaignLink) => {
+    if (!link) return;
+    const key = link.campaignId + ":" + link.sessionId;
+    if (sessions.has(key)) invalid("同一战役场次不能重复成长。");
+    sessions.add(key);
+  };
   let last = 0;
   for (const [index, turn] of (d.advances ?? []).entries()) {
+    recordSession(turn.campaign);
     const { entries, revision, session } = turn;
     if (
       !session.trim() ||
@@ -222,6 +244,7 @@ export function verifyGrowth(m: Definition, d: Draft) {
       index + 1,
       rolls,
       declined,
+      turn.campaign,
     );
     for (const [i, e] of entries.entries()) {
       if (
@@ -239,6 +262,7 @@ export function verifyGrowth(m: Definition, d: Draft) {
     }
   }
   if (d.growthDraft) {
+    recordSession(d.growthDraft.campaign);
     const { baseRevision, amounts } = d.growthDraft;
     if (
       baseRevision >= d.revision ||
@@ -256,6 +280,7 @@ export function verifyGrowth(m: Definition, d: Draft) {
       nextRound(d),
       d.growthDraft.checks,
       d.growthDraft.declined,
+      d.growthDraft.campaign,
     );
   }
 }
@@ -264,6 +289,7 @@ export function beginGrowth(
   m: Definition,
   head: Draft,
   reserved?: GrowthAttempt[],
+  campaign?: CampaignLink,
 ): Draft {
   rules(m);
   if (
@@ -273,13 +299,22 @@ export function beginGrowth(
   )
     return invalid("请先完成角色并结束正在进行的编辑。");
   const copy = structuredClone(head);
+  const locked = reserved?.find((row) => row.campaign)?.campaign;
+  if (locked) {
+    if (campaign && !sameSession(locked, campaign))
+      invalid("本轮已投骰，请先完成「" + locked.title + "」的成长。");
+    campaign = locked;
+  }
+  if (campaign && claimed(head, campaign.campaignId, campaign.sessionId))
+    invalid("这名角色已使用本场成长机会。");
   copy.growthDraft = {
     baseRevision: head.revision,
+    ...(campaign ? { campaign: structuredClone(campaign) } : {}),
     session: "",
     amounts: {},
     ...(reserved?.length ? { checks: structuredClone(reserved) } : {}),
   };
-  if (reserved?.length) growthBill(m, copy);
+  if (reserved?.length || campaign) growthBill(m, copy);
   copy.revision++;
   copy.receipts = {};
   return copy;
@@ -354,6 +389,7 @@ export function stageCheck(
   const before = d.snapshot.values[target];
   if (typeof before !== "number") invalid("找不到检定前的数值。");
   const check = runCheck(item, nextRound(d), before, roller);
+  if (pending.campaign) check.campaign = structuredClone(pending.campaign);
   (pending.checks ??= []).push(check);
 }
 export function applyGrowth(m: Definition, d: Draft) {
@@ -363,11 +399,17 @@ export function applyGrowth(m: Definition, d: Draft) {
   if (!entries.length) invalid("请至少提升一项数值。");
   const session =
     pending.session.trim() ||
+    pending.campaign?.title ||
     "第 " + ((d.advances?.length ?? 0) + 1) + " 次成长";
   // Reserve the revision immediately before the first supplemental purchase.
   const revision = pending.topUps
     ? pending.topUps[0].revision - 1
     : d.revision + 1;
-  (d.advances ??= []).push({ session, entries, revision });
+  (d.advances ??= []).push({
+    session,
+    entries,
+    revision,
+    ...(pending.campaign ? { campaign: pending.campaign } : {}),
+  });
   delete d.growthDraft;
 }

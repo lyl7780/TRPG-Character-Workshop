@@ -1,7 +1,17 @@
 import { collision, partsOf, sameLock } from "./packageLocks";
 import { allSubflows } from "./subflows";
 import { characterName, openTables } from "./data";
-import Dexie, { type Table } from "dexie";
+import Dexie from "dexie";
+import { db, memberOf } from "./workshopDb";
+import {
+  admissionIssue,
+  availableSession,
+  reservedSessionIssue,
+  membership,
+  sameSession,
+  sessionLink,
+  type SessionChoice,
+} from "./campaign";
 import {
   type Draft,
   type Request,
@@ -35,17 +45,18 @@ import {
   type Timeline,
   type Revision,
 } from "./revisions";
-type Journal = Timeline & { editToken?: string };
+export type Journal = Timeline & { editToken?: string };
 export type Workspace = {
   mod: Mod;
   draft: Draft;
   version: number;
   editToken?: string;
   base?: Draft;
+  campaign?: ReturnType<typeof membership>;
   reserved?: GrowthAttempt[];
 };
 export type Location = "current" | "archive" | "trash";
-type Organizer = {
+export type Organizer = {
   location: Location;
   favorite: boolean;
   alias?: string;
@@ -78,33 +89,10 @@ export type Card = Organizer & {
   draft: Draft;
   final: boolean;
   version: number;
+  reserved?: GrowthAttempt[];
   touched: number;
 };
 export type ToolRoll = DiceRecord & { id?: number; at: number };
-const db = new Dexie("tcw-m0") as Dexie & {
-  journals: Table<Journal, string>;
-  organizer: Table<Organizer, string>;
-  packages: Table<Uint8Array, string>;
-  drafts: Table<Draft, string>;
-  versions: Table<Draft, string>;
-  active: Table<string, string>;
-  catalog: Table<Entry, string>;
-  recent: Table<number, string>;
-  dice: Table<ToolRoll, number>;
-};
-db.version(1).stores({
-  packages: "",
-  drafts: "draftId",
-  versions: "draftId",
-  active: "",
-});
-db.version(2).stores({
-  catalog: "digest,[id+version]",
-  recent: "",
-  dice: "++id",
-});
-
-db.version(3).stores({ journals: "", organizer: "" });
 function numberOf(head: Draft | undefined, j?: Journal) {
   return head ? (j?.past.length ?? 0) + 1 : 0;
 }
@@ -235,7 +223,15 @@ export async function library() {
   const warnings = await indexPackages();
   return db.transaction(
     "r",
-    [db.catalog, db.drafts, db.versions, db.recent, db.journals, db.organizer],
+    [
+      db.catalog,
+      db.drafts,
+      db.versions,
+      db.recent,
+      db.journals,
+      db.organizer,
+      db.campaigns,
+    ],
     async () => {
       const drafts = await db.drafts.toArray();
       const heads = new Map(
@@ -254,6 +250,7 @@ export async function library() {
           draft: pending.get(id) ?? head!,
           final: !pending.has(id),
           version: numberOf(head, journals[i]),
+          reserved: journals[i]?.reserved,
           touched: 0,
         };
       });
@@ -263,6 +260,7 @@ export async function library() {
       entries.sort(compareEntries);
       return {
         entries,
+        campaignCount: await db.campaigns.count(),
         cards: cards.sort((a, b) => b.touched - a.touched),
         warnings,
       };
@@ -305,7 +303,14 @@ export async function removePackage(digest: string) {
     db.packages,
     db.drafts,
     db.versions,
+    db.campaigns,
     async () => {
+      if (
+        await db.campaigns
+          .filter((c) => c.config.lock.digest === digest)
+          .first()
+      )
+        throw Error("有战役正在使用此版本，请先移除对应战役。");
       for (const table of [db.drafts, db.versions]) {
         if (await table.filter((d) => d.lock.digest === digest).first())
           throw Error("有角色正在使用此版本，请保留规则包。");
@@ -319,15 +324,19 @@ export async function leave() {
   await db.active.delete("last");
 }
 
-export async function restore(id?: string): Promise<Workspace | undefined> {
+export async function restore(
+  id?: string,
+  activate = true,
+): Promise<Workspace | undefined> {
   const key = id ?? (await db.active.get("last"));
   if (!key) return;
-  const { pending, head, journal } = await db.transaction(
+  const { pending, head, journal, campaign } = await db.transaction(
     "r",
     db.drafts,
     db.versions,
     db.journals,
     db.organizer,
+    db.campaigns,
     async () => {
       if ((await db.organizer.get(key))?.location === "trash")
         throw Error("角色已移入回收站，请先还原。");
@@ -335,6 +344,7 @@ export async function restore(id?: string): Promise<Workspace | undefined> {
         pending: await db.drafts.get(key),
         head: await db.versions.get(key),
         journal: await db.journals.get(key),
+        campaign: membership(await memberOf(key)),
       };
     },
   );
@@ -349,16 +359,18 @@ export async function restore(id?: string): Promise<Workspace | undefined> {
   verifyReserved(mod, draft, journal?.reserved);
   if (!!journal?.editToken !== !!(pending && head))
     throw Error("编辑草稿与正式版本不匹配");
-  await db.transaction("rw", db.active, db.recent, async () => {
-    await db.active.put(key, "last");
-    await db.recent.put(Date.now(), key);
-  });
+  if (activate)
+    await db.transaction("rw", db.active, db.recent, async () => {
+      await db.active.put(key, "last");
+      await db.recent.put(Date.now(), key);
+    });
   return {
     mod,
     draft,
     version: numberOf(head, journal),
     editToken: journal?.editToken,
     base: pending ? head : undefined,
+    campaign,
     reserved: journal?.reserved,
   };
 }
@@ -516,6 +528,7 @@ const characterTables = [
   db.journals,
   db.recent,
   db.organizer,
+  db.campaigns,
 ];
 async function loadState(ws: Workspace) {
   const id = ws.draft.draftId;
@@ -624,18 +637,34 @@ export async function createMigration(
 export async function beginEdit(
   ws: Workspace,
   mode: "edit" | "growth" = "edit",
+  choice?: SessionChoice,
 ): Promise<Workspace> {
-  return db.transaction("rw", characterTables, async () => {
+  return db.transaction("rw", [...characterTables, db.active], async () => {
     const { id, head, journal, draft } = await loadState(ws);
     if (!head || draft) throw Error("SAVE_REV_CONFLICT");
     verifyCharacter(ws.mod, head, true);
+    const party = await memberOf(id);
+    if (choice && (!party || mode !== "growth"))
+      throw Error("未加入本次成长的战役。");
+    if (mode === "growth" && party?.config.onlySessions && !choice)
+      throw Error("请从战役的可用场次发起成长。");
+    const link =
+      party && choice ? availableSession(party, head, choice) : undefined;
     const editToken = crypto.randomUUID();
     verifyReserved(ws.mod, head, journal?.reserved);
     const { checks, later } = resumeChecks(head, journal?.reserved);
+    if (link) {
+      const issue = reservedSessionIssue(head, journal?.reserved, link);
+      if (issue) throw Error(issue);
+      if (((await db.organizer.get(id))?.location ?? "current") !== "current")
+        throw Error("请先将角色移回当前仓库。");
+      await db.active.put(id, "last");
+      await db.recent.put(Date.now(), id);
+    }
     const reserved = mode === "growth" ? later : journal?.reserved;
     const copy =
       mode === "growth"
-        ? beginGrowth(ws.mod, head, checks)
+        ? beginGrowth(ws.mod, head, checks, link)
         : editDraft(ws.mod, head);
     await db.drafts.add(copy);
     await db.journals.put(
@@ -647,7 +676,14 @@ export async function beginEdit(
       },
       id,
     );
-    return { ...ws, draft: copy, base: head, editToken, reserved };
+    return {
+      ...ws,
+      draft: copy,
+      base: head,
+      editToken,
+      reserved,
+      campaign: membership(party),
+    };
   });
 }
 export async function cancelEdit(ws: Workspace): Promise<Workspace> {
@@ -665,7 +701,13 @@ export async function cancelEdit(ws: Workspace): Promise<Workspace> {
       { ...journal, editToken: undefined, ...(reserved ? { reserved } : {}) },
       id,
     );
-    return { mod: ws.mod, draft: head, version: ws.version, reserved };
+    return {
+      mod: ws.mod,
+      draft: head,
+      version: ws.version,
+      reserved,
+      campaign: membership(await memberOf(id)),
+    };
   });
 }
 export async function revisions(ws: Workspace) {
@@ -693,7 +735,13 @@ export async function restoreRevision(
     await db.journals.put(timeline, id);
     await db.versions.put(copy);
     await db.recent.put(Date.now(), id);
-    return { mod: ws.mod, draft: copy, version: ws.version + 1, reserved };
+    return {
+      mod: ws.mod,
+      draft: copy,
+      version: ws.version + 1,
+      reserved,
+      campaign: membership(await memberOf(id)),
+    };
   });
 }
 export async function commit(
@@ -719,6 +767,7 @@ export async function commit(
             draft: saved,
             version,
             reserved: (await db.journals.get(request.draftId))?.reserved,
+            campaign: membership(await memberOf(request.draftId)),
           };
         }
       }
@@ -742,6 +791,22 @@ export async function commit(
       return { ...ws, draft };
     }
     verifyCharacter(mod, draft, true);
+    const party = await memberOf(id);
+    if (party && !head) {
+      const issue = admissionIssue(party.config, mod, draft);
+      if (issue)
+        throw Error(issue + " 请调整后再成卡，或先在战役中移出该草稿。");
+    }
+    if (party && prior.growthDraft) {
+      const link = prior.growthDraft.campaign;
+      const s = party.config.sessions.find((r) => r.id === link?.sessionId);
+      if (
+        link
+          ? !s || !sameSession(link, sessionLink(party.config, s))
+          : party.config.onlySessions
+      )
+        throw Error("当前成长未匹配战役场次。");
+    }
     await db.journals.put(
       head
         ? appendRevision(head, journal, at)
@@ -754,6 +819,12 @@ export async function commit(
     );
     await db.versions.put(draft);
     await db.drafts.delete(id);
-    return { mod, draft, version: ws.version + 1, reserved: journal?.reserved };
+    return {
+      mod,
+      draft,
+      version: ws.version + 1,
+      reserved: journal?.reserved,
+      campaign: membership(party),
+    };
   });
 }

@@ -826,11 +826,69 @@ const callFrame = obj({
 const callStack = obj({ caller: id, frames: list(callFrame, maxCallDepth) });
 export type CallFrame = Static<typeof callFrame>;
 export type CallStack = Static<typeof callStack>;
+const campaignTitle = T.String({
+  minLength: 1,
+  maxLength: 80,
+  pattern: "^[^\\r\\n]+$",
+});
+const sessionDate = T.String({ pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" });
+const campaignLink = obj({
+  campaignId: id,
+  name: campaignTitle,
+  sessionId: id,
+  title: campaignTitle,
+  date: sessionDate,
+  allowance: amount,
+});
+export type CampaignLink = Static<typeof campaignLink>;
+const stock = T.Integer({ minimum: 0, maximum: 1_000_000 });
+const campaignSession = obj({
+  id,
+  title: campaignTitle,
+  date: sessionDate,
+  summary: T.String({ maxLength: 2000 }),
+  allowance: T.Optional(amount),
+  changes: optionalRows(
+    obj({
+      resource: id,
+      delta: T.Integer({ minimum: -1_000_000, maximum: 1_000_000 }),
+    }),
+    40,
+  ),
+});
+const campaignConfig = obj({
+  kind: T.Literal("campaign"),
+  specVersion: T.Literal("0.1.0"),
+  id,
+  revision: T.Integer({ minimum: 1, maximum: 501 }),
+  name: campaignTitle,
+  rule: text,
+  lock: roleLock,
+  brief: T.String({ maxLength: 2000 }),
+  onlySessions: T.Boolean(),
+  admission: T.Optional(
+    obj({
+      record: id,
+      minimum: T.Optional(checkNumber),
+      maximum: T.Optional(checkNumber),
+    }),
+  ),
+  resources: optionalRows(
+    obj({ id, label: campaignTitle, initial: stock, cap: T.Optional(stock) }),
+    40,
+  ),
+  sessions: optionalRows(campaignSession, 500),
+});
+export type CampaignConfig = Static<typeof campaignConfig>;
+export type CampaignSession = Static<typeof campaignSession>;
+export const checkCampaign = ajv.compile<CampaignConfig>(campaignConfig);
+
 const growthResult = obj({
   faces: optionalRows(T.Integer({ minimum: 1, maximum: 1000 }), 200),
   total: positive,
 });
 const growthAttempt = obj({
+  campaign: T.Optional(campaignLink),
   round: T.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
   record: id,
   price: amount,
@@ -847,6 +905,7 @@ export const checkReserved = ajv.compile<GrowthAttempt[]>(
 );
 const advancement = obj({
   revision,
+  campaign: T.Optional(campaignLink),
   session: T.String({ minLength: 1, maxLength: 80 }),
   entries: list(
     T.Union([
@@ -864,6 +923,7 @@ const advancement = obj({
 });
 const growthDraft = obj({
   baseRevision: revision,
+  campaign: T.Optional(campaignLink),
   session: T.String({ maxLength: 80 }),
   amounts: T.Record(T.String(), positive),
   checks: T.Optional(list(growthAttempt, 500)),

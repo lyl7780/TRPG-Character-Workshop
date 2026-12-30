@@ -33,6 +33,12 @@ export function GrowthLog({ mod, draft }: { mod: Mod; draft: Draft }) {
       {[...draft.advances].reverse().map((turn) => (
         <div key={turn.revision}>
           <b>{turn.session}</b>
+          {turn.campaign && (
+            <small>
+              {turn.campaign.name} · {turn.campaign.date} ·{" "}
+              {turn.campaign.title} · 额度 {turn.campaign.allowance}
+            </small>
+          )}
           <small>
             {mod.rules.growth!.label} · 花费 {growthCost(turn)}
           </small>
@@ -78,6 +84,7 @@ export function GrowthEditor({
   const [count, show] = useState(24);
   const [exporting, pdf] = useState(false);
   const bill = growthBill(mod, draft);
+  const budget = pending.campaign?.allowance ?? rules.budget;
   const totals = growthTotals(draft.advances);
   const entries = new Map(bill.entries.map((e) => [e.record, e]));
   const checked = rules.targets.some((t) => t.check);
@@ -152,21 +159,27 @@ export function GrowthEditor({
             {simulation ? "试算成长" : "角色成长"}
           </small>
           <h1>{characterName(draft.snapshot)}</h1>
+          {pending.campaign && (
+            <p>
+              {pending.campaign.name} · {pending.campaign.date} ·{" "}
+              {pending.campaign.title}
+            </p>
+          )}
           <p>
             {mod.manifest.name} · v{mod.lock.version}
           </p>
         </div>
-        {rules.budget ? (
+        {budget ? (
           <div className="growthFunds">
             <div>
               <b>{rules.label}</b>
               <span>
-                剩余 <strong>{bill.remaining}</strong> / {rules.budget}
+                剩余 <strong>{bill.remaining}</strong> / {budget}
               </span>
             </div>
             <progress
               value={bill.spent}
-              max={rules.budget}
+              max={budget}
               aria-label="本次成长已花费"
             />
             <small>已用 {bill.spent} 点 · 剩余点数不结转</small>
@@ -336,6 +349,7 @@ export function GrowthEditor({
               maxLength={80}
               disabled={failed}
               placeholder={
+                pending.campaign?.title ??
                 "第 " + ((draft.advances?.length ?? 0) + 1) + " 次成长"
               }
               value={session}

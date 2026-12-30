@@ -467,6 +467,11 @@ if checked_growth.exists() or checked_trial.exists():
         verify_journal(output, dict(investigate='6', note='36', insight='13', budget='52', paid='36',
                                     remaining='16', memo='月亮落下时，山道的尽头亮起了一盏灯。'))
 
+campaign_growth = Path('output/studio/campaign-growth.pdf')
+if campaign_growth.exists():
+    verify_journal(campaign_growth, dict(investigate='4', note='35', insight='13', budget='52', paid='36',
+                                         remaining='16', memo='月亮落下时，山道的尽头亮起了一盏灯。'))
+
 def verify_stations(path, outcome=None):
     """Check both independent budgets, the printed rule and the task widgets."""
     doc = PdfReader(path)

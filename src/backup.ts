@@ -16,6 +16,9 @@ import type { Revision, Stamp } from "./revisions";
 const rulesPath = "mods/base.trpgmod";
 const historyPath = "history/versions.json";
 type ArchiveHistory = { ancestors: Revision[]; stamp?: Stamp };
+function linked(turns: unknown) {
+  return Array.isArray(turns) && turns.some((t) => !!t?.campaign);
+}
 function checked(turns: unknown) {
   return (
     Array.isArray(turns) &&
@@ -36,6 +39,15 @@ function backupSpec(
   history?: ArchiveHistory,
   reserved?: GrowthAttempt[],
 ) {
+  if (
+    linked(state.advances) ||
+    reserved?.some((a) => a.campaign) ||
+    (state.growthDraft &&
+      typeof state.growthDraft === "object" &&
+      "campaign" in state.growthDraft) ||
+    history?.ancestors.some((e) => linked(e?.draft?.advances))
+  )
+    return "0.7.0";
   if (
     reserved !== undefined ||
     checked(state.advances) ||

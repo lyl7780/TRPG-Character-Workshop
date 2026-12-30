@@ -1,3 +1,5 @@
+import { MemberHint, ChooseCampaignGrowth } from "./MemberGrowth";
+import type { SessionChoice } from "./campaign";
 import { PackageSources } from "./PackageSources";
 import { characterName, titleField, subtitleField, numericLabel } from "./data";
 import { useState, useEffect, useRef } from "react";
@@ -216,7 +218,7 @@ type Props = {
   disabled: boolean;
   back: () => void;
   edit: () => void;
-  grow: () => void;
+  grow: (choice?: SessionChoice) => void;
   migrated: (ws: Workspace) => void;
   restore: (n: number) => void;
   readOnly?: boolean;
@@ -324,12 +326,16 @@ export function Character({
             编辑角色
           </button>
         )}
-        {!readOnly && m.rules.growth && (
-          <button disabled={disabled} onClick={grow}>
-            <TrendingUp />
-            角色成长
-          </button>
-        )}
+        {!readOnly &&
+          m.rules.growth &&
+          (ws.campaign ? (
+            <ChooseCampaignGrowth ws={ws} grow={grow} disabled={disabled} />
+          ) : (
+            <button disabled={disabled} onClick={() => grow()}>
+              <TrendingUp />
+              角色成长
+            </button>
+          ))}
         {m.pdf.mode === "editable" && (
           <button
             className="primary"
@@ -379,6 +385,7 @@ export function Character({
           )}
         </div>
       </article>
+      <MemberHint ws={ws} />
       {tab !== "版本历史" && !!ws.reserved?.length && (
         <p className="checkNotice">
           已保留 {ws.reserved.length}{" "}
