@@ -1,6 +1,24 @@
 * {
   box-sizing: border-box;
 }
+.referenceOpen {
+  flex-shrink: 0;
+}
+@media (max-width: 780px) {
+  .roleTop .referenceOpen span,
+  .growthNav .referenceOpen span,
+  .studio .referenceOpen span {
+    display: none;
+  }
+  .roleTop .referenceOpen,
+  .growthNav .referenceOpen,
+  .studio .referenceOpen {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 7px;
+    justify-content: center;
+  }
+}
 /* Player pages respond to the real available width in both the application
    and Studio's resizable test viewport. No second copy of the form is mounted. */
 #root,
@@ -370,9 +388,23 @@ textarea {
     grid-template-columns: auto minmax(0, 1fr) auto;
     row-gap: 4px;
   }
-  .draftTitle > button {
+  .draftTitle > button:first-child {
     grid-row: 1 / 3;
     min-width: 40px;
+  }
+  .draftTitle {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .draftTitle .referenceOpen {
+    grid-row: 1/3;
+    grid-column: 4;
+    padding: 7px;
+    min-width: 38px;
+    min-height: 38px;
+    justify-content: center;
+  }
+  .draftTitle .referenceOpen span {
+    display: none;
   }
   .draftTitle h1 {
     grid-column: 2 / 4;

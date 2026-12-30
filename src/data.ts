@@ -180,6 +180,17 @@ export function openTables(d: Definition) {
 export function allowsExtensions(d: Definition) {
   return supports(d.manifest.specVersion, "0.2.26") || !openTables(d).length;
 }
+export function readerAllowed(d: Definition) {
+  return (
+    supports(d.manifest.specVersion, "0.2.28") ||
+    !d.tables.collections?.some((t) => t.reader)
+  );
+}
+export function chapterName(t: Table) {
+  return (
+    t.reader?.section?.trim() || (t.kind === "numbers" ? "数值表" : "资料表")
+  );
+}
 export function dataIssue(d: Definition): string {
   return dataProblem(d)?.message ?? "";
 }
@@ -207,6 +218,14 @@ export function dataProblem(d: Definition): DataProblem | undefined {
     seen.add(table.id);
     names.add(table.name.trim());
     if (!table.name.trim()) return problem("请填写数据表名称");
+    if (table.reader) {
+      if (!supports(d.manifest.specVersion, "0.2.28"))
+        return problem(prefix + "的资料目录设置需要规约 0.2.28");
+      if (table.reader.section !== undefined && !table.reader.section.trim())
+        return problem(prefix + "的资料分组不能只有空格");
+      if (!table.reader.hidden && !table.reader.section)
+        return problem(prefix + "的资料目录设置为空");
+    }
     if (table.extensions) {
       if (!supports(d.manifest.specVersion, "0.2.26"))
         return problem("开放数据表扩展需要规约 0.2.26");

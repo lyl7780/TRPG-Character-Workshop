@@ -203,6 +203,7 @@ test("Narrow saved cards show the adopted sum, cap and source without writing a 
   const file = info.outputPath("saved.trpgmod");
   await download(p, "导出 MOD", file);
   await p.goto("/#/rules");
+  await expect(btn(p, "导入规则包")).toBeEnabled();
   await p.getByLabel("规则包文件").setInputFiles(file);
   for (const b of ["确认安装", "开始车卡"]) await press(p, b);
   await p.getByLabel("角色名").fill("风灯");

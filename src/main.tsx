@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { ArrowLeft, HardDrive } from "lucide-react";
 import { MemberHint } from "./MemberGrowth";
+import { ReferenceButton } from "./ReferenceButton";
 import { GrowthEditor } from "./GrowthEditor";
 import { PlayerFlow } from "./PlayerFlow";
 import { type Action, current, dispatch } from "./engine";
@@ -312,6 +313,7 @@ function App({ initial }: { initial?: Workspace }) {
           <small>
             {ws.editToken ? "编辑 V" + ws.version : "草稿 · " + d.revision}
           </small>
+          <ReferenceButton source={m} draft={d} disabled={locked} />
         </div>
         <MemberHint ws={ws} />
         {ws.editToken && !d.subflow && (

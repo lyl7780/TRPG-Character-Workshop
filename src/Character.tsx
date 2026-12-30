@@ -1,5 +1,6 @@
 import { MemberHint, ChooseCampaignGrowth } from "./MemberGrowth";
 import type { SessionChoice } from "./campaign";
+import { ReferenceButton } from "./ReferenceButton";
 import { PackageSources } from "./PackageSources";
 import { characterName, titleField, subtitleField, numericLabel } from "./data";
 import { useState, useEffect, useRef } from "react";
@@ -310,6 +311,7 @@ export function Character({
           工作区
         </button>
         <span className="space" />
+        <ReferenceButton source={m} draft={original} disabled={disabled} />
         {card && (
           <CardReader
             sheet={card}

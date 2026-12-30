@@ -16,7 +16,13 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
-import { numericRows, type Row, type Table, type Column } from "../data";
+import {
+  numericRows,
+  chapterName,
+  type Row,
+  type Table,
+  type Column,
+} from "../data";
 import {
   type Change,
   type Project,
@@ -67,6 +73,67 @@ const types = {
 };
 const number = (value: string, min = 0, max = 10000) =>
   Math.min(max, Math.max(min, Math.round(Number(value) || 0)));
+function ReadingSettings({ p, change, table }: TableProps) {
+  const hidden = !!table.reader?.hidden;
+  const section = table.reader?.section ?? "";
+  const categories = [
+    ...new Set(
+      p.def.tables.collections
+        ?.filter((t) => t.id !== table.id && !t.reader?.hidden)
+        .map(chapterName),
+    ),
+  ];
+  function update(section: string, hidden: boolean) {
+    change((next) => {
+      const t = get(next, table);
+      if (!hidden && !section.trim()) delete t.reader;
+      else {
+        requireSpec(next.def, "0.2.28");
+        t.reader = {
+          ...(section.trim() ? { section } : {}),
+          ...(hidden ? { hidden: true as const } : {}),
+        };
+      }
+    });
+  }
+  return (
+    <details className="readingSettings">
+      <summary>
+        资料目录 <small>{hidden ? "不列入规则资料" : chapterName(table)}</small>
+      </summary>
+      <div>
+        <label className="studioCheck">
+          <input
+            type="checkbox"
+            checked={!hidden}
+            onChange={(e) => update(section, !e.target.checked)}
+          />
+          显示在规则资料中
+        </label>
+        <label>
+          资料分组
+          <input
+            disabled={hidden}
+            list="readSections"
+            value={section}
+            maxLength={40}
+            placeholder={table.kind === "numbers" ? "数值表" : "资料表"}
+            onChange={(e) => update(e.target.value, hidden)}
+          />
+          <datalist id="readSections">
+            {categories.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+      <small>
+        同名分组会合并。留空时按表类型归类，试跑时可点「预览资料」核对。关闭后，本表及指向它的关联列不进入资料目录。车卡页面、计算和
+        PDF 仍可使用这些数据。MOD 内保留原始数据。
+      </small>
+    </details>
+  );
+}
 const get = (p: Project, t: Table) =>
   p.def.tables.collections!.find((x) => x.id === t.id)!;
 function Dialog({
@@ -242,8 +309,8 @@ function Columns({ table, p, change }: TableProps) {
   return (
     <div className="columnEditor">
       <p>
-        名称和说明是通用列。自定义列可在选项下展示，也可映射到 PDF。隐藏列仍会随
-        MOD 发布。
+        名称和说明会出现在规则资料里。勾选展示的列可供玩家检索、对照和跳转，也可映射到
+        PDF。隐藏列仍会随 MOD 发布，请勿填写私密内容。
       </p>
       {table.columns.map((c) => {
         const uses = columnUses(p.def, table, c);
@@ -757,6 +824,12 @@ function TableEditor({
           </small>
         </div>
       )}
+      <ReadingSettings
+        key={"read-" + table.id}
+        table={table}
+        change={change}
+        p={p}
+      />
       <TablePermissions key={table.id} table={table} change={change} />
       <small className="dataUsage">
         <button

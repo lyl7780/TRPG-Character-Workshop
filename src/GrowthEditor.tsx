@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ReferenceButton } from "./ReferenceButton";
 import {
   ArrowLeft,
   ArrowRight,
@@ -151,6 +152,9 @@ export function GrowthEditor({
             ? "试算只在当前窗口显示，不会修改案例或正式角色。"
             : "成长草稿 · 基于正式版 V" + version}
         </small>
+        {!simulation && (
+          <ReferenceButton source={mod} draft={draft} disabled={disabled} />
+        )}
       </div>
       <section className="growthBanner">
         <div>

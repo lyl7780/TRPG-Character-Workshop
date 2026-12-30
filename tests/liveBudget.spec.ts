@@ -222,6 +222,7 @@ test("An installed MOD survives a live deficit on reload, V2 editing, full backu
   const bytes = readFileSync(file);
   expect((await loadMod(bytes)).manifest.specVersion).toBe("0.2.21");
   await p.goto("/#/rules");
+  await expect(btn(p, "导入规则包")).toBeEnabled();
   await p.getByLabel("规则包文件").setInputFiles(file);
   await press(p, "确认安装", "开始车卡");
   await p.getByRole("textbox", { name: "姓名", exact: true }).fill("潮声");
@@ -281,6 +282,7 @@ test("An installed MOD survives a live deficit on reload, V2 editing, full backu
   try {
     fresh.on("pageerror", (e) => errors.push(e.message));
     await fresh.goto(new URL("/", p.url()).href);
+    await expect(btn(fresh, "导入角色")).toBeEnabled();
     await fresh.getByLabel("角色档文件").setInputFiles(full);
     await press(fresh, "确认导入副本");
     await fresh.getByRole("button", { name: /潮声/ }).first().click();

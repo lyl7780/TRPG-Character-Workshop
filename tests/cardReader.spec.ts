@@ -204,6 +204,7 @@ test("Installed cards only search rendered sections and still link to the player
   const file = info.outputPath("sample.trpgmod");
   await download(p, "导出 MOD", file);
   await p.goto("/#/rules");
+  await expect(btn(p, "导入规则包")).toBeEnabled();
   await p.getByLabel("规则包文件").setInputFiles(file);
   await click("确认安装");
   await click("开始车卡");

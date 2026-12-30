@@ -116,6 +116,7 @@ export const specVersions = [
   "0.2.25",
   "0.2.26",
   "0.2.27",
+  "0.2.28",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -300,6 +301,14 @@ const collection = obj({
   name: text,
   kind: T.Union([T.Literal("records"), T.Literal("numbers")]),
   noAllocation: T.Optional(T.Literal(true)),
+  reader: T.Optional(
+    obj({
+      section: T.Optional(
+        T.String({ minLength: 1, maxLength: 40, pattern: "^[^\\r\\n]+$" }),
+      ),
+      hidden: T.Optional(T.Literal(true)),
+    }),
+  ),
   extensions: T.Optional(
     obj({
       append: flag,

@@ -211,6 +211,124 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.9" && previewVersion(version).stage === 3) {
+    await back();
+    const source = unzipSync(
+      readFileSync("output/studio/资料查阅对照-" + version + ".zip"),
+    );
+    const party = unzipSync(
+      readFileSync("output/studio/战役场次对照-" + version + ".zip"),
+    );
+    const send = async (label, name, set = source) => {
+      assert.ok(set[name], name);
+      await p.getByLabel(label).setInputFiles({
+        name: name.split("/").at(-1),
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from(set[name]),
+      });
+    };
+    const visit = (label, route) =>
+      p.goto(new URL("/?reference=" + label + "#/" + route, p.url()).href);
+    const read = (archive, key) =>
+      JSON.parse(strFromU8(archive[key + ".json"]));
+    const backup = async () => {
+      await click("备份角色");
+      const archive = await download("完整备份（含规则包）");
+      return [
+        "manifest",
+        "dependencies",
+        "character",
+        "snapshot/summary",
+        "state/flow",
+      ].map((key) => read(archive, key));
+    };
+    const rule = (v) =>
+      p
+        .locator(".ruleTile")
+        .filter({ hasText: "雾岭行装志" })
+        .filter({ hasText: "v" + v });
+    const show = async (v) => {
+      await rule(v).getByRole("button", { name: "查阅资料" }).click();
+      await p.getByLabel("搜索资料条目").fill("绳索");
+      await p
+        .locator(".rrItem")
+        .filter({ has: p.getByText("绳索", { exact: true }) })
+        .click();
+      await expect(p.locator(".rrTitle h2")).toHaveText("绳索");
+    };
+    const organized = "作者/雾岭行装志-1.1.0.trpgproject";
+    const secret = "只留在 1.0.0 版的绳索笔记";
+    await send("选择工程或 MOD", organized);
+    await expect(p.locator(".importNotice")).toContainText(
+      /规约版本.*本版最高支持 0\.2\.27/,
+    );
+    await expect(button("导入修复副本")).toHaveCount(0);
+    await expect(p.locator(".projectOpen")).toHaveCount(1);
+    await visit("original", "characters");
+    await expect(button("导入角色")).toBeEnabled();
+    await send("角色档文件", "角色/晴川-已成卡.trpgchar");
+    await click("确认导入副本");
+    const baseline = await backup();
+    await click("规则库");
+    await send("规则包文件", "规则/观星手记-1.2.0.trpgmod", party);
+    await click("确认安装", "战役");
+    await send("战役配置文件", "战役/第一场.trpgcampaign", party);
+    await click("确认导入战役");
+    await expect(p.locator(".campHero")).toContainText("配置 V2");
+
+    await serve(version);
+    await run();
+    assert.deepEqual(await exportCases(), after);
+    await back();
+    await send("选择工程或 MOD", organized);
+    const { def } = (await project())["project.json"];
+    assert.equal(def.manifest.specVersion, "0.2.28");
+    assert.deepEqual(
+      def.tables.collections.find((t) => t.id === "abilities").reader,
+      { section: "出发准备", hidden: true },
+    );
+    await click("返回工程列表");
+    await visit("new", "rules");
+    await show("1.0.0");
+    await click("收藏条目", "写笔记");
+    await p.getByLabel("本条个人笔记").fill(secret);
+    await click("保存笔记");
+    await expect(p.locator(".rrNote")).toContainText(secret);
+    await click("关闭规则资料", "角色仓库");
+    assert.deepEqual((await backup()).slice(1), baseline.slice(1));
+    await serve(previous);
+    await visit("back", "characters");
+    await expect(p.locator(".openSheet")).toHaveCount(1);
+    assert.deepEqual((await backup()).slice(1), baseline.slice(1));
+    await click("战役");
+    await expect(p.locator(".campHero")).toContainText("配置 V2");
+    await send("战役配置文件", "战役/第二场.trpgcampaign", party);
+    await click("追加新场次");
+    await expect(p.locator(".campHero")).toContainText("配置 V3");
+    await serve(version);
+    await visit("return", "campaigns");
+    await expect(p.locator(".campStocks strong")).toHaveText([
+      "7 / 8",
+      "5 / 20",
+    ]);
+    await click("规则库");
+    await show("1.0.0");
+    await expect(button("已收藏")).toBeEnabled();
+    await expect(p.locator(".rrNote")).toContainText(secret);
+    await click("关闭规则资料");
+    await send("规则包文件", "规则/雾岭行装志-1.1.0.trpgmod");
+    await click("确认安装");
+    await show("1.1.0");
+    await expect(p.locator(".rrTables")).toContainText("岭上见闻");
+    await expect(p.locator(".rrTables")).not.toContainText("旅途能力");
+    await expect(p.locator(".rrArticle")).toContainText("新编藤芯");
+    await expect(button("收藏条目")).toBeEnabled();
+    await expect(p.locator(".rrNote")).not.toContainText(secret);
+    assert.deepEqual(errors, []);
+    console.log(
+      "旧版保留角色、可追加战役，新版保留阅读笔记并按目录版本分开显示",
+    );
+  }
   if (previous === "0.3.0-alpha.8" && previewVersion(version).stage === 3) {
     await back();
     const files = unzipSync(

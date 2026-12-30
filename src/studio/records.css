@@ -97,6 +97,43 @@
   font-weight: 600;
   font-size: 16px;
 }
+.readingSettings {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--studioLine);
+  background: #18202c;
+  overflow-wrap: anywhere;
+}
+.readingSettings summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.readingSettings summary small {
+  display: inline;
+  color: var(--gold);
+  margin-left: 10px;
+}
+.readingSettings > div {
+  display: flex;
+  align-items: center;
+  gap: 12px 25px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.editor .readingSettings > div > label {
+  min-width: 0;
+  margin: 0;
+}
+.readingSettings label:last-child {
+  flex: 1 1 200px;
+  max-width: 360px;
+}
+.readingSettings > small {
+  display: block;
+  line-height: 1.65;
+}
 .tableAllocation {
   display: flex;
   flex-wrap: wrap;

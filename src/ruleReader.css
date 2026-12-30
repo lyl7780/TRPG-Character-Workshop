@@ -1,0 +1,668 @@
+dialog.ruleReader {
+  position: fixed;
+  inset: 0;
+  width: min(1210px, 95vw);
+  max-width: none;
+  max-height: none;
+  height: min(870px, 91dvh);
+  margin: auto;
+  padding: 0;
+  background: #151b25;
+  border: 1px solid #42526a;
+  border-radius: 18px;
+  color: #eaf0f9;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  box-shadow: 0 22px 100px #0009;
+}
+dialog.ruleReader::backdrop {
+  background: #070b12bf;
+  backdrop-filter: blur(3px);
+}
+.ruleReader .rrFrame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.ruleReader h2,
+.ruleReader h3,
+.ruleReader p,
+.ruleReader dl,
+.ruleReader dd,
+.ruleReader form {
+  margin: 0;
+  min-width: 0;
+  white-space: normal;
+}
+.ruleReader small {
+  display: block;
+  color: var(--dim);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.6;
+  min-width: 0;
+}
+.ruleReader button {
+  min-height: 36px;
+  gap: 6px;
+  line-height: 1.5;
+  min-width: 0;
+  font-size: 14px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  justify-content: center;
+  color: #eaf0f9;
+  background: #202c3c;
+  border: 1px solid #3a485e;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ruleReader button:not(:disabled):hover,
+.ruleReader button[aria-pressed="true"] {
+  background: #302b23;
+  border-color: #9e804e;
+  color: var(--gold);
+}
+.ruleReader button.primary {
+  border-color: #d7a954;
+  color: #151b25;
+  background: #e7bb6c;
+}
+.ruleReader svg {
+  flex-shrink: 0;
+}
+.ruleReader :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.ruleReader .rrTop,
+.ruleReader .rrRow,
+.rrCount,
+.rrEnd,
+.rrToolbar,
+.rrPinned,
+.rrPager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.rrTop {
+  border-bottom: 1px solid #354255;
+  flex: none;
+  padding: 16px 22px;
+  background: linear-gradient(105deg, #22344a, #1b2635 60%, #192332);
+}
+.ruleReader .rrTop {
+  gap: 14px;
+}
+.rrTop > svg,
+.rrPinned > svg {
+  color: var(--gold);
+}
+.rrTop > div {
+  flex: 1;
+  min-width: 0;
+}
+.ruleReader .rrTop h2 {
+  font-size: 20px;
+  line-height: 1.5;
+}
+.ruleReader .rrTop small,
+.rrPinned > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ruleReader .rrClose {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+.rrBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(164px, 18%) minmax(242px, 26%) minmax(0, 1fr);
+  min-height: 0;
+}
+.rrBody > * {
+  min-width: 0;
+  min-height: 0;
+}
+.rrResults,
+.rrTables,
+.rrArticle,
+.rrHits {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #46566e transparent;
+}
+.ruleReader label {
+  margin: 0;
+  font-weight: 400;
+}
+.ruleReader input[type="checkbox"] {
+  margin: 0;
+}
+.ruleReader .rrTables {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  padding: 14px 12px;
+  border-right: 1px solid #303b4d;
+  background: #151d28;
+}
+.rrTables > div {
+  display: block;
+}
+.ruleReader .rrTables h3 {
+  margin: 20px 10px 5px;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ruleReader .rrTables button {
+  width: 100%;
+  justify-content: space-between;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #d9e2ef;
+  text-align: left;
+  padding: 9px 11px;
+  font-weight: 500;
+}
+.ruleReader .rrTables button[aria-pressed="true"] {
+  background: #302b23;
+  border-color: #82683f;
+  color: #f3cb87;
+}
+.rrTables button small {
+  flex-shrink: 0;
+}
+.rrResults {
+  display: flex;
+  flex-direction: column;
+  background: #1b2432;
+  border-right: 1px solid #303b4d;
+  padding: 16px 14px 10px;
+  gap: 12px;
+  overflow-y: auto;
+}
+.rrResults > * {
+  flex: none;
+}
+.ruleReader .rrSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #46536a;
+  border-radius: 9px;
+  padding: 7px 11px;
+  min-height: 41px;
+  background: #101722;
+  color: var(--dim);
+}
+.rrSearch:focus-within {
+  border-color: var(--gold);
+}
+.ruleReader .rrSearch input {
+  flex: 1;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+}
+.rrViews,
+.rrFacets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ruleReader .rrViews button {
+  flex: 1;
+  padding: 5px 1px;
+  color: #becbda;
+  font-size: 13px;
+  min-height: 34px;
+  background: transparent;
+  border-color: transparent;
+}
+.ruleReader .rrViews button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #35302a;
+  border-color: #715e41;
+}
+.ruleReader .rrFacets select,
+.ruleReader .rrChoose {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 0;
+  font-size: 14px;
+  min-height: 38px;
+  padding: 6px;
+  border: 1px solid #435169;
+  background: #111925;
+  color: inherit;
+  border-radius: 7px;
+}
+.ruleReader .rrChoose {
+  display: none;
+  flex: none;
+  width: 100%;
+}
+.rrCount {
+  min-height: 28px;
+}
+.rrCount small {
+  margin-right: auto;
+}
+.ruleReader .rrCount button {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  min-height: 27px;
+  color: #cbd9ed;
+  font-size: 13px;
+}
+.rrHits {
+  flex: 1;
+  min-height: 128px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.ruleReader .rrItem {
+  width: 100%;
+  display: block;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  margin-bottom: 4px;
+}
+.ruleReader .rrItem[aria-current] {
+  background: #293950;
+  border-color: #516b89;
+  box-shadow: inset 3px 0 #ecbd75;
+}
+.rrItem .rrRow b {
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.rrItem .rrRow span {
+  color: var(--gold);
+  display: flex;
+  gap: 4px;
+}
+.rrItem small {
+  margin-top: 4px;
+}
+.rrItem small.rrSnippet {
+  color: #d8e2f1;
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.rrPager {
+  border-top: 1px solid #354255;
+  padding-top: 10px;
+}
+.rrArticle {
+  overflow-y: auto;
+  padding: 18px clamp(16px, 2.2vw, 32px) 30px;
+  background: linear-gradient(135deg, #1b2635, #161d29 360px);
+}
+.rrToolbar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rrGrow {
+  flex: 1;
+}
+.ruleReader .rrBack {
+  display: none;
+}
+.rrTitle {
+  padding: 20px 0 15px;
+  border-bottom: 1px solid #39465a;
+}
+.ruleReader .rrTitle small {
+  color: var(--gold);
+  font-size: 14px;
+}
+.ruleReader .rrTitle h2 {
+  font-size: 26px;
+  margin-top: 5px;
+  line-height: 1.45;
+  outline: none;
+}
+.rrTitle > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #82decb;
+  margin-top: 8px;
+}
+.ruleReader p.rrDescription,
+.ruleReader .rrNote p,
+.ruleReader .rrConflict p {
+  font-size: 16px;
+  line-height: 1.9;
+  margin: 15px 0;
+  color: #dce6f2;
+  white-space: pre-wrap;
+}
+.ruleReader dl.rrFacts {
+  margin-top: 18px;
+  display: block;
+  border: 1px solid #354155;
+  background: #111a26;
+  border-radius: 11px;
+  padding: 2px 16px;
+}
+.rrFacts > div {
+  display: grid;
+  grid-template-columns: minmax(78px, 32%) minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  border-bottom: 1px solid #2b384b;
+  padding: 11px 0;
+}
+.rrFacts > div:last-child {
+  border-bottom: none;
+}
+.ruleReader .rrFacts dt {
+  display: block;
+  max-width: 100%;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ruleReader .rrFacts dd {
+  text-align: left;
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.ruleReader .rrFacts button {
+  padding: 0;
+  min-height: 26px;
+  color: #f0ca89;
+  text-align: left;
+  border: none;
+  background: none;
+  font-size: 15px;
+}
+.ruleReader section {
+  border-radius: 0;
+  margin: 21px 0 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.ruleReader h3 {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.ruleReader .rrRelated h3 {
+  margin-bottom: 8px;
+}
+.ruleReader .rrRelated button {
+  width: 100%;
+  min-height: 42px;
+  justify-content: space-between;
+  text-align: left;
+  margin: 6px 0;
+  background: #1d2b3e;
+  gap: 10px;
+}
+.rrRelated button span {
+  flex: 1;
+}
+.rrRelated button small {
+  max-width: 33%;
+}
+.rrRelated svg {
+  color: var(--gold);
+}
+.ruleReader .rrNote {
+  border-top: 1px solid #344157;
+  padding-top: 15px;
+}
+.rrNote h3,
+.rrCompare label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rrNote h3 svg {
+  color: var(--gold);
+}
+.rrNote > small {
+  margin-top: 10px;
+}
+.rrEnd small {
+  margin-right: auto;
+}
+.ruleReader .rrNote textarea {
+  margin: 11px 0 7px;
+  padding: 11px;
+  width: 100%;
+  min-height: 96px;
+  background: #0f1722;
+  border: 1px solid #435169;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+  border-radius: 8px;
+  resize: vertical;
+}
+.ruleReader .rrNote small.rrSuccess {
+  color: #77dbc0;
+}
+.ruleReader .rrConflict,
+.ruleReader .rrError {
+  padding: 10px 15px;
+  background: #442b2b;
+  color: #ffd2bd;
+  font-size: 14px;
+}
+.rrConflict {
+  margin: 6px 0 14px;
+  border-radius: 9px;
+}
+.rrConflict button {
+  display: inline-flex;
+  margin: 0 6px 6px 0;
+}
+.ruleReader .rrConflict p {
+  max-height: 190px;
+  overflow: auto;
+  font-size: 14px;
+}
+.rrNone {
+  text-align: center;
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--dim);
+  padding: 27px 12px;
+}
+.rrNone svg {
+  color: var(--gold);
+}
+.ruleReader .rrHelp {
+  color: var(--dim);
+  margin-top: 20px;
+}
+.rrPinned {
+  padding: 8px 22px;
+  background: #2f2b26;
+  border-bottom: 1px solid #534936;
+  color: #efca8e;
+  font-size: 14px;
+}
+.rrPinned span {
+  flex: 1;
+}
+.rrPinned button {
+  flex-shrink: 0;
+}
+.rrCompare label {
+  font-size: 14px;
+  color: var(--dim);
+}
+.rrCompare input {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+}
+.ruleReader table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 14px 0;
+}
+.ruleReader table th,
+.ruleReader table td {
+  border: 1px solid #3a485c;
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 10px;
+  vertical-align: top;
+  text-align: left;
+  white-space: pre-wrap;
+}
+.ruleReader table th {
+  background: #202f43;
+  font-weight: 600;
+}
+.ruleReader table th:first-child {
+  width: 23%;
+}
+.ruleReader table td {
+  background: #151e2b;
+}
+.ruleReader tr.different th {
+  background: #3c3426;
+}
+.ruleReader tr.different small {
+  color: var(--gold);
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  .rrBody {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  .ruleReader .rrTables {
+    display: none;
+  }
+  .ruleReader .rrChoose {
+    display: block;
+  }
+}
+@media (max-width: 745px) {
+  dialog.ruleReader {
+    width: 100vw;
+    height: 100dvh;
+    max-width: 100vw;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .ruleReader .rrTop {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .ruleReader .rrTop h2 {
+    font-size: 17px;
+  }
+  .ruleReader .rrTop > svg {
+    width: 20px;
+  }
+  .ruleReader .rrExport span,
+  .rrListing .rrArticle,
+  .rrReading .rrResults,
+  .rrToolbar .rrGrow {
+    display: none;
+  }
+  .rrBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rrResults {
+    border: 0;
+  }
+  .ruleReader .rrBack {
+    display: flex;
+  }
+  .ruleReader .rrToolbar {
+    justify-content: flex-start;
+  }
+  .rrArticle {
+    padding: 14px 13px 32px;
+  }
+  .ruleReader .rrToolbar button {
+    padding: 7px 9px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .rrToolbar button:first-child {
+    margin-right: auto;
+  }
+  .rrPinned {
+    padding: 9px 13px;
+  }
+  .ruleReader .rrTitle h2 {
+    font-size: 23px;
+  }
+  .rrHits {
+    padding-right: 0;
+  }
+  .ruleReader .rrViews button {
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .ruleReader .rrCount button {
+    min-height: 36px;
+  }
+  .ruleReader .rrSearch,
+  .ruleReader .rrChoose,
+  .ruleReader .rrFacets select {
+    min-height: 44px;
+  }
+  .ruleReader table th,
+  .ruleReader table td {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .rrCompare label {
+    font-size: 13px;
+  }
+  .ruleReader .rrNote button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 365px) {
+  .ruleReader .rrToolbar button {
+    padding: 6px 7px;
+  }
+  .rrToolbar button svg {
+    display: none;
+  }
+  .ruleReader .rrTop > svg {
+    display: none;
+  }
+}

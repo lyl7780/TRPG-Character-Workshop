@@ -8,6 +8,24 @@
   scroll-margin-bottom: 100px;
 }
 
+.workshop .ruleCommands {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workshop .ruleCommands button.link {
+  gap: 4px;
+  padding-inline: 2px;
+  font-size: 14px;
+  min-height: 38px;
+}
+@media (max-width: 400px) {
+  .ruleTile .ruleCommands .referenceOpen svg {
+    display: none;
+  }
+  .ruleTile .ruleCommands button.primary {
+    padding-inline: 10px;
+  }
+}
 .workshop .campaignShortcut {
   margin-top: 14px;
   width: 100%;

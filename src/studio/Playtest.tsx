@@ -17,6 +17,7 @@ import { type Action, current } from "../engine";
 import type { Mod } from "../contracts";
 import { rollRules } from "../mechanics";
 import { deckFields } from "../deck";
+import { ReferenceButton } from "../ReferenceButton";
 import { PlayerFlow, Summary } from "../PlayerFlow";
 import { visibleSections } from "../characterSheet";
 import { CharacterCard } from "../CharacterCard";
@@ -140,6 +141,7 @@ export function Playtest({
           </button>
           <h1>{mod.manifest.name}</h1>
           <span className="tag">试跑</span>
+          <ReferenceButton source={mod} draft={draft} preview />
           <span className="space" />
           <div className="trialDevices" role="group" aria-label="试跑预览宽度">
             <button aria-pressed={!phone} onClick={() => narrow(false)}>

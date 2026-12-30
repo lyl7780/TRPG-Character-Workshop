@@ -5,7 +5,12 @@ import {
   ModifierProblem,
   referencesAllowed,
 } from "../derivation";
-import { selectionIssue, dataProblem, allowsExtensions } from "../data";
+import {
+  selectionIssue,
+  dataProblem,
+  allowsExtensions,
+  readerAllowed,
+} from "../data";
 import { encodePart, expandRules } from "../wire";
 import {
   budgetsAllowed,
@@ -753,6 +758,7 @@ export function packProject(p: Project) {
     throw Error("为子流程绑定不同内容需要规约 0.2.25");
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
+  if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   const current = !!def.tables.collections;
@@ -840,6 +846,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
     );
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
+  if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
   if (!pricingAllowed(def)) throw Error("分段购点需要规约 0.2.5");

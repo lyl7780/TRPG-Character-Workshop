@@ -1,3 +1,4 @@
+import { ReferenceButton } from "./ReferenceButton";
 import { filePart } from "./fileName";
 import {
   setupFor,
@@ -741,7 +742,7 @@ export function Workshop({
                                   m.digest.slice(0, 8)
                                 : m.id}
                             </small>
-                            <div className="row">
+                            <div className="row ruleCommands">
                               {local ? (
                                 <>
                                   <button
@@ -751,6 +752,11 @@ export function Workshop({
                                   >
                                     版本详情
                                   </button>
+                                  <ReferenceButton
+                                    source={m.digest}
+                                    disabled={busy}
+                                    className="link"
+                                  />
                                   <span className="space" />
                                   <button
                                     className="primary"
