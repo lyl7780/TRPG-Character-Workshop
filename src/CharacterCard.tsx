@@ -3,6 +3,7 @@ import type { CardLayout } from "./contracts";
 import type { CardValue, VisibleSection } from "./characterSheet";
 import { useSourceDialog, type SourceData } from "./ValueSources";
 import "./characterCard.css";
+import { CardArrangement, type ArrangementEditor } from "./CardArrangement";
 
 type Props = {
   sheet: CardLayout;
@@ -10,6 +11,8 @@ type Props = {
   inspect?: (record: string) => void;
   sources?: SourceData;
   nameSection?: string;
+  reading?: boolean;
+  editor?: ArrangementEditor;
   design?: { selected?: string; select: (id: string) => void };
 };
 // The renderer receives text and already resolved values. Player actions and
@@ -20,6 +23,8 @@ export function CharacterCard({
   inspect,
   sources,
   design,
+  reading,
+  editor,
   nameSection,
 }: Props) {
   const { open, dialog } = useSourceDialog(sources);
@@ -38,120 +43,135 @@ export function CharacterCard({
         onClick: () => open({ kind: "pool", id: pool }),
       };
   }
+  const groups = sections.map(({ section: s, values }, i) => {
+    const key = s.id + ":" + i;
+    const selected = design?.selected === s.id;
+    const kind =
+      "cardSection" +
+      (s.wide ? " spanCard" : "") +
+      (selected ? " selectedSection" : "");
+    if (s.layout === "spotlight") {
+      const v = values[0];
+      const button = action(v);
+      const label = v?.label || "单项特写";
+      const Value = nameSection === s.id ? "h1" : "strong";
+      const value = (
+        <Value className={"spotlightValue" + (v?.empty ? " valueMuted" : "")}>
+          {v?.value ?? "请选择一项内容"}
+        </Value>
+      );
+      return (
+        <article
+          key={key}
+          className={kind + " cardSpotlight"}
+          aria-label={label}
+        >
+          {design && (
+            <button
+              className="sectionPick"
+              aria-label={"编辑分组" + label}
+              onClick={() => design.select(s.id)}
+            >
+              <Pencil size={15} />
+            </button>
+          )}
+          {button ? (
+            <button className="spotlightInspect" {...button}>
+              {value}
+            </button>
+          ) : (
+            value
+          )}
+        </article>
+      );
+    }
+    return (
+      <article key={key} className={kind} aria-label={s.title || "未命名分组"}>
+        <div className="cardSectionTitle">
+          <Layers3 size={17} />
+          <h2>{s.title || "未命名分组"}</h2>
+          {design && (
+            <button
+              className="sectionPick"
+              aria-label={"编辑分组" + s.title}
+              onClick={() => design.select(s.id)}
+            >
+              编辑
+            </button>
+          )}
+        </div>
+        {s.note && <p className="cardNote">{s.note}</p>}
+        {design && !s.note && !values.length && (
+          <small>从数据中添加内容，或写一段说明。</small>
+        )}
+        <div
+          className="cardValues"
+          data-view={s.layout}
+          data-count={values.length}
+        >
+          {values.map((v, n) => {
+            const button = action(v);
+            const body = (
+              <>
+                <span className="valueCaption">{v.label}</span>
+                <strong className={v.empty ? "valueMuted" : undefined}>
+                  {v.value}
+                </strong>
+                {button && <ChevronRight size={15} />}
+                {v.meter && (
+                  <progress
+                    value={Math.max(0, v.meter.remaining)}
+                    max={v.meter.budget || 1}
+                    aria-label={v.label + "剩余点数"}
+                  />
+                )}
+                {v.detail && <small>{v.detail}</small>}
+              </>
+            );
+            return button ? (
+              <button
+                key={v.key + ":" + n}
+                className="characterValue"
+                {...button}
+              >
+                {body}
+              </button>
+            ) : (
+              <div
+                className="characterValue"
+                key={v.key + ":" + n}
+                data-prose={
+                  v.value.includes("\n") || v.value.length > 24
+                    ? true
+                    : undefined
+                }
+              >
+                {body}
+              </div>
+            );
+          })}
+        </div>
+      </article>
+    );
+  });
+  const canvas = sheet.canvas;
   return (
     <div className="characterCard">
       {dialog}
-      <div className="cardSections" data-columns={sheet.columns}>
-        {sections.map(({ section: s, values }, i) => {
-          const key = s.id + ":" + i;
-          const selected = design?.selected === s.id;
-          const kind =
-            "cardSection" +
-            (s.wide ? " spanCard" : "") +
-            (selected ? " selectedSection" : "");
-          if (s.layout === "spotlight") {
-            const v = values[0];
-            const button = action(v);
-            const label = v?.label || "单项特写";
-            const Value = nameSection === s.id ? "h1" : "strong";
-            const value = (
-              <Value
-                className={"spotlightValue" + (v?.empty ? " valueMuted" : "")}
-              >
-                {v?.value ?? "请选择一项内容"}
-              </Value>
-            );
-            return (
-              <article
-                key={key}
-                className={kind + " cardSpotlight"}
-                aria-label={label}
-              >
-                {design && (
-                  <button
-                    className="sectionPick"
-                    aria-label={"编辑分组" + label}
-                    onClick={() => design.select(s.id)}
-                  >
-                    <Pencil size={15} />
-                  </button>
-                )}
-                {button ? (
-                  <button className="spotlightInspect" {...button}>
-                    {value}
-                  </button>
-                ) : (
-                  value
-                )}
-              </article>
-            );
-          }
-          return (
-            <article
-              key={key}
-              className={kind}
-              aria-label={s.title || "未命名分组"}
-            >
-              <div className="cardSectionTitle">
-                <Layers3 size={17} />
-                <h2>{s.title || "未命名分组"}</h2>
-                {design && (
-                  <button
-                    className="sectionPick"
-                    aria-label={"编辑分组" + s.title}
-                    onClick={() => design.select(s.id)}
-                  >
-                    编辑
-                  </button>
-                )}
-              </div>
-              {s.note && <p className="cardNote">{s.note}</p>}
-              {design && !s.note && !values.length && (
-                <small>从数据中添加内容，或写一段说明。</small>
-              )}
-              <div
-                className="cardValues"
-                data-view={s.layout}
-                data-count={values.length}
-              >
-                {values.map((v, n) => {
-                  const button = action(v);
-                  const body = (
-                    <>
-                      <span className="valueCaption">{v.label}</span>
-                      <strong className={v.empty ? "valueMuted" : undefined}>
-                        {v.value}
-                      </strong>
-                      {button && <ChevronRight size={15} />}
-                      {v.meter && (
-                        <progress
-                          value={Math.max(0, v.meter.remaining)}
-                          max={v.meter.budget || 1}
-                          aria-label={v.label + "剩余点数"}
-                        />
-                      )}
-                      {v.detail && <small>{v.detail}</small>}
-                    </>
-                  );
-                  return button ? (
-                    <button
-                      key={v.key + ":" + n}
-                      className="characterValue"
-                      {...button}
-                    >
-                      {body}
-                    </button>
-                  ) : (
-                    <div className="characterValue" key={v.key + ":" + n}>
-                      {body}
-                    </div>
-                  );
-                })}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+      {canvas && (editor || !canvas.flow) ? (
+        <CardArrangement
+          canvas={canvas}
+          columns={sheet.columns}
+          sections={sections}
+          reading={reading}
+          editor={editor}
+          groups={groups}
+        />
+      ) : (
+        <div className="cardSections" data-columns={sheet.columns}>
+          {groups}
+        </div>
+      )}
     </div>
   );
 }

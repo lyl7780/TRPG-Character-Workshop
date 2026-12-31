@@ -43,6 +43,7 @@ import {
   requirementIssues,
 } from "../characterTests";
 import { sheetIssues } from "../characterSheet";
+import { canvasIssue } from "../cardCanvas";
 import { branchIssues, forward } from "../routes";
 import { kind } from "../flowLabels";
 import { checksAllowed } from "../growthChecks";
@@ -769,6 +770,12 @@ export function packProject(p: Project) {
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
+  if (def.model.sheet?.canvas) {
+    if (!supports(def.manifest.specVersion, "0.2.30"))
+      throw Error("成卡自由画布需要规约 0.2.30");
+    const issue = canvasIssue(def.model.sheet);
+    if (issue) throw Error(issue.message);
+  }
   if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
@@ -858,6 +865,12 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
+  if (def.model.sheet?.canvas) {
+    if (!supports(def.manifest.specVersion, "0.2.30"))
+      throw Error("成卡自由画布需要规约 0.2.30");
+    const issue = canvasIssue(def.model.sheet);
+    if (issue) throw Error(issue.message);
+  }
   if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");

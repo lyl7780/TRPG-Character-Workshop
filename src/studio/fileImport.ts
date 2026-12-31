@@ -28,6 +28,14 @@ const groups: Record<string, string> = {
 };
 const labels: Record<string, string> = {
   sheet: "成卡展示",
+  canvas: "自由画布",
+  frames: "图层",
+  x: "横坐标",
+  y: "纵坐标",
+  width: "宽度",
+  height: "高度",
+  rotation: "旋转角度",
+  locked: "锁定",
   manifest: "工程信息",
   id: "标识",
   tables: "规则数据",
@@ -196,6 +204,12 @@ function sourceHelp(pointer: string, isMod: boolean) {
   if (pointer.includes("/deck/"))
     return (
       "请在原工程的「页面布局 → 编辑抽牌」中检查牌堆设置，再" + action + "。"
+    );
+  if (pointer.includes("/sheet/canvas"))
+    return (
+      "请在原工程的「成卡展示 → 编辑自由画布」检查画布尺寸、图层和分组位置，再" +
+      action +
+      "。"
     );
   if (pointer.includes("/sheet/sections/"))
     return "请在原工程的「成卡展示」中核对该分组，再" + action + "。";

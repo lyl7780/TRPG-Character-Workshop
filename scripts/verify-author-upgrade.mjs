@@ -33,9 +33,9 @@ const file = (name) => ({
 });
 // Open the most recent unsupported exercise with the previous build first.
 const nested =
-  previous === "0.3.0-alpha.2" && previewVersion(version).stage === 3;
+  previous === "0.3.0-alpha.2" && previewVersion(version).stage >= 3;
 const bound =
-  previous === "0.3.0-alpha.5" && previewVersion(version).stage === 3;
+  previous === "0.3.0-alpha.5" && previewVersion(version).stage >= 3;
 const folder = bound
   ? "11 同一流程分开填写/"
   : nested
@@ -44,7 +44,7 @@ const folder = bound
 const exercises =
   bound ||
   nested ||
-  (previous === "0.3.0-alpha.1" && previewVersion(version).stage === 3)
+  (previous === "0.3.0-alpha.1" && previewVersion(version).stage >= 3)
     ? unzipSync(
         readFileSync("output/studio/Studio-机制复测-" + version + ".zip"),
       )
@@ -174,7 +174,7 @@ try {
   await serve(previous);
   const finalSource = "最终值/改用最终值.trpgproject";
   const checkForward =
-    previewVersion(previous).stage === 2 && previewVersion(version).stage === 3;
+    previewVersion(previous).stage === 2 && previewVersion(version).stage >= 3;
   const chooseEnhanced = () =>
     p.getByLabel("选择工程或 MOD").setInputFiles({
       ...file(finalSource),
@@ -211,7 +211,98 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
-  if (previous === "0.3.0-alpha.12" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.13" && previewVersion(version).stage >= 4) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/雾港航海证-" + version + ".zip"),
+    );
+    const send = async (label, key) => {
+      assert.ok(files[key], key);
+      await p
+        .getByLabel(label)
+        .setInputFiles({
+          name: key.split("/").at(-1),
+          mimeType: "application/zip",
+          buffer: Buffer.from(files[key]),
+        });
+    };
+    const openCard = async () => {
+      await expect(p.locator(".projectOpen")).toHaveCount(2);
+      await p.locator(".projectOpen").filter({ hasText: "雾港航海证" }).click();
+      await p
+        .locator(".studioRail")
+        .getByRole("button", { name: "成卡展示", exact: true })
+        .click();
+    };
+    const replay = async () => {
+      await expect(rows).toHaveCount(3);
+      await click("全部复测");
+      await expect(p.locator(".caseCounts")).toContainText("一致 3");
+      return exportCases();
+    };
+    const refuse = async () => {
+      await send("选择工程或 MOD", "02-自由画布/工程.trpgproject");
+      await expect(p.locator(".importNotice")).toContainText(
+        /规约版本.*本版最高支持 0\.2\.29/,
+      );
+      await expect(button("导入修复副本")).toHaveCount(0);
+    };
+    await refuse();
+    await p.reload();
+    await send("选择工程或 MOD", "01-自动分栏/工程.trpgproject");
+    const old = await project();
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await send("选择案例文件", "01-自动分栏/三条路线.trpgtests");
+    const cases = await replay();
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await serve(version);
+    await openCard();
+    await click("自由画布", "取消排版");
+    assert.deepEqual(await project(), old);
+    await click("自由画布");
+    const left = p.getByRole("spinbutton", { name: "横坐标" });
+    await left.fill("25");
+    await left.press("Enter");
+    await click("移到最上层", "应用画布");
+    await expect(p.locator(".saveState")).toHaveText("已保存");
+    const edited = await project();
+    const def = edited["project.json"].def;
+    assert.equal(def.manifest.specVersion, "0.2.30");
+    assert.deepEqual(
+      def.model.sheet.sections,
+      old["project.json"].def.model.sheet.sections,
+    );
+    assert.equal(def.model.sheet.canvas.frames.at(-1).x, 25);
+    await click("试跑", "试跑案例");
+    assert.deepEqual(await replay(), cases);
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await serve(version);
+    await openCard();
+    assert.deepEqual(await project(), edited);
+    await click("返回工程列表");
+    await serve(previous);
+    await refuse();
+    await expect(p.locator(".projectOpen")).toHaveCount(2);
+    await p
+      .locator(".projectOpen")
+      .filter({ hasNotText: "雾港航海证" })
+      .click();
+    assert.deepEqual(await project(), original);
+    await click("返回工程列表");
+    await serve(version);
+    await openCard();
+    assert.deepEqual(await project(), edited);
+    await click("编辑自由画布");
+    await expect(left).toHaveValue("25");
+    await click("取消排版");
+    assert.deepEqual(errors, []);
+    console.log(
+      channel,
+      "M3 拒绝不兼容的自由画布，M4 取消时保留旧工程，应用后层级、坐标和三条路线通过升级与回读。",
+    );
+  }
+  if (previous === "0.3.0-alpha.12" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/星台校勘-" + version + ".zip"),
@@ -275,7 +366,7 @@ try {
       "旧工程打开蓝图摘要不变。修改上限，回旧版核对公式及工程内容，八条案例一致。",
     );
   }
-  if (previous === "0.3.0-alpha.11" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.11" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/五类机制复测-" + version + ".zip"),
@@ -332,7 +423,7 @@ try {
       "上一版能读原工程，拒绝含拦截检查的新案例。升级后工程保持不变，三条路线复测与回读通过。",
     );
   }
-  if (previous === "0.3.0-alpha.10" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.10" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/雾海来信-" + version + ".zip"),
@@ -419,7 +510,7 @@ try {
       "旧版保留原工程并拒绝新随机表和角色档。新版八条路线一致，恢复到手填步骤后成卡保留原路径。",
     );
   }
-  if (previous === "0.3.0-alpha.9" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.9" && previewVersion(version).stage >= 3) {
     await back();
     const source = unzipSync(
       readFileSync("output/studio/资料查阅对照-" + version + ".zip"),
@@ -537,7 +628,7 @@ try {
       "旧版保留角色、可追加战役，新版保留阅读笔记并按目录版本分开显示",
     );
   }
-  if (previous === "0.3.0-alpha.8" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.8" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/战役场次对照-" + version + ".zip"),
@@ -637,7 +728,7 @@ try {
       "旧版读回原角色，新版保留战役成员和本机日志、追加场次并按首场额度成长为 V2",
     );
   }
-  if (previous === "0.3.0-alpha.7" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.7" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/成长检定对照-" + version + ".zip"),
@@ -723,7 +814,7 @@ try {
     assert.deepEqual(errors, []);
     console.log("旧版拒绝未知检定规约与待用骰面，新版复测和正式恢复沿用原值");
   }
-  if (previous === "0.3.0-alpha.6" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.6" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/扩展组合对照-" + version + ".zip"),
@@ -821,7 +912,7 @@ try {
       "旧版拒绝 0.2.26 工程和 0.5.0 角色档并保留原案例。新版 4 条原版路线、组合完整备份、升级后的来源和冲突选择全部一致",
     );
   }
-  if (previous === "0.3.0-alpha.4" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.4" && previewVersion(version).stage >= 3) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/角色成长对照-" + version + ".zip"),
@@ -949,7 +1040,7 @@ try {
       "旧版拒绝未知成长规约和角色档，新版试算补分后原案例一致，迁移与成长副本跨版本回读通过",
     );
   }
-  if (previous === "0.3.0-alpha.3" && previewVersion(version).stage === 3) {
+  if (previous === "0.3.0-alpha.3" && previewVersion(version).stage >= 3) {
     // Write the source character with the preceding player, without
     // importing any character data or opening the user's real origin.
     await back();

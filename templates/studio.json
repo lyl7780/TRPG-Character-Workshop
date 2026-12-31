@@ -5312,5 +5312,330 @@
         }
       ]
     }
+  },
+  "portCanvas": {
+    "name": "成卡自由画布",
+    "description": "在雾港绘制一张自己的航海证。姓名、职务、行装、研习点和手记是可移动的图层。用领航员和记录员比较成卡后的排版。",
+    "nameField": "name",
+    "subtitleField": "role",
+    "fields": [
+      {
+        "id": "name",
+        "label": "角色名",
+        "type": "text",
+        "required": true,
+        "limit": 50
+      },
+      {
+        "id": "role",
+        "label": "船上职务",
+        "type": "choice",
+        "table": "posts",
+        "required": true
+      },
+      {
+        "id": "item",
+        "label": "随身物品",
+        "type": "text",
+        "limit": 200,
+        "required": false
+      },
+      {
+        "id": "code",
+        "label": "联络灯号",
+        "type": "text",
+        "limit": 35,
+        "required": false
+      },
+      {
+        "id": "morale",
+        "label": "士气骰点",
+        "type": "roll",
+        "required": true
+      },
+      {
+        "id": "notes",
+        "label": "航行笔记",
+        "type": "text",
+        "limit": 500,
+        "required": false
+      }
+    ],
+    "tables": [
+      {
+        "id": "posts",
+        "name": "船上职务",
+        "kind": "records",
+        "columns": [],
+        "rows": [
+          {
+            "id": "pilot",
+            "name": "领航员",
+            "description": "观察潮汐，带领船只通过暗礁。辨向至少为 3。"
+          },
+          {
+            "id": "keeper",
+            "name": "记录员",
+            "description": "记录沿途的岛屿和遇到的人。"
+          }
+        ]
+      },
+      {
+        "id": "skills",
+        "name": "航行本领",
+        "kind": "numbers",
+        "columns": [],
+        "rows": [
+          {
+            "id": "navigate",
+            "name": "辨向",
+            "base": 1,
+            "description": "借助星位判断方向。"
+          },
+          {
+            "id": "repair",
+            "name": "修补",
+            "base": 0,
+            "description": "修补船帆与索具。"
+          },
+          {
+            "id": "listen",
+            "name": "聆听",
+            "base": 1,
+            "description": "分辨风浪中的响动。"
+          }
+        ]
+      }
+    ],
+    "rules": {
+      "rolls": [
+        {
+          "id": "wind",
+          "target": "morale",
+          "expression": "1d6",
+          "rerolls": 1,
+          "keep": "highest"
+        }
+      ],
+      "pools": [
+        {
+          "id": "learning",
+          "table": "skills",
+          "label": "研习点",
+          "budget": 4,
+          "spendAll": true
+        }
+      ],
+      "effects": [],
+      "validation": {
+        "id": "required",
+        "checks": [
+          {
+            "id": "pilotCheck",
+            "when": {
+              "type": "option",
+              "source": "role",
+              "table": "posts",
+              "row": "pilot",
+              "expected": true
+            },
+            "test": {
+              "type": "record",
+              "source": "navigate",
+              "op": "gte",
+              "value": 3
+            },
+            "message": "领航员的辨向至少需要 3 点。请调整研习点或更换职务。"
+          }
+        ]
+      }
+    },
+    "pages": [
+      {
+        "id": "sign",
+        "title": "登船登记",
+        "components": [
+          {
+            "type": "input",
+            "bind": "name"
+          },
+          {
+            "type": "choice",
+            "bind": "role"
+          },
+          {
+            "type": "input",
+            "bind": "item"
+          },
+          {
+            "type": "input",
+            "bind": "code"
+          },
+          {
+            "type": "roll",
+            "bind": "morale"
+          }
+        ]
+      },
+      {
+        "id": "learn",
+        "title": "航行训练",
+        "components": [
+          {
+            "type": "pool",
+            "bind": "learning"
+          },
+          {
+            "type": "input",
+            "bind": "notes"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "title": "核对行装",
+        "components": [
+          {
+            "type": "summary"
+          }
+        ]
+      }
+    ],
+    "sheet": {
+      "columns": 2,
+      "sections": [
+        {
+          "id": "heading",
+          "layout": "spotlight",
+          "items": [
+            {
+              "kind": "field",
+              "source": "name"
+            }
+          ]
+        },
+        {
+          "id": "duty",
+          "layout": "spotlight",
+          "items": [
+            {
+              "kind": "field",
+              "source": "role"
+            }
+          ]
+        },
+        {
+          "id": "cargo",
+          "title": "随身行装",
+          "layout": "list",
+          "note": "通过雾区前，在船尾挂好识别灯。",
+          "items": [
+            {
+              "kind": "field",
+              "source": "item"
+            },
+            {
+              "kind": "field",
+              "source": "code"
+            }
+          ]
+        },
+        {
+          "id": "skills",
+          "title": "航行本领",
+          "layout": "tiles",
+          "items": [
+            {
+              "kind": "table",
+              "source": "skills"
+            }
+          ]
+        },
+        {
+          "id": "history",
+          "title": "登船记录",
+          "layout": "list",
+          "items": [
+            {
+              "kind": "field",
+              "source": "morale",
+              "label": "出发士气"
+            },
+            {
+              "kind": "pool",
+              "source": "learning"
+            }
+          ]
+        },
+        {
+          "id": "guide",
+          "title": "领航手记",
+          "layout": "list",
+          "when": {
+            "type": "option",
+            "source": "role",
+            "table": "posts",
+            "row": "pilot",
+            "expected": true
+          },
+          "note": "辨认潮线，核对暗礁位置。回航时以北方的白塔为标。",
+          "hideEmpty": true,
+          "items": [
+            {
+              "kind": "field",
+              "source": "notes"
+            }
+          ]
+        }
+      ],
+      "canvas": {
+        "width": 896,
+        "height": 624,
+        "frames": [
+          {
+            "section": "cargo",
+            "x": 16,
+            "y": 144,
+            "width": 312,
+            "height": 244
+          },
+          {
+            "section": "skills",
+            "x": 344,
+            "y": 144,
+            "width": 536,
+            "height": 184
+          },
+          {
+            "section": "history",
+            "x": 16,
+            "y": 404,
+            "width": 312,
+            "height": 204
+          },
+          {
+            "section": "guide",
+            "x": 344,
+            "y": 344,
+            "width": 536,
+            "height": 264
+          },
+          {
+            "section": "duty",
+            "x": 552,
+            "y": 16,
+            "width": 328,
+            "height": 112
+          },
+          {
+            "section": "heading",
+            "x": 16,
+            "y": 16,
+            "width": 520,
+            "height": 112
+          }
+        ]
+      }
+    }
   }
 }

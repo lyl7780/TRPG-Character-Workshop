@@ -5,6 +5,7 @@ import type {
   Definition,
 } from "./contracts";
 import type { Draft } from "./engine";
+import { canvasIssue } from "./cardCanvas";
 import { matchesTest, testProblem } from "./characterTests";
 import { optionsFor, selectedIds } from "./data";
 import { visibleChoices } from "./choiceGroups";
@@ -93,6 +94,8 @@ export function sectionName(s: CardSection, idx: SourceIndex) {
 export function sheetIssues(d: Definition) {
   const sheet = d.model.sheet;
   if (!sheet) return [];
+  const canvasProblem = canvasIssue(sheet);
+  if (canvasProblem) return [canvasProblem];
   const idx = cardSources(d),
     ids = new Set<string>();
   let total = 0;

@@ -9,8 +9,10 @@ import { trialFiles, trialServer } from "../scripts/author-preview.mjs";
 import { previewVersion, releaseBase } from "../scripts/versions.mjs";
 
 const version = "0.2.0-alpha.31";
-test("M3 kits use distinct origins without changing existing M2 kits", () => {
+test("M4 kits use distinct origins without changing existing M2 and M3 kits", () => {
   assert.equal(previewVersion(version).port, 17331);
+  assert.equal(previewVersion("0.4.0-alpha.1").port, 37301);
+  assert.equal(releaseBase("0.4.0-alpha.1"), "TCW-M4-0.4.0-alpha.1");
   assert.equal(previewVersion("0.3.0-alpha.31").port, 27331);
   assert.equal(releaseBase(version), "TCW-M2-" + version);
   assert.equal(releaseBase("0.3.0-alpha.1"), "TCW-M3-0.3.0-alpha.1");

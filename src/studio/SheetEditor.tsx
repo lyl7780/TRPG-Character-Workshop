@@ -42,6 +42,8 @@ import { CharacterCondition } from "./CharacterCondition";
 import { CardEntries } from "./CardEntries";
 import { previewDraft, type Sample } from "./trial";
 import "./sheetEditor.css";
+import { CanvasEditor } from "./CanvasEditor";
+import { syncCanvas } from "./canvasDesign";
 
 type Props = {
   p: Project;
@@ -66,6 +68,9 @@ export function SheetEditor({
   const [current, select] = useState(initial);
   const [phone, narrow] = useState(false);
   const [preview, showPreview] = useState(false);
+  const [arranging, arrange] = useState<CardLayout>();
+  const canvas = sheet?.canvas;
+  const free = !!canvas && !canvas.flow;
   const [picking, chooseSource] = useState<"split" | "single">();
   const [demo, placeholder] = useState(false);
   const [dragged, drag] = useState<number>();
@@ -124,7 +129,10 @@ export function SheetEditor({
     select(next?.sections[0].id);
   }
   function patch(fn: (sheet: CardLayout) => void) {
-    change(({ def }) => fn(def.model.sheet!));
+    change(({ def }) => {
+      fn(def.model.sheet!);
+      syncCanvas(def.model.sheet!);
+    });
   }
   function update(fn: (value: CardSection) => void) {
     patch((layout) => fn(layout.sections[position]));
@@ -181,9 +189,33 @@ export function SheetEditor({
   }
   return (
     <div className="cardBuilder">
+      {arranging && (
+        <CanvasEditor
+          def={d}
+          sheet={arranging}
+          live={live ? parts : undefined}
+          selected={section?.id}
+          finish={(board, id, edit) => {
+            if (board && JSON.stringify(board) !== JSON.stringify(canvas))
+              change(({ def }) => {
+                if (!def.model.sheet)
+                  def.model.sheet = structuredClone(arranging);
+                def.model.sheet.canvas = board;
+                requireSpec(def, "0.2.30");
+              });
+            arrange(undefined);
+            if (id) {
+              if (edit) pick(id);
+              else select(id);
+            }
+          }}
+        />
+      )}
       <div className="cardBuilderTitle row">
         <h2>成卡展示</h2>
-        <span className="tag">{sheet ? "自定义角色卡" : "通用总览"}</span>
+        <span className="tag">
+          {free ? "自由排版" : sheet ? "自定义角色卡" : "通用总览"}
+        </span>
         <span className="space" />
         <button onClick={info} title="在工程信息中设置角色名与副标题">
           名称与副标题
@@ -216,8 +248,37 @@ export function SheetEditor({
           {sheet && section ? (
             <>
               <div className="sheetBlock">
+                <div className="ceLaunch">
+                  <button className="primary" onClick={() => arrange(sheet)}>
+                    <PanelsTopLeft />
+                    {canvas ? "编辑自由画布" : "自由画布"}
+                  </button>
+                  {canvas && (
+                    <button
+                      onClick={() =>
+                        patch((s) => {
+                          if (free) s.canvas!.flow = true;
+                          else delete s.canvas!.flow;
+                        })
+                      }
+                    >
+                      {free ? "改用自动分栏" : "启用自由画布"}
+                    </button>
+                  )}
+                </div>
+                <small>
+                  {free
+                    ? "当前画布 " +
+                      canvas!.width +
+                      " × " +
+                      canvas!.height +
+                      "。下方设置决定窄屏和顺序阅读时的排列。"
+                    : canvas
+                      ? "自由画布已保留，可随时启用。"
+                      : "拖动分组、调整尺寸与图层。应用后使用规约 0.2.30。"}
+                </small>
                 <div className="row">
-                  <b>布局</b>
+                  <b>{free ? "顺序阅读" : "布局"}</b>
                   <span className="space" />
                   <div
                     className="sheetSwitch"
@@ -515,7 +576,7 @@ export function SheetEditor({
               </div>
               <h3>设计保存后的角色卡</h3>
               <p>
-                当前使用通用总览。可以按数据类型或车卡页面生成分组，也可以从空白布局开始。
+                当前使用通用总览。可以按数据类型或车卡页面生成分组，也可以从空白布局或自由画布开始。
               </p>
               <button
                 className="primary"
@@ -543,6 +604,13 @@ export function SheetEditor({
                 <Plus />
                 从空白布局开始
               </button>
+              <button onClick={() => arrange(sheetFromPages(d))}>
+                <PanelsTopLeft />
+                从自由画布开始
+              </button>
+              <small>
+                画布先按页面放入已有内容，可移动和调整大小。应用前可取消，原展示不变。
+              </small>
               {!hasData && (
                 <small>
                   先在页面布局添加字段，或在规则数据新建数值表，就能自动生成。

@@ -240,6 +240,26 @@
   right: 5px;
   top: 17px;
 }
+/* Let a narrative answer use the full line. Short figures still align
+   across rows, regardless of whether the page uses a free canvas. */
+.cardValues[data-view] .characterValue[data-prose] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  grid-column: 1/-1;
+  text-align: start;
+}
+.cardValues[data-view] .characterValue[data-prose] .valueCaption {
+  padding: 0;
+}
+.cardValues[data-view] .characterValue[data-prose] strong {
+  text-align: start;
+  font-size: 15px;
+  line-height: 1.75;
+  font-weight: 400;
+  color: #e5edf7;
+}
 .cardValues button.characterValue:is(:hover, :focus-visible) {
   background: #233349;
   border-color: #647c98;

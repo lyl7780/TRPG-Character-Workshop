@@ -1,0 +1,101 @@
+import { createServer } from "vite";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { zipSync, unzipSync, strToU8 } from "fflate";
+const { version } = JSON.parse(fs.readFileSync("package.json", "utf8"));
+const server = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+  logLevel: "warn",
+});
+try {
+  const load = (file) => server.ssrLoadModule("/" + file);
+  const { harbourRoutes } = await load("examples/cases/canvas.ts");
+  const { packCases, unpackCases } = await load("src/studio/caseArchive.ts");
+  const { playSuite, mergeCases, classify } = await load(
+    "src/studio/trialCases.ts",
+  );
+  const { compile, packProject, unpackProject } = await load(
+    "src/studio/project.ts",
+  );
+  const { loadMod } = await load("src/loader.ts");
+  const { packCharacter, unpackCharacter, verifyBackup } =
+    await load("src/backup.ts");
+  const { visibleSections } = await load("src/characterSheet.ts");
+  const files = {
+    "先读我.txt": strToU8(
+      "\ufeff" +
+        [
+          "雾港航海证 · 成卡自由画布",
+          "1. 解压。两份工程使用相同规则，01 是之前的自动分栏，02 使用自由画布。",
+          "2. 先把 01 目录的工程导入 Studio。在「成卡展示」点「自由画布」。选中角色名，调整坐标、宽高或拖动右下角。取消时不修改原工程。",
+          "3. 再导入 02 的工程。点「编辑自由画布」。勾选两个图层一起移动，试着对齐、调整层级和锁定。应用后可从工程撤销。",
+          "4. 在「试跑 → 试跑案例」导入同目录的三条路线，全部复测应一致。",
+          "5. 在角色库分别导入 02 目录中的角色备份。栖遥显示领航手记，何砚不显示。黎照的长篇手记可以滚动，在顺序阅读中可见全文。",
+          "6. 窄屏默认顺序阅读。打开大图，查找「回到雾港」应能定位到最后一段。清空查找可回到原排版。",
+          "旧版需要使用 01 的文件。两版都包含独立的原创工程、MOD、三条试跑案例和三份角色备份。请勿用练习档覆盖自己的工程。",
+        ].join("\r\n"),
+    ),
+  };
+  const examples = await Promise.all([
+    harbourRoutes(false),
+    harbourRoutes(true),
+  ]);
+  const dirs = ["01-自动分栏/", "02-自由画布/"];
+  for (const [i, s] of examples.entries()) {
+    const prefix = dirs[i];
+    files[prefix + "工程.trpgproject"] = packProject(s.project);
+    files[prefix + "雾港航海证.trpgmod"] = s.bytes;
+    files[prefix + "三条路线.trpgtests"] = packCases(
+      s.voyages.map((v) => v.example),
+      s.mod.lock.id,
+    );
+    for (const v of s.voyages)
+      files[prefix + v.name + ".trpgchar"] = packCharacter(
+        v.t.draft,
+        true,
+        s.bytes,
+      );
+  }
+  const bundle = zipSync(files, { level: 6, mtime: new Date(2026, 0, 1) });
+  const saved = unzipSync(bundle);
+  for (const [i, prefix] of dirs.entries()) {
+    const p = unpackProject(saved[prefix + "工程.trpgproject"]);
+    const bytes = saved[prefix + "雾港航海证.trpgmod"];
+    const mod = await loadMod(bytes);
+    assert.deepEqual((await compile(p)).mod.lock, mod.lock);
+    for (const dir of dirs) {
+      const cases = mergeCases(
+        [],
+        unpackCases(saved[dir + "三条路线.trpgtests"], mod.lock.id),
+      ).items;
+      const result = [];
+      await playSuite(mod, cases, new AbortController().signal, (_, r) =>
+        result.push(classify(r)),
+      );
+      assert.deepEqual(result, Array(3).fill("一致"));
+    }
+    for (const v of examples[i].voyages) {
+      const record = unpackCharacter(saved[prefix + v.name + ".trpgchar"]);
+      await verifyBackup(record, bytes);
+      const parts = visibleSections(mod, mod.model.sheet, record.draft);
+      assert.deepEqual(parts, v.parts);
+      assert.deepEqual(
+        parts,
+        examples[1 - i].voyages.find((x) => x.name === v.name).parts,
+      );
+    }
+    console.log(
+      prefix,
+      mod.manifest.specVersion,
+      "工程、MOD、3 份角色档，原路线与另一版各 3 条一致。",
+    );
+  }
+  fs.mkdirSync("output/studio", { recursive: true });
+  const file = "output/studio/雾港航海证-" + version + ".zip";
+  fs.writeFileSync(file, bundle);
+  console.log(file, bundle.length, "bytes");
+} finally {
+  await server.close();
+}

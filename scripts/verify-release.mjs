@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { releaseBase } from "./versions.mjs";
+import { previewVersion, releaseBase } from "./versions.mjs";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -65,7 +65,7 @@ function extract(platform, folder) {
   record(file + " SHA256 " + hash(zip));
   return dir;
 }
-const win = extract("windows-x64", "工坊 M3");
+const win = extract("windows-x64", "工坊 M" + previewVersion(version).stage);
 const site = extract("static", "web");
 const exe = join(win, "车卡工坊.exe");
 const nginx = resolve(

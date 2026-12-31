@@ -356,4 +356,31 @@ export async function checkCharacterCard(p) {
     p.getByRole("button", { name: "节点 出发准备", exact: true }),
   ).toBeVisible();
   await press("返回工程列表");
+  await press("从模板新建");
+  await press("选择通用 · 成卡自由画布");
+  await press("用此模板创建");
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "成卡展示", exact: true })
+    .click();
+  await press("编辑自由画布");
+  const modal = p.getByRole("dialog", { name: "成卡自由画布" });
+  await expect(modal.locator(".ceLayer")).toHaveCount(6);
+  await modal
+    .getByRole("button", { name: "移动分组角色名" })
+    .press("Shift+ArrowRight");
+  await expect(modal.getByLabel("横坐标", { exact: true })).toHaveValue("26");
+  await press("应用画布");
+  await press("放大预览");
+  const view = p.getByRole("dialog", { name: "成卡大图预览" });
+  await view.getByRole("button", { name: "自由画布", exact: true }).click();
+  await expect(view.locator('[data-frame="heading"]')).toHaveCSS(
+    "left",
+    "26px",
+  );
+  await press("模拟手机宽度");
+  await expect(view.locator(".cardSection")).toHaveCount(6);
+  await expect(view.locator(".ccFrame")).toHaveCount(0);
+  await press("关闭大图");
+  await press("返回工程列表");
 }

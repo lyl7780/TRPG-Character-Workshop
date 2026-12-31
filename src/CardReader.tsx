@@ -18,7 +18,10 @@ import { CharacterCard } from "./CharacterCard";
 import type { VisibleSection } from "./characterSheet";
 import "./cardReader.css";
 
-type Props = Omit<ComponentProps<typeof CharacterCard>, "design"> & {
+type Props = Omit<
+  ComponentProps<typeof CharacterCard>,
+  "design" | "reading" | "editor"
+> & {
   preview?: boolean;
   growth?: boolean;
   phone?: boolean;
@@ -27,6 +30,38 @@ type Props = Omit<ComponentProps<typeof CharacterCard>, "design"> & {
 };
 const normalize = (s: string) => s.normalize("NFKC").toLowerCase();
 
+// A note can exceed the entire viewport. Scroll to the text the player
+// asked for, keeping React's rendered nodes intact and selecting no text.
+function textHit(el: HTMLElement, query: string) {
+  const term = normalize(query.trim()).split(/\s+/).at(-1);
+  if (!term) return;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text;
+    const value = normalize(text.data);
+    const offset = value.indexOf(term);
+    if (offset < 0) continue;
+    let start = offset,
+      end = start + term.length;
+    if (value.length !== text.length) {
+      const positions: number[] = [];
+      let i = 0;
+      for (const c of text.data) {
+        for (let n = 0; n < normalize(c).length; n++) positions.push(i);
+        i += c.length;
+      }
+      positions.push(i);
+      if (positions.length !== value.length + 1) continue;
+      while (end < value.length && positions[end] === positions[end - 1]) end++;
+      start = positions[start];
+      end = positions[end];
+    }
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    if (range.getClientRects().length) return range;
+  }
+}
 // Search within the visible card. Never look up hidden fields from the source
 // model, including the hidden title and caption of a spotlight.
 function readIndex(sections: VisibleSection[]) {
@@ -117,19 +152,35 @@ function Reader({
   const indexInSection = active?.item;
   useEffect(() => {
     modal.current?.showModal();
-    const panel = body.current?.querySelector<HTMLElement>(".cardSections");
+    const panel = body.current?.querySelector<HTMLElement>(".characterCard");
     if (!panel) return;
-    const watch = new ResizeObserver(([entry]) => {
+    const update = () => {
+      const groups = panel.querySelector<HTMLElement>(".cardSections");
+      if (!groups) return;
       const cols =
-        getComputedStyle(panel).gridTemplateColumns.split(" ").length;
+        getComputedStyle(groups).gridTemplateColumns.split(" ").length;
       resize(
-        Math.round(entry.contentRect.width) +
+        Math.round(panel.getBoundingClientRect().width) +
           " px · " +
-          (cols === 2 ? "双栏" : "单栏"),
+          (groups.dataset.paper === "true"
+            ? "自由画布"
+            : cols === 2
+              ? "双栏"
+              : "单栏"),
       );
-    });
+    };
+    const watch = new ResizeObserver(update);
+    const changes = new MutationObserver(update);
     watch.observe(panel);
-    return () => watch.disconnect();
+    changes.observe(panel, {
+      attributes: true,
+      attributeFilter: ["data-paper"],
+      subtree: true,
+    });
+    return () => {
+      watch.disconnect();
+      changes.disconnect();
+    };
   }, []);
   useEffect(() => {
     const area = body.current;
@@ -146,15 +197,34 @@ function Reader({
           ];
     if (!target) return;
     target.classList.add("readerMatch");
-    const box = area.getBoundingClientRect(),
-      rect = target.getBoundingClientRect();
-    const margin =
-      indexInSection === undefined
-        ? 16
-        : Math.max(16, (area.clientHeight - rect.height) / 2);
-    area.scrollTop += rect.top - box.top - margin;
-    return () => target.classList.remove("readerMatch");
-  }, [section, indexInSection, compact, size]);
+    const range = textHit(target, query);
+    const highlight =
+      range && typeof Highlight === "function" && CSS.highlights
+        ? new Highlight(range)
+        : undefined;
+    if (highlight) CSS.highlights.set("tcw-card-hit", highlight);
+    const reveal = () => {
+      const box = area.getBoundingClientRect(),
+        rect = range?.getBoundingClientRect() ?? target.getBoundingClientRect();
+      const margin =
+        !range && indexInSection === undefined
+          ? 16
+          : Math.max(16, (area.clientHeight - rect.height) / 2);
+      area.scrollTop += rect.top - box.top - margin;
+    };
+    reveal();
+    // A shorter window or an on-screen keyboard can obscure a match even
+    // when neither the card width nor its column count has changed.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(area);
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      if (highlight && CSS.highlights.get("tcw-card-hit") === highlight)
+        CSS.highlights.delete("tcw-card-hit");
+      target.classList.remove("readerMatch");
+    };
+  }, [section, indexInSection, compact, size, query]);
   function step(by: number) {
     if (hits.length) at((position + by + hits.length) % hits.length);
   }
@@ -264,6 +334,7 @@ function Reader({
       <div className="readerBody" ref={body} tabIndex={0}>
         <div className="readerFrame" data-phone={compact}>
           <CharacterCard
+            reading={section !== undefined}
             sheet={sheet}
             sections={sections}
             nameSection={nameSection}

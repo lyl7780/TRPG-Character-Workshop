@@ -112,7 +112,6 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   });
   d.flows.nodes.push({ id: "finish", type: "end", result: "created" });
   if ("flows" in item) d.flows = parse("flows", item.name, item.flows);
-  if (!cardFeaturesAllowed(d)) d.manifest.specVersion = minimumCardSpec(d);
   if (!groupsAllowed(d)) d.manifest.specVersion = "0.2.11";
   if (!exclusionsAllowed(d)) d.manifest.specVersion = "0.2.12";
   if (!prerequisitesAllowed(d)) d.manifest.specVersion = "0.2.13";
@@ -125,6 +124,7 @@ export function starterProject(definition: (typeof starters)[number]): Project {
   if (d.rules.growth?.targets.some((t) => t.check))
     d.manifest.specVersion = "0.2.27";
   if (!generatorsAllowed(d)) d.manifest.specVersion = "0.2.29";
+  if (!cardFeaturesAllowed(d)) d.manifest.specVersion = minimumCardSpec(d);
   p.layout = arrange(d);
   return p;
 }

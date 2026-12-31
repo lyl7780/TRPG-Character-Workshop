@@ -118,6 +118,7 @@ export const specVersions = [
   "0.2.27",
   "0.2.28",
   "0.2.29",
+  "0.2.30",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -182,7 +183,34 @@ const sheetEntry = T.Union([
   obj({ kind: T.Literal("table"), source: id, signed: flag }),
   obj({ kind: T.Literal("pool"), source: id, label: T.Optional(caption) }),
 ]);
+export const canvasBounds = {
+  width: { minimum: 480, maximum: 1920 },
+  height: { minimum: 240, maximum: 65536 },
+  frameWidth: { minimum: 160, maximum: 1920 },
+  frameHeight: { minimum: 72, maximum: 4096 },
+} as const;
+const canvas = obj({
+  width: T.Integer(canvasBounds.width),
+  height: T.Integer(canvasBounds.height),
+  // Back to front. The order of sheet.sections remains the reading order.
+  frames: list(
+    obj({
+      section: id,
+      x: T.Integer({ minimum: 0, maximum: canvasBounds.width.maximum }),
+      y: T.Integer({ minimum: 0, maximum: canvasBounds.height.maximum }),
+      width: T.Integer(canvasBounds.frameWidth),
+      height: T.Integer(canvasBounds.frameHeight),
+      rotation: T.Optional(T.Integer({ minimum: -180, maximum: 180 })),
+      locked: flag,
+    }),
+    32,
+  ),
+  flow: flag,
+});
+export type CardCanvas = Static<typeof canvas>;
+export type CardFrame = CardCanvas["frames"][number];
 const sheet = obj({
+  canvas: T.Optional(canvas),
   columns: T.Union([T.Literal(1), T.Literal(2)]),
   sections: T.Array(
     obj({

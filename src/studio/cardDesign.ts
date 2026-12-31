@@ -15,6 +15,7 @@ import {
   type SourceIndex,
 } from "../characterSheet";
 import { requireSpec } from "./project";
+import { syncCanvas } from "./canvasDesign";
 
 export function blankSection(id: string): CardSection {
   return { id, title: "新分组", layout: "list", items: [] };
@@ -62,6 +63,7 @@ export function setSpotlight(
       ...(group.when ? { when: structuredClone(group.when) } : {}),
       ...(group.hideEmpty ? { hideEmpty: true } : {}),
     });
+    syncCanvas(d.model.sheet!);
     return id;
   }
   if (!group.items.length && group.layout !== "spotlight") group.wide = true;
