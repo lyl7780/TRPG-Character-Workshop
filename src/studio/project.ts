@@ -44,6 +44,7 @@ import {
 } from "../characterTests";
 import { sheetIssues } from "../characterSheet";
 import { canvasIssue } from "../cardCanvas";
+import { hasCardStyles, styleIssue } from "../cardStyles";
 import { branchIssues, forward } from "../routes";
 import { kind } from "../flowLabels";
 import { checksAllowed } from "../growthChecks";
@@ -770,6 +771,12 @@ export function packProject(p: Project) {
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
+  if (def.model.sheet && hasCardStyles(def.model.sheet)) {
+    if (!supports(def.manifest.specVersion, "0.2.31"))
+      throw Error("成卡样式模板需要规约 0.2.31");
+    const problem = styleIssue(def.model.sheet);
+    if (problem) throw Error(problem.message);
+  }
   if (def.model.sheet?.canvas) {
     if (!supports(def.manifest.specVersion, "0.2.30"))
       throw Error("成卡自由画布需要规约 0.2.30");
@@ -865,6 +872,12 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
+  if (def.model.sheet && hasCardStyles(def.model.sheet)) {
+    if (!supports(def.manifest.specVersion, "0.2.31"))
+      throw Error("成卡样式模板需要规约 0.2.31");
+    const problem = styleIssue(def.model.sheet);
+    if (problem) throw Error(problem.message);
+  }
   if (def.model.sheet?.canvas) {
     if (!supports(def.manifest.specVersion, "0.2.30"))
       throw Error("成卡自由画布需要规约 0.2.30");

@@ -10,6 +10,7 @@ import {
   Smartphone,
   Columns2,
   PanelTop,
+  Palette,
   Layers3,
   Undo2,
   PanelsTopLeft,
@@ -42,6 +43,7 @@ import { CharacterCondition } from "./CharacterCondition";
 import { CardEntries } from "./CardEntries";
 import { previewDraft, type Sample } from "./trial";
 import "./sheetEditor.css";
+import { StyleEditor } from "./StyleEditor";
 import { CanvasEditor } from "./CanvasEditor";
 import { syncCanvas } from "./canvasDesign";
 
@@ -69,6 +71,7 @@ export function SheetEditor({
   const [phone, narrow] = useState(false);
   const [preview, showPreview] = useState(false);
   const [arranging, arrange] = useState<CardLayout>();
+  const [styling, openStyle] = useState(false);
   const canvas = sheet?.canvas;
   const free = !!canvas && !canvas.flow;
   const [picking, chooseSource] = useState<"split" | "single">();
@@ -189,6 +192,23 @@ export function SheetEditor({
   }
   return (
     <div className="cardBuilder">
+      {styling && sheet && section && (
+        <StyleEditor
+          definition={d}
+          sheet={sheet}
+          selected={position}
+          live={live}
+          finish={(updated, id) => {
+            if (updated)
+              change(({ def }) => {
+                def.model.sheet = updated;
+                requireSpec(def, minimumCardSpec(def));
+              });
+            if (id) select(id);
+            openStyle(false);
+          }}
+        />
+      )}
       {arranging && (
         <CanvasEditor
           def={d}
@@ -249,6 +269,10 @@ export function SheetEditor({
             <>
               <div className="sheetBlock">
                 <div className="ceLaunch">
+                  <button onClick={() => openStyle(true)}>
+                    <Palette />
+                    分组样式
+                  </button>
                   <button className="primary" onClick={() => arrange(sheet)}>
                     <PanelsTopLeft />
                     {canvas ? "编辑自由画布" : "自由画布"}

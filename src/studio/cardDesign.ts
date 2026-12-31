@@ -62,6 +62,9 @@ export function setSpotlight(
       items: [entry!],
       ...(group.when ? { when: structuredClone(group.when) } : {}),
       ...(group.hideEmpty ? { hideEmpty: true } : {}),
+      ...(group.appearance
+        ? { appearance: structuredClone(group.appearance) }
+        : {}),
     });
     syncCanvas(d.model.sheet!);
     return id;

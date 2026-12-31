@@ -119,6 +119,7 @@ export const specVersions = [
   "0.2.28",
   "0.2.29",
   "0.2.30",
+  "0.2.31",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -209,13 +210,60 @@ const canvas = obj({
 });
 export type CardCanvas = Static<typeof canvas>;
 export type CardFrame = CardCanvas["frames"][number];
+// Only validated paint values reach the renderer. No selectors, CSS,
+// file URLs or arbitrary font declarations are part of a rule package.
+const paint = T.String({
+  pattern: "^#[0-9A-Fa-f]{6}$",
+  minLength: 7,
+  maxLength: 7,
+});
+const appearance = obj({
+  background: paint,
+  accent: paint,
+  radius: T.Integer({ minimum: 0, maximum: 32 }),
+  scale: T.Integer({ minimum: 85, maximum: 160 }),
+  alignment: T.Union([
+    T.Literal("auto"),
+    T.Literal("left"),
+    T.Literal("center"),
+    T.Literal("right"),
+  ]),
+  density: T.Union([
+    T.Literal("compact"),
+    T.Literal("normal"),
+    T.Literal("relaxed"),
+  ]),
+  border: T.Union([T.Literal("line"), T.Literal("stripe"), T.Literal("plain")]),
+  font: T.Union([T.Literal("sans"), T.Literal("serif")]),
+});
+export type GroupStyle = Static<typeof appearance>;
+export const maxStyles = 24;
+const styleTemplate = obj({
+  id,
+  name: T.String({ minLength: 1, maxLength: 48 }),
+  settings: appearance,
+});
+export type StyleTemplate = Static<typeof styleTemplate>;
+const instanceStyle = T.Object(
+  {
+    template: T.Optional(id),
+    snapshot: T.Optional(appearance),
+    overrides: T.Optional(
+      T.Partial(appearance, { additionalProperties: false, minProperties: 1 }),
+    ),
+  },
+  { additionalProperties: false, minProperties: 1 },
+);
 const sheet = obj({
+  styles: T.Optional(list(styleTemplate, maxStyles)),
+  defaultStyle: T.Optional(id),
   canvas: T.Optional(canvas),
   columns: T.Union([T.Literal(1), T.Literal(2)]),
   sections: T.Array(
     obj({
       id,
       title: T.Optional(caption),
+      appearance: T.Optional(instanceStyle),
       layout: T.Union([
         T.Literal("list"),
         T.Literal("tiles"),

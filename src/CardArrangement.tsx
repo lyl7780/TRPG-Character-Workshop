@@ -10,6 +10,7 @@ import type { CardCanvas, CardFrame } from "./contracts";
 import type { VisibleSection } from "./characterSheet";
 import { frameStyle, overlappingGroups } from "./cardCanvas";
 import "./cardArrangement.css";
+import type { styleProps } from "./cardStyles";
 
 export type ArrangementEditor = {
   scale: number;
@@ -23,6 +24,7 @@ type Props = {
   columns: number;
   sections: VisibleSection[];
   groups: ReactNode[];
+  appearance: ReturnType<typeof styleProps>[];
   reading?: boolean;
   editor?: ArrangementEditor;
 };
@@ -34,6 +36,7 @@ export function CardArrangement({
   columns,
   sections,
   groups,
+  appearance,
   editor,
   reading,
 }: Props) {
@@ -179,6 +182,7 @@ export function CardArrangement({
                   >
                     <div
                       className="ccWindow"
+                      {...appearance[i]}
                       data-section={id}
                       inert={editor ? true : undefined}
                       tabIndex={scroll && !editor ? 0 : undefined}

@@ -26,7 +26,9 @@ export function harbourProject(free = true) {
 }
 
 export async function harbourRoutes(free = true) {
-  const project = harbourProject(free);
+  return sail(harbourProject(free));
+}
+export async function sail(project: ReturnType<typeof harbourProject>) {
   const { mod, bytes } = await compile(project);
   const text = (target: string, value: string): Action => ({
     action: "input.set",

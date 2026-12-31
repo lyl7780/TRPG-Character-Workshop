@@ -211,20 +211,20 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
-  if (previous === "0.3.0-alpha.13" && previewVersion(version).stage >= 4) {
+  const canvasUpgrade = previous === "0.3.0-alpha.13";
+  const styleUpgrade = previous === "0.4.0-alpha.1";
+  if ((canvasUpgrade || styleUpgrade) && previewVersion(version).stage >= 4) {
     await back();
     const files = unzipSync(
       readFileSync("output/studio/雾港航海证-" + version + ".zip"),
     );
-    const send = async (label, key) => {
-      assert.ok(files[key], key);
-      await p
-        .getByLabel(label)
-        .setInputFiles({
-          name: key.split("/").at(-1),
-          mimeType: "application/zip",
-          buffer: Buffer.from(files[key]),
-        });
+    const send = async (label, key, source = files) => {
+      assert.ok(source[key], key);
+      await p.getByLabel(label).setInputFiles({
+        name: key.split("/").at(-1),
+        mimeType: "application/zip",
+        buffer: Buffer.from(source[key]),
+      });
     };
     const openCard = async () => {
       await expect(p.locator(".projectOpen")).toHaveCount(2);
@@ -241,39 +241,81 @@ try {
       return exportCases();
     };
     const refuse = async () => {
-      await send("选择工程或 MOD", "02-自由画布/工程.trpgproject");
+      if (styleUpgrade) {
+        const styles = unzipSync(
+          readFileSync("output/studio/灯塔印记-" + version + ".zip"),
+        );
+        await send("选择工程或 MOD", "01-原版/工程.trpgproject", styles);
+      } else await send("选择工程或 MOD", "02-自由画布/工程.trpgproject");
       await expect(p.locator(".importNotice")).toContainText(
-        /规约版本.*本版最高支持 0\.2\.29/,
+        styleUpgrade
+          ? /规约版本.*本版最高支持 0\.2\.30/
+          : /规约版本.*本版最高支持 0\.2\.29/,
       );
       await expect(button("导入修复副本")).toHaveCount(0);
     };
     await refuse();
     await p.reload();
-    await send("选择工程或 MOD", "01-自动分栏/工程.trpgproject");
+    const dir = styleUpgrade ? "02-自由画布/" : "01-自动分栏/";
+    await send("选择工程或 MOD", dir + "工程.trpgproject");
     const old = await project();
     await click("试跑", "试跑案例");
     await expect(button("导入案例")).toBeEnabled();
-    await send("选择案例文件", "01-自动分栏/三条路线.trpgtests");
+    await send("选择案例文件", dir + "三条路线.trpgtests");
     const cases = await replay();
     await click("关闭试跑案例", "返回编辑器", "返回工程列表");
     await serve(version);
     await openCard();
-    await click("自由画布", "取消排版");
+    if (styleUpgrade) {
+      await click("分组样式");
+      await p.getByLabel("临时试排文字").fill("未存档的试排文字");
+      await click("取消样式修改");
+    } else await click("自由画布", "取消排版");
     assert.deepEqual(await project(), old);
-    await click("自由画布");
     const left = p.getByRole("spinbutton", { name: "横坐标" });
-    await left.fill("25");
-    await left.press("Enter");
-    await click("移到最上层", "应用画布");
+    if (styleUpgrade) {
+      await click("分组样式", "新建样式模板");
+      await p.getByLabel("模板名称").fill("从雾港升级");
+      await click(
+        "使用配色海松",
+        "设为全卡默认",
+        "本组样式",
+        "使用配色羊皮纸",
+        "应用样式",
+      );
+    } else {
+      await click("自由画布");
+      await left.fill("25");
+      await left.press("Enter");
+      await click("移到最上层", "应用画布");
+    }
     await expect(p.locator(".saveState")).toHaveText("已保存");
     const edited = await project();
     const def = edited["project.json"].def;
-    assert.equal(def.manifest.specVersion, "0.2.30");
-    assert.deepEqual(
-      def.model.sheet.sections,
-      old["project.json"].def.model.sheet.sections,
-    );
-    assert.equal(def.model.sheet.canvas.frames.at(-1).x, 25);
+    if (styleUpgrade) {
+      const sheet = def.model.sheet,
+        before = old["project.json"].def.model.sheet;
+      assert.equal(def.manifest.specVersion, "0.2.31");
+      assert.deepEqual(sheet.canvas, before.canvas);
+      assert.deepEqual(
+        sheet.sections.map(({ appearance, ...s }) => s),
+        before.sections,
+      );
+      assert.equal(sheet.styles.length, 1);
+      assert.equal(sheet.styles[0].settings.background, "#123337");
+      assert.equal(sheet.defaultStyle, sheet.styles[0].id);
+      assert.equal(
+        sheet.sections[0].appearance.overrides.background,
+        "#f7ebd4",
+      );
+    } else {
+      assert.equal(def.manifest.specVersion, "0.2.30");
+      assert.deepEqual(
+        def.model.sheet.sections,
+        old["project.json"].def.model.sheet.sections,
+      );
+      assert.equal(def.model.sheet.canvas.frames.at(-1).x, 25);
+    }
     await click("试跑", "试跑案例");
     assert.deepEqual(await replay(), cases);
     await click("关闭试跑案例", "返回编辑器", "返回工程列表");
@@ -293,13 +335,25 @@ try {
     await serve(version);
     await openCard();
     assert.deepEqual(await project(), edited);
-    await click("编辑自由画布");
-    await expect(left).toHaveValue("25");
-    await click("取消排版");
+    if (styleUpgrade) {
+      await click("分组样式");
+      await expect(p.getByLabel("底色", { exact: true })).toHaveValue(
+        "#f7ebd4",
+      );
+      await click("编辑模板");
+      await expect(p.getByLabel("模板名称")).toHaveValue("从雾港升级");
+      await click("取消样式修改");
+    } else {
+      await click("编辑自由画布");
+      await expect(left).toHaveValue("25");
+      await click("取消排版");
+    }
     assert.deepEqual(errors, []);
     console.log(
       channel,
-      "M3 拒绝不兼容的自由画布，M4 取消时保留旧工程，应用后层级、坐标和三条路线通过升级与回读。",
+      styleUpgrade
+        ? "旧版拒绝样式模板，新版保留自由画布、单独设置和三条路线，重新打开结果一致。"
+        : "M3 拒绝不兼容的自由画布，M4 取消时保留旧工程，应用后层级、坐标和三条路线通过升级与回读。",
     );
   }
   if (previous === "0.3.0-alpha.12" && previewVersion(version).stage >= 3) {

@@ -3,6 +3,8 @@ import type { CardLayout } from "./contracts";
 import type { CardValue, VisibleSection } from "./characterSheet";
 import { useSourceDialog, type SourceData } from "./ValueSources";
 import "./characterCard.css";
+import { styleProps } from "./cardStyles";
+import "./groupStyle.css";
 import { CardArrangement, type ArrangementEditor } from "./CardArrangement";
 
 type Props = {
@@ -43,6 +45,7 @@ export function CharacterCard({
         onClick: () => open({ kind: "pool", id: pool }),
       };
   }
+  const appearance = sections.map((p) => styleProps(sheet, p.section));
   const groups = sections.map(({ section: s, values }, i) => {
     const key = s.id + ":" + i;
     const selected = design?.selected === s.id;
@@ -63,6 +66,7 @@ export function CharacterCard({
       return (
         <article
           key={key}
+          {...appearance[i]}
           className={kind + " cardSpotlight"}
           aria-label={label}
         >
@@ -86,7 +90,12 @@ export function CharacterCard({
       );
     }
     return (
-      <article key={key} className={kind} aria-label={s.title || "未命名分组"}>
+      <article
+        key={key}
+        {...appearance[i]}
+        className={kind}
+        aria-label={s.title || "未命名分组"}
+      >
         <div className="cardSectionTitle">
           <Layers3 size={17} />
           <h2>{s.title || "未命名分组"}</h2>
@@ -165,6 +174,7 @@ export function CharacterCard({
           sections={sections}
           reading={reading}
           editor={editor}
+          appearance={appearance}
           groups={groups}
         />
       ) : (

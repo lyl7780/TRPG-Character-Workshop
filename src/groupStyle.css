@@ -1,0 +1,184 @@
+/* The same palette applies to natural and fixed-height groups. The scroll
+   boundary owns the background in a frame. It is not a second paper layer. */
+.characterCard
+  :is(
+    .cardSections:not([data-paper="true"]) > .cardSection,
+    .ccWindow
+  )[data-binding] {
+  color: var(--cg-text);
+  background: var(--cg-fill);
+  border: 1px solid var(--cg-edge);
+  border-radius: var(--cg-radius);
+  scrollbar-color: var(--cg-muted) var(--cg-fill);
+}
+.characterCard
+  :is(
+    .cardSections:not([data-paper="true"]) > .cardSection,
+    .ccWindow
+  )[data-outline="plain"] {
+  border-color: transparent;
+}
+.characterCard
+  :is(
+    .cardSections:not([data-paper="true"]) > .cardSection,
+    .ccWindow
+  )[data-outline="stripe"] {
+  border-color: transparent;
+  box-shadow: inset 4px 0 0 var(--cg-accent);
+}
+.characterCard .ccFrame:has(.ccWindow[data-binding]) {
+  border-radius: 0;
+}
+.characterCard .ccWindow[data-binding] > .cardSection[data-binding] {
+  border-radius: var(--cg-radius);
+  background: transparent;
+  border: 0;
+}
+.characterCard .cardSection[data-binding] {
+  color: var(--cg-text);
+  --gold: var(--cg-accent);
+  --dim: var(--cg-muted);
+  --edge: var(--cg-edge);
+}
+.characterCard .cardSection[data-binding]:not(.cardSpotlight) {
+  padding: calc(18px * var(--cg-gap));
+}
+.characterCard .cardSection[data-font="serif"] {
+  font-family: "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+}
+.characterCard .cardSection[data-binding] .cardSectionTitle {
+  margin-bottom: calc(12px * var(--cg-gap));
+  color: var(--cg-accent);
+}
+.characterCard .cardSection[data-binding] .cardSectionTitle h2 {
+  font-size: calc(18px * var(--cg-scale));
+  color: var(--cg-text);
+}
+.characterCard .cardSection[data-binding] .cardNote {
+  font-size: calc(15px * var(--cg-scale));
+  color: var(--cg-text);
+}
+.characterCard .cardSection[data-binding] .spotlightValue {
+  padding: calc(13px * var(--cg-gap)) calc(17px * var(--cg-gap));
+  color: var(--cg-accent);
+  font-size: calc(clamp(28px, 8cqi, 46px) * var(--cg-scale));
+}
+.characterCard
+  .cardSection[data-binding]
+  .cardValues[data-view]
+  .characterValue {
+  color: var(--cg-text);
+  padding-block: calc(11px * var(--cg-gap));
+}
+.characterCard .cardSection[data-binding] .characterValue svg {
+  color: var(--cg-muted);
+}
+.characterCard .cardSection[data-binding] .characterValue progress {
+  accent-color: var(--cg-accent);
+}
+.characterCard
+  .cardSection[data-binding]
+  .characterValue
+  :is(.valueCaption, small) {
+  color: var(--cg-muted);
+  font-size: max(13px, calc(14px * var(--cg-scale)));
+}
+.characterCard
+  .cardSection[data-binding]
+  .cardValues[data-view]
+  .characterValue
+  strong {
+  color: var(--cg-text);
+  font-size: calc(15px * var(--cg-scale));
+}
+.characterCard
+  .cardSection[data-binding]
+  .cardValues[data-view]
+  button.characterValue
+  strong {
+  color: var(--cg-accent);
+}
+.characterCard
+  .cardSection[data-binding]
+  .cardValues[data-view="tiles"]
+  .characterValue {
+  background: var(--cg-tile);
+  border-color: var(--cg-edge);
+  border-radius: min(var(--cg-radius), 13px);
+}
+.characterCard
+  .cardSection[data-binding]
+  .cardValues[data-view="tiles"]
+  .characterValue:not([data-prose])
+  strong {
+  color: var(--cg-accent);
+  font-size: calc(22px * var(--cg-scale));
+}
+.characterCard
+  .cardSection[data-binding]
+  .cardValues[data-view]
+  .characterValue
+  .valueMuted,
+.characterCard .cardSection[data-binding] .spotlightValue.valueMuted {
+  color: var(--cg-muted);
+}
+.characterCard
+  .cardSection[data-binding]
+  :is(button.characterValue, .spotlightInspect):is(:hover, :focus-visible) {
+  background: var(--cg-tile);
+  box-shadow: inset 0 0 0 2px var(--cg-focus);
+  outline-color: var(--cg-focus);
+}
+.characterCard .cardSection[data-binding] .sectionPick {
+  color: #fff0d2;
+  background: #202a37;
+  border-color: #6c777f;
+}
+.characterCard .cardSection[data-binding] .readerMatch,
+.readerBody .cardSection.readerMatch[data-binding] {
+  outline-color: var(--cg-accent);
+  outline-offset: -2px;
+}
+.characterCard .cardSection[data-justify="left"] {
+  --cg-align: left;
+  --cg-flex: flex-start;
+}
+.characterCard .cardSection[data-justify="right"] {
+  --cg-align: right;
+  --cg-flex: flex-end;
+}
+.characterCard .cardSection[data-justify="center"] {
+  --cg-align: center;
+  --cg-flex: center;
+}
+.characterCard
+  .cardSection[data-justify]:not([data-justify="auto"])
+  :is(
+    .cardSectionTitle h2,
+    .cardNote,
+    .spotlightValue,
+    .cardValues[data-view] .characterValue strong,
+    .cardValues[data-view] .characterValue small
+  ) {
+  text-align: var(--cg-align);
+}
+.characterCard
+  .cardSection[data-justify]:not([data-justify="auto"])
+  .cardValues[data-view="tiles"]
+  .characterValue {
+  align-items: var(--cg-flex);
+  text-align: var(--cg-align);
+}
+.characterCard
+  :is(
+    .cardSection.selectedSection[data-binding],
+    .ccWindow[data-binding]:has(.selectedSection)
+  ) {
+  box-shadow: inset 0 0 0 2px var(--cg-accent);
+}
+@media (forced-colors: active) {
+  .characterCard :is(.cardSection, .ccWindow)[data-binding] {
+    forced-color-adjust: auto;
+    border-color: CanvasText;
+  }
+}

@@ -1,0 +1,502 @@
+dialog.styleEditor {
+  width: min(1370px, 96vw);
+  max-width: 96vw;
+  height: min(848px, 94dvh);
+  max-height: 94dvh;
+  border: 1px solid #374960;
+  border-radius: 15px;
+  box-shadow: 0 24px 100px #000b;
+  padding: 0;
+  overflow: hidden;
+  background: #131e2d;
+  color: #e7edf6;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  --cs-edge: #34485f;
+  --cs-tip: #8bdfcb;
+}
+.styleEditor[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.styleEditor::backdrop {
+  background: #08101bd6;
+  backdrop-filter: blur(3px);
+}
+.styleEditor
+  :is(
+    .csTop,
+    .csGroup,
+    .csTabs,
+    .csActions,
+    .csViewTabs,
+    .csScalar,
+    .csColor,
+    .csSampleName
+  ),
+.csTop b,
+.csReport article > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.styleEditor
+  :is(.csTop, .csGroup, .csTabs, .csOptions, .csViewTabs, .csReport)
+  button {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 6px 11px;
+  min-width: 0;
+  gap: 6px;
+}
+.styleEditor button svg,
+.styleEditor b svg {
+  height: 16px;
+  width: 16px;
+  flex: none;
+}
+.styleEditor
+  :is(.csOptions, .csViewTabs, .csTop, .csReport)
+  button:not(.primary) {
+  background: #203044;
+  border: 1px solid #3a4c64;
+  color: #d7e5f4;
+}
+.styleEditor
+  :is(.csOptions, .csViewTabs, .csTop, .csReport)
+  button:not(.primary):is([aria-pressed="true"], :hover:not(:disabled)) {
+  color: var(--gold);
+  border-color: #977e54;
+  background: #322e29;
+}
+.styleEditor .csTop {
+  background: #192637;
+  border-bottom: 1px solid var(--cs-edge);
+  padding: 12px 16px;
+  gap: 8px;
+}
+.csTop b {
+  font-size: 17px;
+  margin-right: 10px;
+}
+.csTop b svg {
+  color: var(--gold);
+}
+.styleEditor .csTop button:has(> svg:only-child) {
+  padding: 6px 8px;
+}
+.csLayout {
+  display: grid;
+  grid-template-columns: minmax(358px, 32%) minmax(0, 1fr);
+  min-height: 0;
+}
+.csOptions,
+.csViewport {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4b627a #131e2d;
+  min-width: 0;
+  min-height: 0;
+}
+.csOptions {
+  padding: 16px 18px 20px;
+  background: #182434;
+  border-right: 1px solid var(--cs-edge);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.csOptions > * {
+  flex: none;
+}
+.csOptions label,
+.csOptions .csProperty {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: normal;
+  color: #c8d5e6;
+  margin: 0;
+  min-width: 0;
+}
+.csOptions :is(select, input:not([hidden])) {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  background: #101b29;
+  border: 1px solid #354b66;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #e3eefb;
+  min-height: 34px;
+  line-height: 1.4;
+}
+.styleEditor :is(.csOptions, .csSampleName, .csReport) small {
+  display: block;
+  color: #a9bdd4;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+.csOptions p[role="alert"],
+.styleEditor .csOptions .csTip {
+  color: #f0bf7f;
+}
+.csOptions .csActions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.csGroup {
+  justify-content: space-between;
+}
+.csGroup label,
+.csTabs button {
+  flex: 1;
+}
+.csGroup button {
+  flex: none;
+}
+.csTabs {
+  background: #111b28;
+  padding: 4px;
+  border: 1px solid var(--cs-edge);
+  border-radius: 10px;
+}
+.styleEditor .csTabs button {
+  border-color: transparent;
+  background: transparent;
+}
+.csOptions details {
+  border: 1px solid var(--cs-edge);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.csOptions summary {
+  cursor: pointer;
+  color: var(--cs-tip);
+  font-weight: 600;
+}
+.csOptions details[open] summary {
+  margin-bottom: 8px;
+}
+.csOptions .csLinks label {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--cs-edge);
+  cursor: pointer;
+}
+.csOptions .csLinks label span {
+  flex: 1;
+}
+.csOptions .csLinks label:last-child {
+  border: 0;
+}
+.csOptions .csLinks input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--gold);
+}
+.csPalettes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 3px;
+}
+.styleEditor .csPalettes button {
+  padding: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.csPalettes button span {
+  display: block;
+  text-align: center;
+  border-radius: 5px;
+  padding: 4px 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.styleEditor .csPalettes button small {
+  font-size: 12px;
+  text-align: center;
+}
+.styleEditor .csPalettes button[aria-pressed="true"] small {
+  color: var(--gold);
+}
+.csValues {
+  display: grid;
+  gap: 10px;
+}
+.csOptions .csProperty:has(> button) {
+  grid-template-columns: 64px minmax(0, 1fr) 32px;
+}
+.csOptions .csProperty button {
+  padding: 6px;
+  min-height: 31px;
+  color: var(--cs-tip);
+}
+.csOptions .csProperty button:disabled {
+  opacity: 0.3;
+}
+.csOptions .csColor {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.csColor input[type="color"] {
+  flex: none;
+  width: 36px;
+  height: 34px;
+  padding: 2px;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.csColor input[type="text"] {
+  font:
+    13px/1.45 Consolas,
+    monospace;
+  flex: 1;
+}
+.csColor small {
+  flex-basis: 100%;
+}
+.csColor input[aria-invalid="true"] {
+  border-color: #c88759;
+}
+.csOptions .csScalar {
+  gap: 6px;
+}
+.csScalar input[type="range"] {
+  flex: 1;
+  padding: 0;
+  accent-color: var(--gold);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.csScalar input[type="number"] {
+  width: 68px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.csScalar span {
+  width: 18px;
+  color: var(--dim);
+  text-align: center;
+}
+.csPreview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+}
+.csViewTabs {
+  background: #192534;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--cs-edge);
+}
+.csViewport {
+  padding: 20px;
+  background:
+    radial-gradient(circle at 1px 1px, #6083a326 1px, transparent 1px) 0 0/15px
+      15px,
+    #101822;
+}
+.csSingle {
+  max-width: 580px;
+  margin: clamp(18px, 12vh, 140px) auto 0;
+}
+.csSampleName {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0 3px 13px;
+}
+.csTrialText {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--dim);
+  font-size: 13px;
+}
+.styleEditor .csTrialText input:not([hidden]) {
+  flex: 1 1 230px;
+  margin: 0;
+  padding: 8px 10px;
+  background: #172435;
+  color: #e5eef8;
+  min-width: 0;
+}
+.styleEditor .csSummary button {
+  display: inline-flex;
+  min-height: 28px;
+  font-size: 12px;
+  color: var(--gold);
+  padding: 4px 7px;
+  margin-right: 8px;
+}
+.csSampleName b {
+  color: var(--gold);
+  font-weight: 500;
+}
+.csSummary {
+  border-top: 1px solid var(--cs-edge);
+  padding: 11px 16px;
+  font-size: 13px;
+  color: var(--cs-tip);
+  background: #192636;
+}
+.csReport {
+  max-width: 660px;
+  margin: auto;
+  display: grid;
+  gap: 12px;
+}
+.csReport h3 {
+  margin: 0;
+}
+.csReport p {
+  font-size: 13px;
+  color: var(--ce-dim, #b9c9dc);
+}
+.csReport article {
+  background: #192637;
+  border: 1px solid var(--cs-edge);
+  border-radius: 11px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.csReport article > div {
+  justify-content: space-between;
+}
+.csReport article > div > button {
+  flex: none;
+}
+.csReport .csCompare {
+  display: grid;
+  grid-template-columns: minmax(36px, 1fr) minmax(64px, 1fr) 20px minmax(
+      64px,
+      1fr
+    );
+  padding-top: 9px;
+  border-top: 1px solid var(--cs-edge);
+  font-size: 13px;
+}
+.csCompare strong,
+.csReport article p {
+  color: var(--cs-tip);
+}
+@media (max-width: 820px) {
+  dialog.styleEditor {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+  }
+  .styleEditor .csTop {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .csTop b {
+    margin-right: 4px;
+    font-size: 15px;
+  }
+  .styleEditor .csTop button {
+    padding: 6px;
+  }
+  .csTop button span {
+    display: none;
+  }
+  .csLayout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.92fr) minmax(0, 1.25fr);
+  }
+  .csPreview {
+    grid-area: 1/1;
+  }
+  .csViewTabs {
+    padding: 6px 12px;
+  }
+  .csViewTabs button {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .csViewport {
+    padding: 12px;
+  }
+  .csSingle {
+    margin: 0 auto;
+  }
+  .csSampleName {
+    padding-bottom: 6px;
+  }
+  .csSummary {
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .csOptions {
+    padding: 12px;
+    gap: 10px;
+    border-top: 1px solid var(--cs-edge);
+  }
+  .csOptions :is(select, input:not([hidden])) {
+    font-size: 16px;
+  }
+  .csOptions .csProperty:has(> button) {
+    grid-template-columns: 54px minmax(0, 1fr) 32px;
+    gap: 6px;
+  }
+  .csOptions .csScalar input[type="number"] {
+    width: 62px;
+    padding-inline: 4px;
+  }
+  .csReport {
+    gap: 8px;
+  }
+  .csReport article {
+    padding: 10px;
+  }
+  .csReport .csCompare {
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 399px) {
+  .csTop b svg,
+  .csTop button.primary svg {
+    display: none;
+  }
+  .csOptions .csColor input[type="text"] {
+    font-size: 14px;
+  }
+  .styleEditor .csTop {
+    gap: 4px;
+  }
+}
+@media (max-height: 510px) and (min-width: 620px) and (max-width: 820px) {
+  .csLayout {
+    grid-template-columns: 310px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .csPreview {
+    grid-area: 1/2;
+  }
+  .csViewTabs {
+    gap: 4px;
+  }
+}

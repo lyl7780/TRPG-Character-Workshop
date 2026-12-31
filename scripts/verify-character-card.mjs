@@ -371,6 +371,15 @@ export async function checkCharacterCard(p) {
     .press("Shift+ArrowRight");
   await expect(modal.getByLabel("横坐标", { exact: true })).toHaveValue("26");
   await press("应用画布");
+  await press("分组样式");
+  const styles = p.getByRole("dialog", { name: "成卡样式" });
+  await styles.getByLabel("临时试排文字").fill("本地试排");
+  await press("新建样式模板");
+  await press("使用配色浅瓷");
+  await press("设为全卡默认");
+  await press("本组样式");
+  await press("使用配色羊皮纸");
+  await press("应用样式");
   await press("放大预览");
   const view = p.getByRole("dialog", { name: "成卡大图预览" });
   await view.getByRole("button", { name: "自由画布", exact: true }).click();
@@ -381,6 +390,16 @@ export async function checkCharacterCard(p) {
   await press("模拟手机宽度");
   await expect(view.locator(".cardSection")).toHaveCount(6);
   await expect(view.locator(".ccFrame")).toHaveCount(0);
+  await expect(view.locator(".cardSection[data-binding]")).toHaveCount(6);
+  await expect(view.locator(".cardSpotlight").first()).toHaveCSS(
+    "background-color",
+    "rgb(247, 235, 212)",
+  );
+  await expect(view.locator(".cardSection").nth(2)).toHaveCSS(
+    "background-color",
+    "rgb(224, 238, 233)",
+  );
+  await expect(view).not.toContainText("本地试排");
   await press("关闭大图");
   await press("返回工程列表");
 }

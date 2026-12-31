@@ -30,6 +30,12 @@
 
 规约 [`0.2.29`](72-M3嵌套随机经历与手动续填.md) 在 `model.fields[]` 的手动单选上增加可选 `generator`。空对象表示只从该表等概率抽一项。可用 `includeColumn` 和 `weightColumn` 指定开关筛选与整数权重。`parents` 从最近的上级往外排列，每层用 `via` 指定下级表的关联列、`table` 指定相应上级表，可为本层设置相同两类筛选参数。最多 4 个上级，不能重复使用表。使用上级时可设 `retries` 为 1 至 5，省略表示遇空停止。不能与 `lookup` 或 `deck` 同时设置。移除随机填写后保留已有数据表和选择条件。
 
+规约 [`0.2.31`](77-M4成卡样式模板.md) 在 `model.sheet` 增加可选的 `styles`、`defaultStyle` 与各分组的 `appearance`。同一张卡最多 24 个模板，每项为 `id`、`name` 和完整 `settings`。标识唯一，名称长 1 至 48 字符，NFKC 规范化、去除首尾空白、转小写后须非空且唯一。全卡默认和分组的模板标识必须存在。
+
+完整样式包含六位十六进制颜色 `background` 与 `accent`（含前导 `#`），整数圆角 `radius`（0 至 32），整数百分比 `scale`（85 至 160），`alignment`（auto、left、center、right），`density`（compact、normal、relaxed），`border`（line、stripe、plain）和 `font`（sans、serif）。无外部样式表、路径或脚本入口。
+
+分组 `appearance` 至少有一项。基础样式依次取完整 `snapshot`、显式 `template` 引用的样式、全卡默认、工坊默认。最后用非空 `overrides` 逐项覆盖。快照附带模板引用表示固定该版，单独的快照表示解除关联。删除模板时先为所有使用者保留基础快照和单独设置，再移除引用。示例见[灯塔印记](../examples/cases/styles.ts)。
+
 规约 [`0.2.30`](76-M4成卡自由画布.md) 为 `model.sheet` 增加可选 `canvas`。未提供时沿用分组和分栏设置。画布的 `width` 为 480 至 1920 的整数，`height` 为 240 至 65536 的整数。以左上角为原点，单位为设计像素。`frames` 按从后到前的图层顺序列出每个分组，`section` 是对应 `sections[].id`，不得重复、缺少或引用不存在的分组。每个图层保存未旋转时的左上角非负整数坐标 `x`、`y`，整数 `width` 为 160 至 1920，`height` 为 72 至 4096。可选 `rotation` 为 −180 至 180 的整数角度，以中心顺时针旋转。原框和旋转后的四角都须在画布内。可选 `locked: true` 锁定排版。允许重叠，工作区和玩家端提示遮挡风险。
 
 `sections` 决定顺序阅读时的次序，`canvas.flow: true` 表示暂时使用自动分栏，仍保留自由布局。运行时只绘制正常可见的组，按标识匹配图层。显示条件变化不改变其他组的位置。缩放、网格、选择和排版撤销记录不进入 MOD。工程中的 `canvas.json` 仍只表示作者流程图的分组和备注，与成卡排版相互独立。
