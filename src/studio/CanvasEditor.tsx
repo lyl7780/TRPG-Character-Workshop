@@ -1,3 +1,4 @@
+import { previewValue } from "./spotlightPreview";
 import { createPortal } from "react-dom";
 import {
   useCallback,
@@ -183,7 +184,9 @@ export function CanvasEditor({ def, sheet, selected, live, finish }: Props) {
     future = useRef<CardCanvas[]>([]);
   const meta = useMemo(() => cardSources(def), [def]);
   const groups = useMemo(() => {
-    const base = visibleSections(def, sheet);
+    const base = visibleSections(def, sheet).map((part) =>
+      previewValue(part, false),
+    );
     return live
       ? base.map((p) => live.find((v) => v.section.id === p.section.id) ?? p)
       : base;

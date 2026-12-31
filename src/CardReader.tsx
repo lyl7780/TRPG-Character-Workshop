@@ -162,6 +162,11 @@ function Reader({
       resize(
         Math.round(panel.getBoundingClientRect().width) +
           " px · " +
+          (groups.dataset.device === "phone"
+            ? "手机排版 · "
+            : groups.dataset.device === "tablet"
+              ? "平板排版 · "
+              : "") +
           (groups.dataset.paper === "true"
             ? "自由画布"
             : cols === 2
@@ -174,7 +179,8 @@ function Reader({
     watch.observe(panel);
     changes.observe(panel, {
       attributes: true,
-      attributeFilter: ["data-paper"],
+      attributeFilter: ["data-paper", "data-device", "data-columns"],
+      childList: true,
       subtree: true,
     });
     return () => {

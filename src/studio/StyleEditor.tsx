@@ -1,3 +1,4 @@
+import { useSampleText } from "./spotlightPreview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -62,7 +63,7 @@ export function StyleEditor({
 }: Props) {
   const modal = useRef<HTMLDialogElement>(null);
   const [work, setWork] = useState(sheet);
-  const [samples, setSamples] = useState(new Map<string, string>());
+  const { samples, sampleText, sampleInput, clear } = useSampleText(!!live);
   const [position, pick] = useState(selected);
   const [tab, view] = useState<"section" | "library">("section");
   const [chosen, choose] = useState<string | undefined>(
@@ -89,16 +90,7 @@ export function StyleEditor({
   const changed = !equal(work, sheet);
   const issue = styleIssue(work);
   const impacts = styleChanges(sheet, work).filter((x) => x.affected);
-  function sampleText(part: ReturnType<typeof visibleSections>[number]) {
-    if (part.section.layout !== "spotlight" || !part.values.length) return part;
-    const first = part.values[0];
-    const input =
-      samples.get(part.section.id)?.trim() ||
-      (first.empty && !live ? first.label : "");
-    if (!input) return part;
-    return { ...part, values: [{ ...first, value: input, empty: false }] };
-  }
-  // Preview text never enters the layout or the trial snapshot.
+
   const full = visibleSections(definition, work, live).map(sampleText);
   const sample = full.find((s) => s.section.id === current.id);
   const one = sample ?? sampleText(visibleSections(definition, work)[position]);
@@ -556,36 +548,22 @@ export function StyleEditor({
                   </small>
                 </div>
                 <CharacterCard
-                  sheet={{ ...work, canvas: undefined, columns: 1 }}
+                  sheet={{
+                    ...work,
+                    responsive: undefined,
+                    canvas: undefined,
+                    columns: 1,
+                  }}
                   sections={[demo]}
                 />
-                {current.layout === "spotlight" && !!one.values.length && (
-                  <label className="csTrialText">
-                    临时试排文字
-                    <input
-                      type="text"
-                      maxLength={160}
-                      value={samples.get(current.id) ?? ""}
-                      placeholder="输入文字检查换行，只用于本次预览"
-                      onChange={(e) => {
-                        const next = new Map(samples);
-                        if (e.target.value)
-                          next.set(current.id, e.target.value);
-                        else next.delete(current.id);
-                        setSamples(next);
-                      }}
-                    />
-                  </label>
-                )}
+                {current.layout === "spotlight" &&
+                  !!one.values.length &&
+                  sampleInput(current.id)}
               </div>
             )}
           </div>
           <div className="csSummary" role="status">
-            {preview === "all" && samples.size > 0 && (
-              <button onClick={() => setSamples(new Map())}>
-                清除试排文字
-              </button>
-            )}
+            {preview === "all" && clear}
             {issue
               ? issue.message
               : changed

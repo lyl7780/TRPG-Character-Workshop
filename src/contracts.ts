@@ -120,6 +120,7 @@ export const specVersions = [
   "0.2.29",
   "0.2.30",
   "0.2.31",
+  "0.2.32",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -254,7 +255,35 @@ const instanceStyle = T.Object(
   },
   { additionalProperties: false, minProperties: 1 },
 );
+const profileItem = obj({
+  section: id,
+  wide: T.Optional(T.Boolean()),
+  layout: T.Optional(T.Union([T.Literal("tiles"), T.Literal("list")])),
+  folded: T.Optional(T.Literal(true)),
+});
+export const profileLimits = {
+  phone: { min: 320, max: 600, initial: 480 },
+  tablet: { min: 601, max: 1200, initial: 880 },
+} as const;
+const readingProfile = ({ min, max }: { min: number; max: number }) =>
+  obj({
+    maxWidth: T.Integer({ minimum: min, maximum: max }),
+    columns: T.Union([T.Literal(1), T.Literal(2)]),
+    groups: list(profileItem, 32),
+  });
+export type ReadingProfile = Static<ReturnType<typeof readingProfile>>;
+export type ProfileGroup = ReadingProfile["groups"][number];
+const responsive = T.Object(
+  {
+    phone: T.Optional(readingProfile(profileLimits.phone)),
+    tablet: T.Optional(readingProfile(profileLimits.tablet)),
+  },
+  { additionalProperties: false, minProperties: 1 },
+);
+export type ResponsiveLayout = Static<typeof responsive>;
+export type ProfileKind = keyof ResponsiveLayout;
 const sheet = obj({
+  responsive: T.Optional(responsive),
   styles: T.Optional(list(styleTemplate, maxStyles)),
   defaultStyle: T.Optional(id),
   canvas: T.Optional(canvas),

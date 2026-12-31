@@ -30,6 +30,11 @@ const labels: Record<string, string> = {
   sheet: "成卡展示",
   canvas: "自由画布",
   styles: "成卡样式模板",
+  responsive: "窄屏排版",
+  phone: "手机排版",
+  tablet: "平板排版",
+  maxWidth: "最大宽度",
+  folded: "初始收起",
   defaultStyle: "全卡样式",
   appearance: "分组样式",
   overrides: "单独设置",
@@ -218,6 +223,22 @@ function sourceHelp(pointer: string, isMod: boolean) {
   if (pointer.includes("/deck/"))
     return (
       "请在原工程的「页面布局 → 编辑抽牌」中检查牌堆设置，再" + action + "。"
+    );
+  if (pointer.includes("/sheet/responsive"))
+    return (
+      "请在原工程的「成卡展示 → 窄屏排版」检查宽度、顺序和分组设置，再" +
+      action +
+      "。"
+    );
+  if (
+    pointer.includes("/sheet/styles") ||
+    pointer.endsWith("/sheet/defaultStyle") ||
+    pointer.includes("/appearance/")
+  )
+    return (
+      "请在原工程的「成卡展示 → 分组样式」核对模板和单独设置，再" +
+      action +
+      "。"
     );
   if (pointer.includes("/sheet/canvas"))
     return (

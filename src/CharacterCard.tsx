@@ -1,4 +1,5 @@
-import { ChevronRight, Layers3, Pencil } from "lucide-react";
+import { useReaderProfile } from "./useReaderProfile";
+import { ChevronDown, ChevronRight, Layers3, Pencil } from "lucide-react";
 import type { CardLayout } from "./contracts";
 import type { CardValue, VisibleSection } from "./characterSheet";
 import { useSourceDialog, type SourceData } from "./ValueSources";
@@ -21,7 +22,7 @@ type Props = {
 // the history/backup/export tools always belong to the surrounding app.
 export function CharacterCard({
   sheet,
-  sections,
+  sections: source,
   inspect,
   sources,
   design,
@@ -30,6 +31,8 @@ export function CharacterCard({
   nameSection,
 }: Props) {
   const { open, dialog } = useSourceDialog(sources);
+  const presentation = useReaderProfile(sheet, source, reading, !!editor);
+  const { sections, profile, columns } = presentation;
   function action(v?: CardValue) {
     if (!v) return;
     const { record, pool, label, value } = v;
@@ -49,6 +52,9 @@ export function CharacterCard({
   const groups = sections.map(({ section: s, values }, i) => {
     const key = s.id + ":" + i;
     const selected = design?.selected === s.id;
+    const fold = presentation.initial?.has(s.id);
+    const folded = fold ? !presentation.expanded.has(s.id) : undefined;
+    const heading = s.title || "未命名分组";
     const kind =
       "cardSection" +
       (s.wide ? " spanCard" : "") +
@@ -67,6 +73,7 @@ export function CharacterCard({
         <article
           key={key}
           {...appearance[i]}
+          data-group={s.id}
           className={kind + " cardSpotlight"}
           aria-label={label}
         >
@@ -94,11 +101,28 @@ export function CharacterCard({
         key={key}
         {...appearance[i]}
         className={kind}
-        aria-label={s.title || "未命名分组"}
+        data-group={s.id}
+        data-folded={folded}
+        aria-label={heading}
       >
         <div className="cardSectionTitle">
           <Layers3 size={17} />
-          <h2>{s.title || "未命名分组"}</h2>
+          <h2>
+            {fold ? (
+              <button
+                className="crFold"
+                type="button"
+                aria-expanded={!folded}
+                aria-label={(folded ? "展开分组" : "收起分组") + heading}
+                onClick={() => presentation.toggle(s.id)}
+              >
+                <span>{heading}</span>
+                <ChevronDown />
+              </button>
+            ) : (
+              heading
+            )}
+          </h2>
           {design && (
             <button
               className="sectionPick"
@@ -109,68 +133,74 @@ export function CharacterCard({
             </button>
           )}
         </div>
-        {s.note && <p className="cardNote">{s.note}</p>}
-        {design && !s.note && !values.length && (
-          <small>从数据中添加内容，或写一段说明。</small>
+        {!folded && (
+          <>
+            {s.note && <p className="cardNote">{s.note}</p>}
+            {design && !s.note && !values.length && (
+              <small>从数据中添加内容，或写一段说明。</small>
+            )}
+            <div
+              className="cardValues"
+              data-view={s.layout}
+              data-count={values.length}
+            >
+              {values.map((v, n) => {
+                const button = action(v);
+                const body = (
+                  <>
+                    <span className="valueCaption">{v.label}</span>
+                    <strong className={v.empty ? "valueMuted" : undefined}>
+                      {v.value}
+                    </strong>
+                    {button && <ChevronRight size={15} />}
+                    {v.meter && (
+                      <progress
+                        value={Math.max(0, v.meter.remaining)}
+                        max={v.meter.budget || 1}
+                        aria-label={v.label + "剩余点数"}
+                      />
+                    )}
+                    {v.detail && <small>{v.detail}</small>}
+                  </>
+                );
+                return button ? (
+                  <button
+                    key={v.key + ":" + n}
+                    className="characterValue"
+                    {...button}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div
+                    className="characterValue"
+                    key={v.key + ":" + n}
+                    data-prose={
+                      v.value.includes("\n") || v.value.length > 24
+                        ? true
+                        : undefined
+                    }
+                  >
+                    {body}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
-        <div
-          className="cardValues"
-          data-view={s.layout}
-          data-count={values.length}
-        >
-          {values.map((v, n) => {
-            const button = action(v);
-            const body = (
-              <>
-                <span className="valueCaption">{v.label}</span>
-                <strong className={v.empty ? "valueMuted" : undefined}>
-                  {v.value}
-                </strong>
-                {button && <ChevronRight size={15} />}
-                {v.meter && (
-                  <progress
-                    value={Math.max(0, v.meter.remaining)}
-                    max={v.meter.budget || 1}
-                    aria-label={v.label + "剩余点数"}
-                  />
-                )}
-                {v.detail && <small>{v.detail}</small>}
-              </>
-            );
-            return button ? (
-              <button
-                key={v.key + ":" + n}
-                className="characterValue"
-                {...button}
-              >
-                {body}
-              </button>
-            ) : (
-              <div
-                className="characterValue"
-                key={v.key + ":" + n}
-                data-prose={
-                  v.value.includes("\n") || v.value.length > 24
-                    ? true
-                    : undefined
-                }
-              >
-                {body}
-              </div>
-            );
-          })}
-        </div>
       </article>
     );
   });
   const canvas = sheet.canvas;
   return (
-    <div className="characterCard">
+    <div className="characterCard" ref={presentation.host}>
       {dialog}
-      {canvas && (editor || !canvas.flow) ? (
+      {presentation.toolbar}
+      {canvas && presentation.useBoard ? (
         <CardArrangement
           canvas={canvas}
-          columns={sheet.columns}
+          columns={columns}
+          paperOnly={presentation.paperOnly}
           sections={sections}
           reading={reading}
           editor={editor}
@@ -178,7 +208,11 @@ export function CharacterCard({
           groups={groups}
         />
       ) : (
-        <div className="cardSections" data-columns={sheet.columns}>
+        <div
+          className="cardSections"
+          data-columns={columns}
+          data-device={profile}
+        >
           {groups}
         </div>
       )}

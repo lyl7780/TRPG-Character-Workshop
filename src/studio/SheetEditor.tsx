@@ -8,6 +8,7 @@ import {
   Trash2,
   Monitor,
   Smartphone,
+  MonitorSmartphone,
   Columns2,
   PanelTop,
   Palette,
@@ -44,6 +45,8 @@ import { CardEntries } from "./CardEntries";
 import { previewDraft, type Sample } from "./trial";
 import "./sheetEditor.css";
 import { StyleEditor } from "./StyleEditor";
+import { ProfileEditor } from "./ProfileEditor";
+import { syncProfiles } from "./profileDesign";
 import { CanvasEditor } from "./CanvasEditor";
 import { syncCanvas } from "./canvasDesign";
 
@@ -72,6 +75,7 @@ export function SheetEditor({
   const [preview, showPreview] = useState(false);
   const [arranging, arrange] = useState<CardLayout>();
   const [styling, openStyle] = useState(false);
+  const [profiling, openProfiles] = useState(false);
   const canvas = sheet?.canvas;
   const free = !!canvas && !canvas.flow;
   const [picking, chooseSource] = useState<"split" | "single">();
@@ -135,6 +139,7 @@ export function SheetEditor({
     change(({ def }) => {
       fn(def.model.sheet!);
       syncCanvas(def.model.sheet!);
+      syncProfiles(def.model.sheet!);
     });
   }
   function update(fn: (value: CardSection) => void) {
@@ -192,6 +197,24 @@ export function SheetEditor({
   }
   return (
     <div className="cardBuilder">
+      {profiling && sheet && section && (
+        <ProfileEditor
+          definition={d}
+          sheet={sheet}
+          selected={section.id}
+          parts={parts}
+          live={!!live}
+          finish={(updated, id) => {
+            if (updated)
+              change(({ def }) => {
+                def.model.sheet = updated;
+                requireSpec(def, minimumCardSpec(def));
+              });
+            if (id) select(id);
+            openProfiles(false);
+          }}
+        />
+      )}
       {styling && sheet && section && (
         <StyleEditor
           definition={d}
@@ -273,6 +296,10 @@ export function SheetEditor({
                     <Palette />
                     分组样式
                   </button>
+                  <button onClick={() => openProfiles(true)}>
+                    <MonitorSmartphone />
+                    窄屏排版
+                  </button>
                   <button className="primary" onClick={() => arrange(sheet)}>
                     <PanelsTopLeft />
                     {canvas ? "编辑自由画布" : "自由画布"}
@@ -296,7 +323,7 @@ export function SheetEditor({
                       canvas!.width +
                       " × " +
                       canvas!.height +
-                      "。下方设置决定窄屏和顺序阅读时的排列。"
+                      "。下方设置决定基础阅读顺序。手机和平板可另设窄屏排版。"
                     : canvas
                       ? "自由画布已保留，可随时启用。"
                       : "拖动分组、调整尺寸与图层。应用后使用规约 0.2.30。"}

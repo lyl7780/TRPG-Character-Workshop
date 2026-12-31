@@ -136,6 +136,7 @@
 }
 .characterCard .cardSection[data-binding] .readerMatch,
 .readerBody .cardSection.readerMatch[data-binding] {
+  background-color: var(--cg-tile);
   outline-color: var(--cg-accent);
   outline-offset: -2px;
 }

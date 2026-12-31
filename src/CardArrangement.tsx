@@ -26,6 +26,7 @@ type Props = {
   groups: ReactNode[];
   appearance: ReturnType<typeof styleProps>[];
   reading?: boolean;
+  paperOnly?: boolean;
   editor?: ArrangementEditor;
 };
 
@@ -38,6 +39,7 @@ export function CardArrangement({
   groups,
   appearance,
   editor,
+  paperOnly,
   reading,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -56,6 +58,7 @@ export function CardArrangement({
   const active =
     !!(
       editor ||
+      paperOnly ||
       (!reading && (mode?.narrow === narrow ? mode.paper : !narrow))
     ) && layers.every(Boolean);
   const scale = editor?.scale ?? Math.min(1, width / canvas.width);
@@ -101,7 +104,18 @@ export function CardArrangement({
     : undefined;
   return (
     <div className="ccHost" ref={host} data-editor={!!editor}>
-      {!editor && (
+      {paperOnly && (scrolling || overlaps) ? (
+        <p className="ccPaperStatus">
+          {[
+            scrolling ? scrolling + " 组可滚动" : "",
+            overlaps ? overlaps + " 组有重叠" : "",
+            "可切换顺序阅读",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : null}
+      {!editor && !paperOnly && (
         <div className="ccSwitch" role="group" aria-label="卡片排版">
           <div>
             <button

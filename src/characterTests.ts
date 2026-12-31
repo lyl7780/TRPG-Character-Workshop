@@ -19,14 +19,16 @@ export const cardFeaturesAllowed = (d: Definition) =>
     !d.model.fields.some((f) => f.type === "choice" && f.lookup) &&
     !d.flows.nodes.some((n) => n.type === "branch"));
 export const minimumCardSpec = (d: Definition) =>
-  hasCardStyles(d.model.sheet)
-    ? "0.2.31"
-    : d.model.sheet?.canvas
-      ? "0.2.30"
-      : d.model.sheet?.sections.some((s) => s.layout === "spotlight") ||
-          d.model.fields.some((f) => f.type === "choice" && f.lookup)
-        ? "0.2.9"
-        : "0.2.8";
+  d.model.sheet?.responsive
+    ? "0.2.32"
+    : hasCardStyles(d.model.sheet)
+      ? "0.2.31"
+      : d.model.sheet?.canvas
+        ? "0.2.30"
+        : d.model.sheet?.sections.some((s) => s.layout === "spotlight") ||
+            d.model.fields.some((f) => f.type === "choice" && f.lookup)
+          ? "0.2.9"
+          : "0.2.8";
 export function testOnRoute(
   t: CharacterTest,
   route?: ActiveRoute,

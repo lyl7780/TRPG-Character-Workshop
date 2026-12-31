@@ -16,6 +16,7 @@ import {
 } from "../characterSheet";
 import { requireSpec } from "./project";
 import { syncCanvas } from "./canvasDesign";
+import { syncProfiles } from "./profileDesign";
 
 export function blankSection(id: string): CardSection {
   return { id, title: "新分组", layout: "list", items: [] };
@@ -67,12 +68,14 @@ export function setSpotlight(
         : {}),
     });
     syncCanvas(d.model.sheet!);
+    syncProfiles(d.model.sheet!, { from: group.id, id });
     return id;
   }
   if (!group.items.length && group.layout !== "spotlight") group.wide = true;
   if (!group.title?.trim() || group.title === "新分组") delete group.title;
   group.layout = "spotlight";
   group.items = entry ? [entry] : [];
+  syncProfiles(d.model.sheet!);
   return group.id;
 }
 export function suggestedSheet(d: Definition): CardLayout {

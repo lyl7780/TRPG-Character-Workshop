@@ -30,6 +30,10 @@
 
 规约 [`0.2.29`](72-M3嵌套随机经历与手动续填.md) 在 `model.fields[]` 的手动单选上增加可选 `generator`。空对象表示只从该表等概率抽一项。可用 `includeColumn` 和 `weightColumn` 指定开关筛选与整数权重。`parents` 从最近的上级往外排列，每层用 `via` 指定下级表的关联列、`table` 指定相应上级表，可为本层设置相同两类筛选参数。最多 4 个上级，不能重复使用表。使用上级时可设 `retries` 为 1 至 5，省略表示遇空停止。不能与 `lookup` 或 `deck` 同时设置。移除随机填写后保留已有数据表和选择条件。
 
+规约 [`0.2.32`](78-M4窄屏成卡排版.md) 增加可选的 `model.sheet.responsive`。至少提供 `phone`、`tablet` 之一。每项要求整数上限 `maxWidth`（手机 320 至 600，平板 601 至 1200）、`columns`（1 或 2）及 `groups`。按实际卡片宽度取能覆盖它的最小上限。宽度小于 340 时双栏自动单栏。无匹配时沿用原排版。
+
+`groups` 以数组顺序定义阅读顺序。每个分组按 `section` 标识引用且恰好出现一次。可选 `wide` 用布尔值强制跨栏或单栏，省略时跟随原版。普通分组可选 `layout`（list、tiles）和 `folded: true`。单项特写不能折叠或替换布局。先解析显示条件和空值，再投影到该顺序。切换排版不写入角色存档。示例见[潮声手札](../examples/cases/profiles.ts)。
+
 规约 [`0.2.31`](77-M4成卡样式模板.md) 在 `model.sheet` 增加可选的 `styles`、`defaultStyle` 与各分组的 `appearance`。同一张卡最多 24 个模板，每项为 `id`、`name` 和完整 `settings`。标识唯一，名称长 1 至 48 字符，NFKC 规范化、去除首尾空白、转小写后须非空且唯一。全卡默认和分组的模板标识必须存在。
 
 完整样式包含六位十六进制颜色 `background` 与 `accent`（含前导 `#`），整数圆角 `radius`（0 至 32），整数百分比 `scale`（85 至 160），`alignment`（auto、left、center、right），`density`（compact、normal、relaxed），`border`（line、stripe、plain）和 `font`（sans、serif）。无外部样式表、路径或脚本入口。

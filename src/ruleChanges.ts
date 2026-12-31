@@ -86,6 +86,14 @@ const fields: Record<string, string> = {
   test: "检查条件",
   message: "提示",
   layout: "样式",
+  appearance: "分组样式",
+  settings: "模板设置",
+  width: "画布宽度",
+  height: "画布高度",
+  flow: "自动分栏",
+  frames: "图层位置与次序",
+  maxWidth: "最大宽度",
+  groups: "分组顺序与设置",
   items: "展示项",
   wide: "宽度",
   details: "说明展示",
@@ -98,6 +106,10 @@ const fields: Record<string, string> = {
 };
 const showValues = new Set([
   "base",
+  "width",
+  "height",
+  "maxWidth",
+  "flow",
   "budget",
   "expression",
   "rerolls",
@@ -253,6 +265,28 @@ function definitionParts(m: Mod) {
   ]);
   group("成卡展示", [
     item("layout", "角色卡栏数", model.sheet?.columns),
+    ...(model.sheet?.canvas
+      ? [item("canvas", "成卡自由画布", model.sheet.canvas)]
+      : []),
+    ...(model.sheet?.defaultStyle
+      ? [
+          item(
+            "defaultStyle",
+            "全卡默认模板",
+            model.sheet.styles?.find((t) => t.id === model.sheet?.defaultStyle)
+              ?.name ?? model.sheet.defaultStyle,
+          ),
+        ]
+      : []),
+    ...(model.sheet?.styles ?? []).map((t) =>
+      item("style:" + t.id, "样式模板 · " + t.name, t),
+    ),
+    ...(model.sheet?.responsive?.phone
+      ? [item("phone", "手机排版", model.sheet.responsive.phone)]
+      : []),
+    ...(model.sheet?.responsive?.tablet
+      ? [item("tablet", "平板排版", model.sheet.responsive.tablet)]
+      : []),
     ...(model.sheet?.sections ?? []).map((s) =>
       item("section:" + s.id, s.title || "单项特写", s),
     ),

@@ -1,0 +1,119 @@
+.crSwitch .crAll {
+  color: var(--gold);
+  min-height: 34px;
+  border: 1px solid var(--edge);
+  background: #192332;
+}
+.crSwitch button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.crSwitch > div {
+  min-width: 0;
+}
+.crSwitch > div button {
+  min-width: 0;
+}
+@container dossier (max-width: 410px) {
+  .crSwitch > div {
+    width: 100%;
+  }
+  .crSwitch > div button {
+    flex: 1;
+    padding-inline: 3px;
+  }
+  .crSwitch > div button svg {
+    display: none;
+  }
+  .crSwitch .crAll {
+    margin-left: auto;
+    padding: 3px 9px;
+    min-height: 32px;
+  }
+}
+@container dossier (min-width:340px) {
+  .cardSections[data-device][data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.cardSection .crFold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: inherit;
+  border-radius: 4px;
+}
+.cardSection .crFold svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--gold);
+}
+.cardSection .crFold[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.cardSection .crFold:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.characterCard .cardSection[data-folded="true"] .cardSectionTitle {
+  margin-bottom: 0;
+}
+.cardSection[data-folded] .cardSectionTitle h2 {
+  flex: 1;
+  min-width: 0;
+}
+.cardSection[data-folded] .cardSectionTitle > svg {
+  flex: none;
+}
+@container character-group (max-width: 220px) {
+  .cardSections[data-device] .cardValues[data-view="tiles"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cardSections[data-device] .cardValues[data-view="list"] .characterValue {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 5px;
+  }
+  .cardSections[data-device]
+    .cardValues[data-view="list"]
+    .characterValue
+    .valueCaption,
+  .cardSections[data-device]
+    .cardValues[data-view="list"]
+    .characterValue
+    small,
+  .cardSections[data-device]
+    .cardValues[data-view="list"]
+    .characterValue
+    progress {
+    grid-column: 1/-1;
+  }
+  .cardSections[data-device]
+    .cardValues[data-view="list"]
+    .characterValue
+    strong {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .cardSections[data-device] .cardValues[data-view="list"] .characterValue svg {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .cardSections[data-device] .cardSectionTitle > svg {
+    display: none;
+  }
+  .cardSections[data-device] .cardSectionTitle {
+    flex-wrap: wrap;
+  }
+}

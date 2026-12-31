@@ -380,6 +380,12 @@ export async function checkCharacterCard(p) {
   await press("本组样式");
   await press("使用配色羊皮纸");
   await press("应用样式");
+  await press("窄屏排版");
+  await press("启用手机排版");
+  await press("上移航行本领");
+  await press("设置分组随身行装");
+  await p.getByRole("checkbox", { name: "初始收起", exact: true }).check();
+  await press("应用排版");
   await press("放大预览");
   const view = p.getByRole("dialog", { name: "成卡大图预览" });
   await view.getByRole("button", { name: "自由画布", exact: true }).click();
@@ -400,6 +406,23 @@ export async function checkCharacterCard(p) {
     "rgb(224, 238, 233)",
   );
   await expect(view).not.toContainText("本地试排");
+  await expect(view.locator(".cardSections")).toHaveAttribute(
+    "data-device",
+    "phone",
+  );
+  await expect(view.locator(".cardSection").nth(2)).toHaveAttribute(
+    "data-group",
+    "skills",
+  );
+  await expect(view.locator('[data-group="cargo"]')).toHaveAttribute(
+    "data-folded",
+    "true",
+  );
+  await view.getByRole("button", { name: "展开分组随身行装" }).click();
+  await expect(view.locator('[data-group="cargo"]')).toHaveAttribute(
+    "data-folded",
+    "false",
+  );
   await press("关闭大图");
   await press("返回工程列表");
 }
