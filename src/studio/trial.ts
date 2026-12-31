@@ -1,3 +1,10 @@
+import {
+  verifyBlock,
+  inspectProbe,
+  isCheck,
+  type BlockCheck,
+  type Probe,
+} from "./blockChecks";
 import { sameGeneration } from "../generation";
 import type { GenerationProof } from "../contracts";
 import type { Definition, Mod } from "../contracts";
@@ -28,7 +35,7 @@ type Step = {
   table?: string;
   hand?: { round: number; rows: string[]; weighted?: true };
   generated?: GenerationProof[];
-  action: Action;
+  action: Action | BlockCheck;
   path: string[];
   callPath?: string[];
   draws: { sides: number; face: number }[];
@@ -107,6 +114,33 @@ export function trialError(e: unknown) {
   return known.get(message) ?? (message || "试跑失败，请检查当前规则");
 }
 
+// The same route identity is required for a read-only check as for a write.
+function pathInCall(mod: Mod, next: Draft) {
+  return next.subflow?.frames.map(({ flow, index }) => {
+    const step = subflowById(mod, flow)!.steps[index];
+    return [flow, index, step.type, step.bind].join(":");
+  });
+}
+export function addBlockCheck(mod: Mod, t: Trial, probe: Probe): Trial {
+  const result = inspectProbe(mod, t.draft, probe);
+  if (result.state !== "blocked" || !result.reason) throw Error(result.message);
+  if (result.reason.length > 4000)
+    throw Error("本次拦截信息过长，请先检查规则。");
+  const callPath = pathInCall(mod, t.draft);
+  const step: Step = {
+    node: t.draft.node,
+    mode: t.mode,
+    draws: [],
+    groups: [],
+    path: [],
+    ...(callPath ? { callPath } : {}),
+    action: {
+      action: "trial.block",
+      payload: { probe: structuredClone(probe), reason: result.reason },
+    },
+  };
+  return { ...t, steps: [...t.steps, step] };
+}
 // Work on a local cursor. A failed roll, retry or batch never advances the
 // queue, changes the previous draft or falls back to live random values.
 function apply(
@@ -226,10 +260,7 @@ function apply(
   });
   const path = next.path.slice(draft.path.length);
   // IDs and positions, never the player's answers or the cancel checkpoints.
-  const callPath = next.subflow?.frames.map(({ flow, index }) => {
-    const step = subflowById(mod, flow)!.steps[index];
-    return [flow, index, step.type, step.bind].join(":");
-  });
+  const callPath = pathInCall(mod, next);
   if (repeat && JSON.stringify(callPath) !== JSON.stringify(repeat.callPath))
     throw Error("子流程的调用位置或步骤已改变");
   const generated = generating
@@ -487,6 +518,19 @@ export function* replaySteps(
   const trace = startTrace(trial.draft.node);
   for (const [i, step] of steps.entries()) {
     try {
+      if (isCheck(step.action)) {
+        if (
+          trial.draft.node !== step.node ||
+          JSON.stringify(pathInCall(mod, trial.draft)) !==
+            JSON.stringify(step.callPath)
+        )
+          throw Error("拦截检查的页面或子流程位置已改变");
+        verifyBlock(mod, trial.draft, step.action);
+        // No traversal, resource change or test input is recorded for a probe.
+        trial = { ...trial, steps: [...trial.steps, structuredClone(step)] };
+        yield;
+        continue;
+      }
       trial = apply(
         mod,
         trial,

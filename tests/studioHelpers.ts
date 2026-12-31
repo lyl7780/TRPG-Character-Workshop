@@ -11,12 +11,36 @@ export function studioServer() {
   // Let Windows pick a free port outside its reserved ranges. The test
   // fixture and any new browser profiles must visit the same origin.
   test.use({
-    baseURL: async ({}, use) => {
+    baseURL: async ({ browser }, use) => {
       if (!server) {
         mkdirSync("output/studio", { recursive: true });
-        server = await preview({
-          preview: { host: "127.0.0.1", port: 0, strictPort: true },
-        });
+        // Windows may assign a port that Edge blocks (observed 1719).
+        // Check the browser before any test creates state on this origin.
+        const probe = await browser.newPage();
+        try {
+          for (let attempt = 1; attempt <= 5; attempt++) {
+            server = await preview({
+              preview: { host: "127.0.0.1", port: 0, strictPort: true },
+            });
+            try {
+              await probe.goto(previewURL("/catalog.json"), {
+                waitUntil: "commit",
+              });
+              break;
+            } catch (error) {
+              await server.close();
+              server = undefined;
+              if (
+                attempt === 5 ||
+                !(error instanceof Error) ||
+                !error.message.includes("net::ERR_UNSAFE_PORT")
+              )
+                throw error;
+            }
+          }
+        } finally {
+          await probe.close();
+        }
       }
       await use(previewURL());
     },

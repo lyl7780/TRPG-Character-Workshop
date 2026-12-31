@@ -129,6 +129,94 @@ dialog.trialCases {
   height: 38px;
   flex: 1 1 130px;
 }
+
+.trialCases .caseHint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+  align-items: center;
+  justify-content: space-between;
+}
+.trialCases .caseHint p {
+  flex: 1 1 430px;
+}
+.trialCases .blockEditor {
+  display: contents;
+}
+.trialCases .blockEditor section {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.trialCases .blockEditor > button {
+  background: transparent;
+  border-color: var(--edge);
+  color: var(--dim);
+}
+.trialCases .blockEditor > button:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.trialCases .blockEditor section {
+  background: #121e2b;
+  border-radius: 9px;
+  margin-top: 8px;
+  padding: 9px 13px;
+  overflow-wrap: anywhere;
+}
+.trialCases .blockInputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 10px 0;
+}
+.trialCases .blockInputs label {
+  flex: 1 1 166px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.trialCases .blockInputs select {
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: #101720;
+  font: inherit;
+  color: #edf3fb;
+  text-overflow: ellipsis;
+}
+.trialCases .blockInputs select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.trialCases .blockInputs :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 7px 9px;
+  margin: 0;
+  font-size: 14px;
+}
+.trialCases .blockEditor p {
+  color: #ffc4a0;
+  font-size: 14px;
+}
+.trialCases .blockEditor p[data-ok="true"] {
+  color: #94dfca;
+}
+.trialCases .blockSummary {
+  padding-inline-start: 1.4em;
+  font-size: 14px;
+  line-height: 1.7;
+  list-style: disc;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.trialCases .blockSummary b {
+  font-weight: 500;
+  color: #e7ebf3;
+}
+
 .trialCases .caseIntro small {
   margin-top: 5px;
 }
@@ -206,6 +294,8 @@ dialog.trialCases {
   accent-color: var(--gold);
 }
 .trialCases .caseList {
+  grid-auto-rows: max-content;
+  align-content: start;
   overflow: auto;
   display: grid;
   gap: 6px;

@@ -25,6 +25,31 @@ const mode = T.Union(
   ["random", "fixed", "low", "high"].map((v) => T.Literal(v)),
 );
 const position = T.Integer({ minimum: 1, maximum: 500_000_000 });
+const blockAction = object({
+  action: T.Literal("trial.block"),
+  payload: object({
+    reason: T.String({ minLength: 1, maxLength: 4000 }),
+    probe: T.Union([
+      object({ kind: T.Literal("advance") }),
+      object({ kind: T.Literal("reroll"), target: id }),
+      object({
+        kind: T.Literal("choice"),
+        target: id,
+        row: id,
+        table: T.Optional(id),
+      }),
+      object({
+        kind: T.Literal("rank"),
+        target: id,
+        row: id,
+        table: T.Optional(id),
+        amount: T.Integer({ minimum: 0, maximum: 10000 }),
+      }),
+      object({ kind: T.Literal("redraw"), target: id, table: id }),
+      object({ kind: T.Literal("swap"), target: id, table: id, row: id }),
+    ]),
+  }),
+});
 const step = object({
   node: id,
   table: T.Optional(id),
@@ -88,7 +113,7 @@ const trace = object({
   ),
 });
 const schema = object({
-  format: T.Literal("tcw.trials/1"),
+  format: T.Union([T.Literal("tcw.trials/1"), T.Literal("tcw.trials/2")]),
   modId: id,
   cases: T.Array(
     object({
@@ -104,13 +129,26 @@ const schema = object({
     { minItems: 1, maxItems: maxCases },
   ),
 });
-type Archive = { format: "tcw.trials/1"; modId: string; cases: CaseData[] };
+type Archive = {
+  format: "tcw.trials/1" | "tcw.trials/2";
+  modId: string;
+  cases: CaseData[];
+};
+function archiveFormat(cases: CaseData[]) {
+  return cases.some((c) =>
+    c.recording.steps.some((s) => s.action.action === "trial.block"),
+  )
+    ? "tcw.trials/2"
+    : "tcw.trials/1";
+}
 const validator = new Ajv({ ownProperties: true });
 const valid = validator.compile<Archive>(schema);
 const validId = validator.compile<string>(id);
+const validBlock = validator.compile(blockAction);
 const invalid = "案例文件内容无效，请使用 Studio 单独导出的 .trpgtests 文件。";
 function validate(data: unknown, modId: string) {
-  if (!valid(data)) throw Error(invalid);
+  if (!valid(data) || archiveFormat(data.cases) !== data.format)
+    throw Error(invalid);
   // The package identifier can be edited within one local project. Bind this
   // export to the current package without rewriting the original observations.
   if (data.modId !== modId)
@@ -123,6 +161,19 @@ function validate(data: unknown, modId: string) {
     )
       throw Error(invalid);
     for (const step of c.recording.steps) {
+      if (step.action.action === "trial.block") {
+        if (
+          !validBlock(step.action) ||
+          step.draws.length ||
+          step.groups.length ||
+          step.path.length ||
+          step.table !== undefined ||
+          step.generated ||
+          step.hand
+        )
+          throw Error(invalid);
+        continue;
+      }
       // Use the same payload schema as the player. Imported steps are never
       // dispatched during import and cannot perform formal-character edits.
       if (
@@ -147,7 +198,7 @@ export function packCases(items: TrialCase[], modId: string) {
   checkBook(items);
   if (!items.length) throw Error("请先保存一个案例。");
   const body = JSON.stringify({
-    format: "tcw.trials/1",
+    format: archiveFormat(items),
     modId,
     cases: items.map(({ name, saved, lock, recording }) => ({
       name,

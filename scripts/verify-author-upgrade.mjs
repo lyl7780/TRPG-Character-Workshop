@@ -211,6 +211,63 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.11" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/五类机制复测-" + version + ".zip"),
+    );
+    const send = async (label, name) => {
+      const bytes = files["04-双骰与卡组/" + name];
+      assert.ok(bytes);
+      await p
+        .getByLabel(label)
+        .setInputFiles({
+          name,
+          mimeType: "application/zip",
+          buffer: Buffer.from(bytes),
+        });
+    };
+    await send("选择工程或 MOD", "原工程.trpgproject");
+    const oldProject = await project();
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await send("选择案例文件", "正反案例.trpgtests");
+    await expect(p.locator(".trialCases").getByRole("alert")).toContainText(
+      "案例文件内容无效",
+    );
+    await expect(rows).toHaveCount(0);
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await expect(p.locator(".projectOpen")).toHaveCount(2);
+    await serve(version);
+    await expect(p.locator(".projectOpen")).toHaveCount(2);
+    await p.locator(".projectOpen").filter({ hasText: "双曜宝石匣" }).click();
+    assert.deepEqual(await project(), oldProject);
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await send("选择案例文件", "正反案例.trpgtests");
+    await expect(rows).toHaveCount(3);
+    await click("全部复测");
+    await expect(p.locator(".caseCounts")).toContainText("一致 3");
+    const guardCases = await exportCases();
+    assert.equal(guardCases.format, "tcw.trials/2");
+    assert.deepEqual(
+      guardCases.cases,
+      JSON.parse(
+        strFromU8(
+          unzipSync(files["04-双骰与卡组/正反案例.trpgtests"])["trials.json"],
+        ),
+      ).cases,
+    );
+    await click("第三次换牌应失败，再抽配石", "带入试跑");
+    await expect(p.getByText("试跑完成")).toBeVisible();
+    await click("试跑案例", "关闭试跑案例", "返回编辑器");
+    assert.deepEqual(await project(), oldProject);
+    assert.deepEqual(errors, []);
+    console.log(
+      channel,
+      "上一版能读原工程，拒绝含拦截检查的新案例。升级后工程保持不变，三条路线复测与回读通过。",
+    );
+  }
   if (previous === "0.3.0-alpha.10" && previewVersion(version).stage === 3) {
     await back();
     const files = unzipSync(

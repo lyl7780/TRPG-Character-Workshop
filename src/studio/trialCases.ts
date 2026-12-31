@@ -114,6 +114,13 @@ export function mergeCases(local: TrialCase[], incoming: CaseData[]) {
   return { items, renamed, skipped, added: items.length - local.length };
 }
 
+export function blockSteps(c: CaseData) {
+  return c.recording.steps.flatMap((step, i) =>
+    step.action.action === "trial.block"
+      ? [{ number: i + 1, node: step.node, check: step.action.payload }]
+      : [],
+  );
+}
 export const classify = (result: Verdict) =>
   result.issue ? "中断" : result.differences.length ? "变化" : "一致";
 export function verdict({ trial, differences, issue, trace }: Replay): Verdict {
@@ -134,10 +141,24 @@ export function caseReport(
 ) {
   const cases = items.map((c) => {
     const result = results.get(c.id);
+    const blocks = blockSteps(c);
     return {
       name: c.name,
       source: c.lock,
       steps: c.recording.steps.length,
+      ...(blocks.length
+        ? {
+            blocks: blocks.map(({ number, node, check }) => ({
+              step: number,
+              node,
+              ...check,
+              passed:
+                !result || result.reached + 1 < number
+                  ? null
+                  : result.reached >= number,
+            })),
+          }
+        : {}),
       status: result ? classify(result) : "未复测",
       ...(result && {
         testedAt: new Date(result.tested).toISOString(),

@@ -25,9 +25,12 @@ import { filePart } from "../fileName";
 import type { Mod } from "../contracts";
 import { title } from "./project";
 import { readCases, writeCases, type Entry } from "./store";
-import { type Replay, type Trial } from "./trial";
+import { addBlockCheck, type Replay, type Trial } from "./trial";
+import { explainBlock, probeLabel } from "./blockChecks";
+import { useBlockEditor } from "./BlockCheckEditor";
 import {
   capture,
+  blockSteps,
   caseReport,
   classify,
   mergeCases,
@@ -70,6 +73,12 @@ function recordedSteps(mod: Mod, item: TrialCase) {
   return item.recording.steps.map((step, i) => {
     const { action, hand, draws } = step;
     let label: string = actionLabels[action.action];
+    if (action.action === "trial.block")
+      label +=
+        " · " +
+        probeLabel(mod, action.payload.probe) +
+        " · " +
+        explainBlock(action.payload.reason);
     const flowName = (id: string) => subflowById(mod, id)?.title ?? id;
     if (action.action === "subflow.open")
       label += " · " + flowName(action.payload.target);
@@ -201,10 +210,17 @@ export function CaseBook({
   const issue = nameIssue(name, items);
   const count = (s: string) =>
     items.filter((c) => badge(results.get(c.id)) === s).length;
-  const hasTrial = !!trial.steps.length && !partial;
   const finished = mod.flows.nodes.some(
     (n) => n.id === trial.draft.node && n.type === "end",
   );
+  const block = useBlockEditor(
+    mod,
+    trial.draft,
+    visible && !partial && !finished,
+    busy,
+  );
+  const hasTrial = (!!trial.steps.length || block.checking) && !partial;
+  const checks = item ? blockSteps(item) : [];
   useLayoutEffect(() => {
     if (!visible) return;
     if (paused) dialog.current?.close();
@@ -251,6 +267,7 @@ export function CaseBook({
   function close() {
     if (status === "saving") return;
     task.current?.abort();
+    block.reset();
     show(false);
   }
   async function run(
@@ -288,12 +305,17 @@ export function CaseBook({
     notify(text);
   }
   function add() {
-    if (!hasTrial || issue) return;
+    if (!hasTrial || issue || (block.checking && !block.probe)) return;
     void run("saving", async () => {
-      const next = capture(mod, trial, name);
+      const next = capture(
+        mod,
+        block.probe ? addBlockCheck(mod, trial, block.probe) : trial,
+        name,
+      );
       await save([next, ...items], "已在本机保存「" + next.name + "」。");
       focus(next.id);
       setName("");
+      block.reset();
     });
   }
   function remove(c: TrialCase) {
@@ -377,6 +399,7 @@ export function CaseBook({
       }
       report((before) => new Map(before).set(c.id, verdict(result)));
       if (mode === "open") {
+        block.reset();
         show(false);
         apply(result);
       }
@@ -486,10 +509,12 @@ export function CaseBook({
             </header>
             <div className="caseScroll">
               <div className="caseIntro" hidden={coverage}>
-                <p>
-                  案例保存试填内容、操作、随机结果和预期值。仅存于本机此工程，不随工程备份或
-                  MOD 导出。
-                </p>
+                <div className="caseHint">
+                  <p>
+                    案例含试填内容、操作、随机结果和预期值。保存在本机，可单独导出。
+                  </p>
+                  {block.editor}
+                </div>
                 {hasTrial ? (
                   <form
                     onSubmit={(e) => {
@@ -500,6 +525,7 @@ export function CaseBook({
                     <label>
                       当前试跑 · {finished ? "已完成" : "进行中"} ·{" "}
                       {trial.steps.length} 步
+                      {block.checking ? " + 1 次检查" : ""}
                       <input
                         aria-label="案例名称"
                         disabled={status === "saving"}
@@ -509,7 +535,14 @@ export function CaseBook({
                         onChange={(e) => setName(e.target.value)}
                       />
                     </label>
-                    <button disabled={busy || !!issue || !book}>
+                    <button
+                      disabled={
+                        busy ||
+                        !!issue ||
+                        !book ||
+                        (block.checking && !block.probe)
+                      }
+                    >
                       <Save />
                       保存为案例
                     </button>
@@ -521,7 +554,7 @@ export function CaseBook({
                   <small>
                     {partial
                       ? "复测中断，请回到试跑完成一次有效操作后再保存。"
-                      : "先在试跑中填写内容、掷骰或前进，再来保存当前路线。"}
+                      : "可直接检查必填项，或在试跑中填写、掷骰或前进后再保存路线。"}
                   </small>
                 )}
               </div>
@@ -647,6 +680,7 @@ export function CaseBook({
                           <small>
                             {c.recording.finished ? "已完成" : "中途"} ·{" "}
                             {c.recording.steps.length} 步 · v{c.lock.version}
+                            {blockSteps(c).length > 0 && " · 含拦截检查"}
                           </small>
                         </button>
                       ))}
@@ -781,7 +815,11 @@ export function CaseBook({
                           ) : (
                             <>
                               <b>结果一致 · {current.reached} 步</b>
-                              <p>字段值、数值项和点数收支均符合预期。</p>
+                              <p>
+                                {checks.length
+                                  ? "拦截原因和角色数据都符合预期。"
+                                  : "字段值、数值项和点数收支均符合预期。"}
+                              </p>
                             </>
                           )}
                         </div>
@@ -789,6 +827,22 @@ export function CaseBook({
                         <p>
                           复测会从头重放已记录的步骤，不消耗当前试跑的骰面或抽牌位置。
                         </p>
+                      )}
+                      {checks.length > 0 && (
+                        <ul className="blockSummary" aria-label="预期拦截">
+                          {checks.map(({ number, check }) => (
+                            <li key={number}>
+                              <b>
+                                第 {number} 步 ·{" "}
+                                {current && current.reached >= number
+                                  ? "已拦截"
+                                  : "预期拦截"}{" "}
+                                · {probeLabel(mod, check.probe)}
+                              </b>{" "}
+                              · {explainBlock(check.reason)}
+                            </li>
+                          ))}
+                        </ul>
                       )}
                       <details>
                         <summary>
@@ -861,6 +915,7 @@ export function CaseBook({
   );
 }
 const actionLabels = {
+  "trial.block": "拦截检查",
   "input.set": "填写内容",
   "choice.set": "选择记录",
   "choice.clear": "清除选项",
