@@ -31,6 +31,7 @@ import { DerivedBatch } from "./DerivedBatch";
 import { poolBounds, boundsText, conditionText } from "../limits";
 import { useBudgetSamples } from "./BudgetSamples";
 import { budgetLinks, buyingLimit, incoming, hasLimits } from "../settlement";
+import { modifierPlan, ModifierProblem } from "../derivation";
 import { ConditionEditor } from "./ConditionEditor";
 import type { Metric, MetricLabels } from "./conditions";
 
@@ -399,6 +400,29 @@ function RuleEditor({
         inputs={inputs}
         paused={!!blocker}
         options={testKeys}
+        checkLinks={(candidate) => {
+          const def = p.def;
+          const modified = rules.modifiers!.map((entry) =>
+            entry.id === rule.id ? candidate : entry,
+          );
+          try {
+            modifierPlan(
+              { ...def, rules: { ...rules, modifiers: modified } },
+              numbers,
+            );
+          } catch (error) {
+            // Keep a pre-existing, unrelated problem in another unfinished
+            // rule from preventing a local edit.
+            if (error instanceof ModifierProblem && error.id !== rule.id) {
+              try {
+                modifierPlan(def, numbers);
+              } catch {
+                return;
+              }
+            }
+            throw error;
+          }
+        }}
         choice={options.find((o) => o.key === selected)?.label}
         target={numericLabel(p.def, rule.target)}
         change={patch}

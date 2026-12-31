@@ -211,6 +211,70 @@ try {
     previous,
     "回到旧版仍能读取改名后的案例，6 条复测通过，导出内容一致",
   );
+  if (previous === "0.3.0-alpha.12" && previewVersion(version).stage === 3) {
+    await back();
+    const files = unzipSync(
+      readFileSync("output/studio/星台校勘-" + version + ".zip"),
+    );
+    const send = async (label, name) => {
+      const bytes = files["02-蓝图版/" + name];
+      assert.ok(bytes);
+      await p
+        .getByLabel(label)
+        .setInputFiles({
+          name,
+          mimeType: "application/zip",
+          buffer: Buffer.from(bytes),
+        });
+    };
+    const openBlue = async () => {
+      await expect(p.locator(".projectOpen")).toHaveCount(2);
+      await p.locator(".projectOpen").filter({ hasText: "星台校勘" }).click();
+      await p
+        .locator(".studioRail")
+        .getByRole("button", { name: "计算与条件", exact: true })
+        .click();
+    };
+    const runBlue = async () => {
+      await expect(rows).toHaveCount(8);
+      await click("全部复测");
+      await expect(p.locator(".caseCounts")).toContainText("一致 8");
+      return exportCases();
+    };
+    await send("选择工程或 MOD", "工程.trpgproject");
+    const older = await project();
+    await click("试跑", "试跑案例");
+    await expect(button("导入案例")).toBeEnabled();
+    await send("选择案例文件", "八条路线.trpgtests");
+    const trials = await runBlue();
+    await click("关闭试跑案例", "返回编辑器", "返回工程列表");
+    await serve(version);
+    await openBlue();
+    await click("逻辑蓝图", "完成查看");
+    assert.deepEqual(await project(), older);
+    await click("逻辑蓝图", "加值计算");
+    await p.locator('.bpNode[data-id="amount.0"]').click();
+    await p.getByLabel("常量数值", { exact: true }).fill("3");
+    await click("应用蓝图");
+    await expect(p.locator(".saveState")).toHaveText("已保存");
+    const updated = await project();
+    const rule = updated["project.json"].def.rules.modifiers[0];
+    assert.equal(rule.amount, "min(3, floor((base + spent) / 3))");
+    assert.equal(rule.when, older["project.json"].def.rules.modifiers[0].when);
+    await click("返回工程列表");
+    await serve(previous);
+    await openBlue();
+    await expect(p.getByLabel("加值公式")).toHaveValue(rule.amount);
+    await expect(button("返回可视配置")).toBeDisabled();
+    assert.deepEqual(await project(), updated);
+    await click("试跑", "试跑案例");
+    assert.deepEqual(await runBlue(), trials);
+    assert.deepEqual(errors, []);
+    console.log(
+      channel,
+      "旧工程打开蓝图摘要不变。修改上限，回旧版核对公式及工程内容，八条案例一致。",
+    );
+  }
   if (previous === "0.3.0-alpha.11" && previewVersion(version).stage === 3) {
     await back();
     const files = unzipSync(

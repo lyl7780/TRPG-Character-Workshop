@@ -34,9 +34,62 @@ const precedence = new Map([
   ["/", 5],
 ]);
 
+export type FormulaNode = {
+  kind: Expr["kind"];
+  token: string;
+  at: number;
+  args: FormulaNode[];
+  read: Expr["read"];
+};
+export function operatorPriority(op: string) {
+  return precedence.get(op) ?? 0;
+}
+type Observer = (
+  expr: Expr,
+  token: string,
+  at: number,
+  ...args: Expr[]
+) => void;
+// Studio can inspect a tree built by the same parser that executes the MOD.
+// Player evaluation has no observer and retains no syntax nodes.
+export function formulaTree(
+  text: string,
+  field = "公式",
+  sourceLimit = 0,
+  record?: (at: number, value: number | boolean) => void,
+): FormulaNode {
+  const nodes = new Map<Expr, FormulaNode>();
+  const result = parse(text, field, sourceLimit, (expr, token, at, ...args) => {
+    if (record) {
+      const tap =
+        <T extends number | boolean>(read: (v: Inputs) => T) =>
+        (inputs: Inputs) => {
+          const value = read(inputs);
+          record(at, value);
+          return value;
+        };
+      if (expr.kind === "number") expr.read = tap(expr.read);
+      else expr.read = tap(expr.read);
+    }
+    nodes.set(expr, {
+      kind: expr.kind,
+      token,
+      at,
+      args: args.map((a) => nodes.get(a)!),
+      read: expr.read,
+    });
+  });
+  return nodes.get(result)!;
+}
+
 // Parse both operands, including short-circuited branches. A divisor must be
 // a positive literal so every approved rule is defined for every legal input.
-function parse(text: string, field: string, sourceLimit: number): Expr {
+function parse(
+  text: string,
+  field: string,
+  sourceLimit: number,
+  observe?: Observer,
+): Expr {
   let pos = 0;
   function fail(reason: string, at = pos): never {
     throw Error(field + "第 " + (at + 1) + " 位 · " + reason);
@@ -83,47 +136,59 @@ function parse(text: string, field: string, sourceLimit: number): Expr {
     }
     if (token === "!" || token === "not") {
       const e = bool(parseExpr(3), at);
-      return { kind: "condition", read: (v) => !e.read(v) };
+      const result: Condition = { kind: "condition", read: (v) => !e.read(v) };
+      observe?.(result, token, at, e);
+      return result;
     }
     if (token === "-") {
       const e = numeric(atom(), at);
-      return { ...e, read: (v) => -e.read(v) };
+      const result: Numeric = { ...e, read: (v) => -e.read(v) };
+      observe?.(result, token, at, e);
+      return result;
     }
     if (/^\d+$/.test(token)) {
       const value = Number(token);
-      return number(value, true, () => value, at);
+      const result = number(value, true, () => value, at);
+      observe?.(result, token, at);
+      return result;
     }
     if (Object.hasOwn(bounds, token)) {
       const key = token as keyof Inputs;
-      return number(
+      const result = number(
         key === "source" ? sourceLimit : bounds[key],
         true,
         (v) => v[key],
         at,
       );
+      observe?.(result, token, at);
+      return result;
     }
     if (["floor", "ceil", "min", "max"].includes(token)) {
       expect("(");
       const a = numeric(parseExpr(1), at);
       if (token === "floor" || token === "ceil") {
         expect(")");
-        return number(
+        const result = number(
           Math.ceil(a.limit),
           true,
           (v) => Math[token](a.read(v)),
           at,
         );
+        observe?.(result, token, at, a);
+        return result;
       }
       expect(",");
       const b = numeric(parseExpr(1), at);
       expect(")");
       const fn = token === "min" ? Math.min : Math.max;
-      return number(
+      const result = number(
         Math.max(a.limit, b.limit),
         a.integer && b.integer,
         (v) => fn(a.read(v), b.read(v)),
         at,
       );
+      observe?.(result, token, at, a, b);
+      return result;
     }
     return fail("无法识别「" + token + "」", at);
   }
@@ -189,7 +254,10 @@ function parse(text: string, field: string, sourceLimit: number): Expr {
       pos += op.length;
       if (op === "/" && !/^[1-9]\d*$/.test(peek()))
         fail("除数须填写正整数常量");
-      left = combine(left, op, parseExpr(priority + 1), at);
+      const right = parseExpr(priority + 1);
+      const next = combine(left, op, right, at);
+      observe?.(next, op, at, left, right);
+      left = next;
     }
   }
   const expression = parseExpr(1);

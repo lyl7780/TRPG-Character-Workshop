@@ -1,6 +1,6 @@
 {
   "name": "trpg-character-workshop",
-  "version": "0.3.0-alpha.12",
+  "version": "0.3.0-alpha.13",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -27,6 +27,7 @@
     "reference:kit": "node scripts/reference-kit.mjs",
     "generation:kit": "node scripts/generation-kit.mjs",
     "matrix:kit": "node scripts/matrix-kit.mjs",
+    "blueprint:kit": "node scripts/blueprint-kit.mjs",
     "migration:kit": "node scripts/migration-kit.mjs",
     "verify:cases": "node scripts/verify-case-kits.mjs",
     "verify:release": "node scripts/verify-release.mjs",

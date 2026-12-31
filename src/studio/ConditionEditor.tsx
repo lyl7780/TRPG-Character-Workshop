@@ -6,6 +6,7 @@ import {
   SlidersHorizontal,
   Trash2,
   X,
+  Workflow,
 } from "lucide-react";
 import {
   compileModifier,
@@ -26,9 +27,10 @@ import {
   type MetricLabels,
   type Adjustment,
 } from "./conditions";
+import { BlueprintEditor } from "./BlueprintEditor";
 import "./conditions.css";
 
-type Props = {
+export type ConditionProps = {
   rule: Modifier;
   target: string;
   choice?: string;
@@ -37,6 +39,7 @@ type Props = {
   inputs: Inputs;
   paused?: boolean;
   options: ReadonlySet<string>;
+  checkLinks: (rule: Modifier) => void;
   change: (fields: Partial<Modifier>) => void;
 };
 function Summary({
@@ -44,7 +47,7 @@ function Summary({
   labels,
   choice,
   target,
-}: { model: Simple } & Pick<Props, "labels" | "choice" | "target">) {
+}: { model: Simple } & Pick<ConditionProps, "labels" | "choice" | "target">) {
   const { conditions, effect } = describeSimple(model, labels);
   return (
     <div className="conditionSummary">
@@ -87,7 +90,7 @@ function Builder({
   close,
   choice,
   target,
-}: Props & { model: Simple; close: () => void }) {
+}: ConditionProps & { model: Simple; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -422,9 +425,10 @@ function Builder({
     </dialog>
   );
 }
-export function ConditionEditor(props: Props) {
+export function ConditionEditor(props: ConditionProps) {
   const { rule, change } = props;
   const model = simpleRule(rule);
+  const [blueprint, showBlueprint] = useState(false);
   const [formula, switchTo] = useState(!model);
   const [editing, edit] = useState(false);
   const manual = formula || !model;
@@ -451,6 +455,10 @@ export function ConditionEditor(props: Props) {
               配置条件
             </button>
           )}
+          <button onClick={() => showBlueprint(true)}>
+            <Workflow />
+            逻辑蓝图
+          </button>
           <button disabled={!model} onClick={() => switchTo(!manual)}>
             {manual ? (
               <>
@@ -475,7 +483,7 @@ export function ConditionEditor(props: Props) {
         <>
           {!model && (
             <small className="missingMetric">
-              当前表达式无法完整转为可视配置，已保留原公式。可继续在这里编辑。
+              当前表达式无法完整转为可视配置，已保留原公式。可以打开逻辑蓝图或继续手写。
             </small>
           )}
           <div className="formPair">
@@ -525,6 +533,18 @@ export function ConditionEditor(props: Props) {
             </p>
           </details>
         </>
+      )}
+      {blueprint && (
+        <BlueprintEditor
+          {...props}
+          close={() => showBlueprint(false)}
+          apply={(patch) => {
+            if (patch.when !== rule.when || patch.amount !== rule.amount)
+              change(patch);
+            switchTo(!simpleRule({ ...rule, ...patch }));
+            showBlueprint(false);
+          }}
+        />
       )}
       {editing && model && (
         <Builder {...props} model={model} close={() => edit(false)} />
