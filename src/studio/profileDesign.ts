@@ -30,6 +30,7 @@ export function syncProfiles(
     for (const entry of profile.groups) {
       const s = defs.get(entry.section);
       if (!s || seen.has(s.id)) continue;
+      if (s.layout === "table") delete entry.layout;
       if (s.layout === "spotlight") {
         delete entry.layout;
         delete entry.folded;

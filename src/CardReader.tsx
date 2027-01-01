@@ -20,7 +20,7 @@ import "./cardReader.css";
 
 type Props = Omit<
   ComponentProps<typeof CharacterCard>,
-  "design" | "reading" | "editor"
+  "design" | "reading" | "editor" | "focusRow"
 > & {
   preview?: boolean;
   growth?: boolean;
@@ -66,20 +66,26 @@ function textHit(el: HTMLElement, query: string) {
 // model, including the hidden title and caption of a spotlight.
 function readIndex(sections: VisibleSection[]) {
   const entries: { group: number; item?: number; text: string }[] = [];
-  for (const [group, { section, values }] of sections.entries()) {
+  for (const [group, { section, values, table }] of sections.entries()) {
     if (section.layout === "spotlight") {
       if (values[0]) entries.push({ group, text: normalize(values[0].value) });
       continue;
     }
     entries.push({
       group,
-      text: normalize([section.title, section.note].join(" ")),
+      text: normalize(
+        [section.title, section.note, ...(table?.heads ?? [])].join(" "),
+      ),
     });
     values.forEach((v, item) =>
       entries.push({
         group,
         item,
-        text: normalize([v.label, v.value, v.detail].join(" ")),
+        text: normalize(
+          table
+            ? [v.label, ...table.cells[item].map((c) => c.text)].join(" ")
+            : [v.label, v.value, v.detail].join(" "),
+        ),
       }),
     );
   }
@@ -198,9 +204,12 @@ function Reader({
     const target =
       indexInSection === undefined
         ? part
-        : part?.querySelectorAll<HTMLElement>(".characterValue")[
+        : (part?.querySelector<HTMLElement>(
+            '[data-table-row="' + indexInSection + '"]',
+          ) ??
+          part?.querySelectorAll<HTMLElement>(".characterValue")[
             indexInSection
-          ];
+          ]);
     if (!target) return;
     target.classList.add("readerMatch");
     const range = textHit(target, query);
@@ -341,6 +350,14 @@ function Reader({
         <div className="readerFrame" data-phone={compact}>
           <CharacterCard
             reading={section !== undefined}
+            focusRow={
+              active?.item !== undefined
+                ? {
+                    section: sections[active.group].section.id,
+                    index: active.item,
+                  }
+                : undefined
+            }
             sheet={sheet}
             sections={sections}
             nameSection={nameSection}

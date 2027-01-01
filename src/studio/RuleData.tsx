@@ -35,6 +35,7 @@ import { TablePermissions } from "./LayerAuthor";
 import { RollBatch } from "./RollBatch";
 import { LookupButton } from "./LookupEditor";
 import { DeckButton } from "./DeckEditor";
+import { referencesGridColumn } from "../cardGrid";
 import { generatorColumnUsers } from "../generation";
 import { deckFields } from "../deck";
 import { lookupFields, readsColumn } from "../lookup";
@@ -315,6 +316,7 @@ function Columns({ table, p, change }: TableProps) {
       </p>
       {table.columns.map((c) => {
         const uses = columnUses(p.def, table, c);
+        const grids = referencesGridColumn(p.def, table.id, c.id);
         const randomUsers = generatorColumnUsers(p.def, table.id, c.id);
         const grouped = groupedFields(p.def).filter(
           (f) => f.table === table.id && f.groupBy.column === c.id,
@@ -351,7 +353,7 @@ function Columns({ table, p, change }: TableProps) {
               <input
                 type="checkbox"
                 checked={c.shown !== false}
-                disabled={!!uses.length}
+                disabled={!!uses.length || !!grids.length}
                 onChange={(e) =>
                   edit(c.id, (x) => {
                     x.shown = e.target.checked;
@@ -364,6 +366,7 @@ function Columns({ table, p, change }: TableProps) {
               aria-label={"删除列" + c.label}
               disabled={
                 !!uses.length ||
+                !!grids.length ||
                 !!lookups.length ||
                 !!grouped.length ||
                 !!randomUsers.length ||
@@ -397,6 +400,9 @@ function Columns({ table, p, change }: TableProps) {
               <small>
                 先解除 PDF 绑定 · {uses.map((b) => b.field).join("、")}
               </small>
+            )}
+            {!!grids.length && (
+              <small>隐藏或删除前先从成卡表格移除 · {grids.join("、")}</small>
             )}
             {!!lookups.length && (
               <small>

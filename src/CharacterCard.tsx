@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import { gridKey } from "./cardGrid";
+import { CardGrid, type GridMemory } from "./GridTable";
 import { useReaderProfile } from "./useReaderProfile";
 import { ChevronDown, ChevronRight, Layers3, Pencil } from "lucide-react";
 import type { CardLayout } from "./contracts";
@@ -15,6 +18,7 @@ type Props = {
   sources?: SourceData;
   nameSection?: string;
   reading?: boolean;
+  focusRow?: { section: string; index: number };
   editor?: ArrangementEditor;
   design?: { selected?: string; select: (id: string) => void };
 };
@@ -27,9 +31,11 @@ export function CharacterCard({
   sources,
   design,
   reading,
+  focusRow,
   editor,
   nameSection,
 }: Props) {
+  const gridMemory = useRef<GridMemory>(new Map());
   const { open, dialog } = useSourceDialog(sources);
   const presentation = useReaderProfile(sheet, source, reading, !!editor);
   const { sections, profile, columns } = presentation;
@@ -49,8 +55,15 @@ export function CharacterCard({
       };
   }
   const appearance = sections.map((p) => styleProps(sheet, p.section));
-  const groups = sections.map(({ section: s, values }, i) => {
+  const groups = sections.map(({ section: s, values, table }, i) => {
     const key = s.id + ":" + i;
+    const sourceKey = s.grid
+      ? JSON.stringify([
+          s.items[0]?.source,
+          s.grid.pageSize,
+          ...s.grid.columns.map(gridKey),
+        ])
+      : "";
     const selected = design?.selected === s.id;
     const fold = presentation.initial?.has(s.id);
     const folded = fold ? !presentation.expanded.has(s.id) : undefined;
@@ -139,53 +152,68 @@ export function CharacterCard({
             {design && !s.note && !values.length && (
               <small>从数据中添加内容，或写一段说明。</small>
             )}
-            <div
-              className="cardValues"
-              data-view={s.layout}
-              data-count={values.length}
-            >
-              {values.map((v, n) => {
-                const button = action(v);
-                const body = (
-                  <>
-                    <span className="valueCaption">{v.label}</span>
-                    <strong className={v.empty ? "valueMuted" : undefined}>
-                      {v.value}
-                    </strong>
-                    {button && <ChevronRight size={15} />}
-                    {v.meter && (
-                      <progress
-                        value={Math.max(0, v.meter.remaining)}
-                        max={v.meter.budget || 1}
-                        aria-label={v.label + "剩余点数"}
-                      />
-                    )}
-                    {v.detail && <small>{v.detail}</small>}
-                  </>
-                );
-                return button ? (
-                  <button
-                    key={v.key + ":" + n}
-                    className="characterValue"
-                    {...button}
-                  >
-                    {body}
-                  </button>
-                ) : (
-                  <div
-                    className="characterValue"
-                    key={v.key + ":" + n}
-                    data-prose={
-                      v.value.includes("\n") || v.value.length > 24
-                        ? true
-                        : undefined
-                    }
-                  >
-                    {body}
-                  </div>
-                );
-              })}
-            </div>
+            {s.layout === "table" && s.grid && table ? (
+              <CardGrid
+                key={sourceKey}
+                memory={gridMemory.current}
+                section={s.id}
+                sourceKey={sourceKey}
+                title={heading}
+                view={table}
+                pageSize={s.grid.pageSize}
+                values={values}
+                action={action}
+                focus={focusRow?.section === s.id ? focusRow.index : undefined}
+              />
+            ) : (
+              <div
+                className="cardValues"
+                data-view={s.layout}
+                data-count={values.length}
+              >
+                {values.map((v, n) => {
+                  const button = action(v);
+                  const body = (
+                    <>
+                      <span className="valueCaption">{v.label}</span>
+                      <strong className={v.empty ? "valueMuted" : undefined}>
+                        {v.value}
+                      </strong>
+                      {button && <ChevronRight size={15} />}
+                      {v.meter && (
+                        <progress
+                          value={Math.max(0, v.meter.remaining)}
+                          max={v.meter.budget || 1}
+                          aria-label={v.label + "剩余点数"}
+                        />
+                      )}
+                      {v.detail && <small>{v.detail}</small>}
+                    </>
+                  );
+                  return button ? (
+                    <button
+                      key={v.key + ":" + n}
+                      className="characterValue"
+                      {...button}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div
+                      className="characterValue"
+                      key={v.key + ":" + n}
+                      data-prose={
+                        v.value.includes("\n") || v.value.length > 24
+                          ? true
+                          : undefined
+                      }
+                    >
+                      {body}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
       </article>

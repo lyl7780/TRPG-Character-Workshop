@@ -14,6 +14,8 @@ export const edge = 16;
 const header = 112;
 function estimate(s: CardSection, width: number, amount: number) {
   if (s.layout === "spotlight") return header;
+  if (s.layout === "table" && s.grid)
+    return Math.min(1192, 248 + Math.min(20, s.grid.pageSize) * 48);
   const cols =
     s.layout === "tiles" ? Math.max(1, Math.floor((width - 36) / 106)) : 1;
   const note = s.note

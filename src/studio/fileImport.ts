@@ -13,6 +13,9 @@ const groups: Record<string, string> = {
   collections: "张表",
   rows: "条记录",
   columns: "列",
+  grid: "成卡数值表格",
+  pageSize: "每页行数",
+  nameLabel: "名称列标题",
   nodes: "个节点",
   rolls: "个掷骰项",
   pools: "个点数池",
@@ -223,6 +226,12 @@ function sourceHelp(pointer: string, isMod: boolean) {
   if (pointer.includes("/deck/"))
     return (
       "请在原工程的「页面布局 → 编辑抽牌」中检查牌堆设置，再" + action + "。"
+    );
+  if (pointer.includes("/sheet/sections/") && pointer.includes("/grid"))
+    return (
+      "请在原工程的「成卡展示 → 编辑表格」检查列来源和每页行数，再" +
+      action +
+      "。"
     );
   if (pointer.includes("/sheet/responsive"))
     return (

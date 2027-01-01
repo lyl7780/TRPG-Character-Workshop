@@ -1,0 +1,130 @@
+.cgEditor .cgHead,
+.cgEditor .cgRow > div,
+.cgEditor .cgAdd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cgEditor .cgHead {
+  justify-content: space-between;
+}
+.cgEditor .cgHead b {
+  color: var(--gold);
+}
+.cgRows {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.cgRow {
+  display: grid;
+  grid-template-columns: minmax(68px, 1fr) minmax(0, 1.4fr) 103px;
+  align-items: center;
+  gap: 5px;
+}
+.cgRow > span {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: #b4c9de;
+  gap: 2px;
+  min-width: 0;
+}
+.cgRow > span[draggable="true"] {
+  cursor: grab;
+}
+.cgRow > span svg {
+  width: 13px;
+  height: 18px;
+  flex: none;
+  color: #7a9dbc;
+}
+.cgEditor .cgRow > div {
+  gap: 4px;
+}
+.cgEditor .cgRow button {
+  font-size: 13px;
+  min-width: 0;
+  padding: 4px;
+  width: 31px;
+  min-height: 32px;
+}
+.cgEditor .cgRow small {
+  padding-left: 9px;
+}
+.cgEditor .csOptions .cgRow input {
+  font-size: 13px;
+}
+.cgEditor .cgAdd select {
+  flex: 1;
+  min-width: 0;
+}
+.cgEditor .csOptions label.cgSigned {
+  grid-template-columns: auto 1fr;
+}
+.cgEditor .csOptions .cgSigned input:not([hidden]) {
+  width: 17px;
+  min-height: 0;
+  height: 17px;
+  accent-color: var(--gold);
+}
+.cgPreview {
+  margin: auto;
+  min-width: 0;
+}
+.cgPreview[data-narrow="true"] {
+  max-width: 344px;
+}
+.cgEditor .csSummary {
+  overflow-wrap: anywhere;
+}
+.sheetEdit .cgBound {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  background: #111c2b;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  margin: 8px 0;
+}
+.sheetEdit .cgBound small {
+  flex: 1;
+  min-width: 90px;
+  overflow-wrap: anywhere;
+}
+.sheetEdit .cgBound button {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.sheetEdit .sheetFormat {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sheetEdit .sheetFormat button {
+  min-width: 0;
+}
+@container (max-width:380px) {
+  .cardBuilder .sheetFormat button svg {
+    display: none;
+  }
+}
+@media (max-width: 1210px) {
+  .cardBuilder .sheetFormat button svg {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .cardBuilder .sheetEdit .sheetFormat {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cgRow {
+    grid-template-columns: minmax(52px, 1fr) minmax(0, 1.25fr) 96px;
+  }
+  .cgEditor .cgRow button {
+    width: 29px;
+  }
+}

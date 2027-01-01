@@ -386,6 +386,13 @@ export async function checkCharacterCard(p) {
   await press("设置分组随身行装");
   await p.getByRole("checkbox", { name: "初始收起", exact: true }).check();
   await press("应用排版");
+  await press("选择分组航行本领");
+  await press("表格");
+  const grid = p.getByRole("dialog", { name: "成卡数值表格" });
+  await grid.getByLabel("最终值列标题", { exact: true }).fill("当前值");
+  await press("手机试读");
+  await expect(grid.locator(".ctGrid")).toHaveAttribute("data-stacked", "true");
+  await press("应用表格");
   await press("放大预览");
   const view = p.getByRole("dialog", { name: "成卡大图预览" });
   await view.getByRole("button", { name: "自由画布", exact: true }).click();
@@ -406,6 +413,12 @@ export async function checkCharacterCard(p) {
     "rgb(224, 238, 233)",
   );
   await expect(view).not.toContainText("本地试排");
+  const skills = view.locator('[data-group="skills"] .ctGrid');
+  await expect(skills).toHaveAttribute("data-stacked", "true");
+  await expect(skills.locator("tbody tr")).toHaveCount(3);
+  await skills.getByLabel("筛选航行本领表格").fill("聆听");
+  await expect(skills.locator("tbody tr")).toHaveCount(1);
+  await expect(skills.locator("tbody tr")).toContainText("当前值");
   await expect(view.locator(".cardSections")).toHaveAttribute(
     "data-device",
     "phone",

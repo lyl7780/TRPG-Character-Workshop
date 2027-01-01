@@ -87,6 +87,7 @@ const fields: Record<string, string> = {
   message: "提示",
   layout: "样式",
   appearance: "分组样式",
+  grid: "数值表格",
   settings: "模板设置",
   width: "画布宽度",
   height: "画布高度",

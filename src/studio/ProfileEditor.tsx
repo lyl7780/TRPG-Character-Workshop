@@ -448,27 +448,31 @@ export function ProfileEditor({
                     </>
                   ) : (
                     <>
-                      <label>
-                        展示方式
-                        <select
-                          aria-label="本组展示方式"
-                          value={entry.layout ?? "auto"}
-                          onChange={(e) =>
-                            update((g) => {
-                              const x = e.target.value;
-                              if (x === "auto") delete g.layout;
-                              else g.layout = x as "tiles" | "list";
-                            })
-                          }
-                        >
-                          <option value="auto">
-                            跟随原版 ·{" "}
-                            {section.layout === "tiles" ? "卡片" : "列表"}
-                          </option>
-                          <option value="tiles">卡片</option>
-                          <option value="list">列表</option>
-                        </select>
-                      </label>
+                      {section.layout === "table" ? (
+                        <small>表格会随宽度换行，所有列都会保留。</small>
+                      ) : (
+                        <label>
+                          展示方式
+                          <select
+                            aria-label="本组展示方式"
+                            value={entry.layout ?? "auto"}
+                            onChange={(e) =>
+                              update((g) => {
+                                const x = e.target.value;
+                                if (x === "auto") delete g.layout;
+                                else g.layout = x as "tiles" | "list";
+                              })
+                            }
+                          >
+                            <option value="auto">
+                              跟随原版 ·{" "}
+                              {section.layout === "tiles" ? "卡片" : "列表"}
+                            </option>
+                            <option value="tiles">卡片</option>
+                            <option value="list">列表</option>
+                          </select>
+                        </label>
+                      )}
                       <label className="cpFold">
                         <input
                           type="checkbox"

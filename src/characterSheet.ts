@@ -8,6 +8,7 @@ import type { Draft } from "./engine";
 import { canvasIssue } from "./cardCanvas";
 import { styleIssue } from "./cardStyles";
 import { profileIssue } from "./cardProfiles";
+import { buildGrid, gridIssue, type GridView } from "./cardGrid";
 import { matchesTest, testProblem } from "./characterTests";
 import { optionsFor, selectedIds } from "./data";
 import { visibleChoices } from "./choiceGroups";
@@ -97,7 +98,10 @@ export function sheetIssues(d: Definition) {
   const sheet = d.model.sheet;
   if (!sheet) return [];
   const canvasProblem =
-    canvasIssue(sheet) ?? styleIssue(sheet) ?? profileIssue(sheet);
+    canvasIssue(sheet) ??
+    styleIssue(sheet) ??
+    profileIssue(sheet) ??
+    gridIssue(d);
   if (canvasProblem) return [canvasProblem];
   const idx = cardSources(d),
     ids = new Set<string>();
@@ -156,7 +160,11 @@ export type CardValue = {
   meter?: { remaining: number; budget: number };
   empty: boolean;
 };
-export type VisibleSection = { section: CardSection; values: CardValue[] };
+export type VisibleSection = {
+  section: CardSection;
+  values: CardValue[];
+  table?: GridView;
+};
 // A layout preview without a trial shows base values and placeholders only.
 // Real views use the already accepted snapshot; no modifier, roll or event runs.
 export function visibleSections(
@@ -308,7 +316,15 @@ export function visibleSections(
     const shown =
       draft && section.hideEmpty ? items.filter((v) => !v.empty) : items;
     return shown.length || (!single && section.note?.trim()) || !draft
-      ? [{ section, values: shown }]
+      ? [
+          {
+            section,
+            values: shown,
+            ...(section.grid
+              ? { table: buildGrid(d, section, shown, draft) }
+              : {}),
+          },
+        ]
       : [];
   });
 }

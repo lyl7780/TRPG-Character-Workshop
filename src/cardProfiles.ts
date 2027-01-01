@@ -26,6 +26,8 @@ export function profileIssue(sheet: CardLayout) {
         (row.layout || row.folded)
       )
         return fail("排版的单项特写不能折叠或改为列表、卡片", i);
+      if (sheet.sections[i].layout === "table" && row.layout)
+        return fail("排版的数值表格不能替换为列表、卡片", i);
       seen.add(row.section);
     }
     const missing = sheet.sections.findIndex((s) => !seen.has(s.id));
@@ -48,7 +50,9 @@ export function projectProfile(
     const s = source.section;
     if (row.folded && s.layout !== "spotlight") initial.add(s.id);
     const layout =
-      s.layout === "spotlight" ? s.layout : (row.layout ?? s.layout);
+      s.layout === "spotlight" || s.layout === "table"
+        ? s.layout
+        : (row.layout ?? s.layout);
     result.push({
       ...source,
       section: { ...s, layout, wide: (row.wide ?? s.wide) || undefined },

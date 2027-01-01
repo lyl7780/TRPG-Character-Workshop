@@ -132,6 +132,56 @@ export const sheetUpgrades = {
     result:
       "旧版拒绝陌生的屏幕排版，原工程正常。新版的手机顺序、平板双栏、折叠、旧样式和三条路线均通过回读。",
   },
+  "0.4.0-alpha.3": {
+    name: "远潮测绘",
+    dir: "01-原版/",
+    reject: ["远潮测绘", "02-表格版/"],
+    previousSpec: "0.2.32",
+    async exercise({ click, p, project, old }) {
+      await click("选择分组航行本领", "表格", "取消表格编辑");
+      assert.deepEqual(await project(), old);
+      await click("表格", "移除列成长");
+      await p.getByLabel("每页行数", { exact: true }).selectOption("5");
+      await p
+        .getByLabel("可添加的列", { exact: true })
+        .selectOption("property:area");
+      await p.getByLabel("最终值列标题", { exact: true }).fill("合计");
+      await click("添加列", "上移列领域", "应用表格");
+    },
+    check(old, def) {
+      const expected = structuredClone(old.model);
+      const s = expected.sheet.sections[3];
+      s.layout = "table";
+      s.grid = {
+        pageSize: 5,
+        columns: [
+          { kind: "base" },
+          { kind: "adjustment" },
+          { kind: "invested" },
+          { kind: "property", column: "area" },
+          { kind: "total", label: "合计" },
+        ],
+      };
+      assert.equal(def.manifest.specVersion, "0.2.33");
+      assert.deepEqual(def.model, expected);
+      assert.deepEqual(def.tables, old.tables);
+      assert.deepEqual(def.rules, old.rules);
+    },
+    async recheck({ click, p }) {
+      await click("选择分组航行本领", "编辑表格");
+      const dialog = p.getByRole("dialog", { name: "成卡数值表格" });
+      await expect(
+        dialog.getByLabel("最终值列标题", { exact: true }),
+      ).toHaveValue("合计");
+      await dialog.getByLabel("表格页码", { exact: true }).selectOption("4");
+      await expect(dialog.locator('[data-table-row="22"]')).toContainText(
+        "潮门航道",
+      );
+      await click("取消表格编辑");
+    },
+    result:
+      "旧版拒绝表格版并保留原工程。新版的表格、画布、窄屏设置与三条路线在往返后相同，末页记录可定位。",
+  },
 };
 export async function checkSheetUpgrade({
   original,

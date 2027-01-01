@@ -121,6 +121,7 @@ export const specVersions = [
   "0.2.30",
   "0.2.31",
   "0.2.32",
+  "0.2.33",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -282,6 +283,34 @@ const responsive = T.Object(
 );
 export type ResponsiveLayout = Static<typeof responsive>;
 export type ProfileKind = keyof ResponsiveLayout;
+export const maxGridColumns = 8;
+const columnLabel = T.Optional(T.String({ minLength: 1, maxLength: 48 }));
+const gridColumn = T.Union([
+  obj({
+    kind: T.Union([
+      T.Literal("base"),
+      T.Literal("adjustment"),
+      T.Literal("invested"),
+      T.Literal("growth"),
+      T.Literal("total"),
+      T.Literal("description"),
+    ]),
+    label: columnLabel,
+  }),
+  obj({
+    kind: T.Union([T.Literal("cost"), T.Literal("allocation")]),
+    pool: id,
+    label: columnLabel,
+  }),
+  obj({ kind: T.Literal("property"), column: id, label: columnLabel }),
+]);
+const numberGrid = obj({
+  nameLabel: columnLabel,
+  pageSize: T.Integer({ minimum: 5, maximum: 50 }),
+  columns: list(gridColumn, maxGridColumns),
+});
+export type GridColumn = Static<typeof gridColumn>;
+export type NumberGrid = Static<typeof numberGrid>;
 const sheet = obj({
   responsive: T.Optional(responsive),
   styles: T.Optional(list(styleTemplate, maxStyles)),
@@ -293,10 +322,12 @@ const sheet = obj({
       id,
       title: T.Optional(caption),
       appearance: T.Optional(instanceStyle),
+      grid: T.Optional(numberGrid),
       layout: T.Union([
         T.Literal("list"),
         T.Literal("tiles"),
         T.Literal("spotlight"),
+        T.Literal("table"),
       ]),
       wide: flag,
       hideEmpty: flag,

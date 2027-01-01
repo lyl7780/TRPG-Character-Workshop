@@ -34,6 +34,16 @@
 
 `groups` 以数组顺序定义阅读顺序。每个分组按 `section` 标识引用且恰好出现一次。可选 `wide` 用布尔值强制跨栏或单栏，省略时跟随原版。普通分组可选 `layout`（list、tiles）和 `folded: true`。单项特写不能折叠或替换布局。先解析显示条件和空值，再投影到该顺序。切换排版不写入角色存档。示例见[潮声手札](../examples/cases/profiles.ts)。
 
+规约 [`0.2.33`](79-M4成卡数值表格.md) 允许 `model.sheet.sections[]` 设 `layout: "table"`。此时 `items` 只绑定一张有可用记录的数值表，不能启用 `details`。必须提供 `grid`，其他布局不可携带它。手机和平板可以重排、调整占宽和折叠表格，不能覆盖表格的布局类型。
+
+`grid.pageSize` 为 5 至 50 的整数。首列固定为名称，标题可用 `nameLabel` 改写。`columns` 按顺序列出另外 1 至 8 列，必须含最终值。列标题可用 `label` 改写。自定义标题最长 48 字符，不能全为空白。标题经全半角兼容规范化、去首尾空格和小写转换后不可重复。同一来源只允许出现一次。
+
+| 列的 `kind` | 来源 | 内容 |
+| --- | --- | --- |
+| `base`、`adjustment`、`invested`、`growth`、`total` | 已接受的角色快照 | 基础值、各项修正之和、合计投入、成长、最终值。沿用表项的 `signed` 设置显示正的最终值。 |
+| `description`、`property` | 记录说明、用 `column` 指定的公开数据列 | 引用显示名称，整数按数值排序。 |
+| `allocation`、`cost` | 用 `pool` 指定的点数池 | 此池投入、按计价和联合扣费计算的此池支出。当前未启用或暂留的池显示横线。 |
+
 规约 [`0.2.31`](77-M4成卡样式模板.md) 在 `model.sheet` 增加可选的 `styles`、`defaultStyle` 与各分组的 `appearance`。同一张卡最多 24 个模板，每项为 `id`、`name` 和完整 `settings`。标识唯一，名称长 1 至 48 字符，NFKC 规范化、去除首尾空白、转小写后须非空且唯一。全卡默认和分组的模板标识必须存在。
 
 完整样式包含六位十六进制颜色 `background` 与 `accent`（含前导 `#`），整数圆角 `radius`（0 至 32），整数百分比 `scale`（85 至 160），`alignment`（auto、left、center、right），`density`（compact、normal、relaxed），`border`（line、stripe、plain）和 `font`（sans、serif）。无外部样式表、路径或脚本入口。

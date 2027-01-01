@@ -297,6 +297,8 @@ export function cardUses(d: Definition, to: LinkTarget) {
   }
   for (const s of d.model.sheet?.sections ?? []) {
     if (
+      (to.kind === "pool" &&
+        s.grid?.columns.some((c) => "pool" in c && c.pool === to.id)) ||
       s.items.some((v) => v.kind === to.kind && v.source === to.id) ||
       reads(s.when, to)
     )

@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   LayoutGrid,
+  Table2,
   List,
   Plus,
   Trash2,
@@ -45,6 +46,9 @@ import { CardEntries } from "./CardEntries";
 import { previewDraft, type Sample } from "./trial";
 import "./sheetEditor.css";
 import { StyleEditor } from "./StyleEditor";
+import { GridEditor } from "./GridEditor";
+import { gridTables, gridInPlace } from "./gridDesign";
+import { gridSource } from "../cardGrid";
 import { ProfileEditor } from "./ProfileEditor";
 import { syncProfiles } from "./profileDesign";
 import { CanvasEditor } from "./CanvasEditor";
@@ -76,6 +80,7 @@ export function SheetEditor({
   const [arranging, arrange] = useState<CardLayout>();
   const [styling, openStyle] = useState(false);
   const [profiling, openProfiles] = useState(false);
+  const [gridMode, showGrid] = useState<"insert" | "edit">();
   const canvas = sheet?.canvas;
   const free = !!canvas && !canvas.flow;
   const [picking, chooseSource] = useState<"split" | "single">();
@@ -98,6 +103,9 @@ export function SheetEditor({
   const unused = sheet ? missingSources(d, sheet) : [];
   const hasData = index.sources.size > 0;
   const single = section?.layout === "spotlight";
+  const tableView = section?.layout === "table";
+  const hasNumbers = gridTables(d).length > 0;
+  const full = !!sheet && sheet.sections.length >= 32;
   const split =
     !single &&
     !!section &&
@@ -114,7 +122,19 @@ export function SheetEditor({
     if (split) pick(id);
   }
   function format(layout: "list" | "tiles") {
+    if (
+      tableView &&
+      !window.confirm(
+        "改为" +
+          (layout === "tiles" ? "卡片" : "列表") +
+          "将移除表格列设置，保留原表数据和最终值。可以撤销。",
+      )
+    )
+      return;
     update((s) => {
+      if (s.grid?.columns.some((c) => c.kind === "description"))
+        s.details = true;
+      delete s.grid;
       if (!s.title?.trim()) s.title = sectionName(s, index).slice(0, 100);
       s.layout = layout;
     });
@@ -197,6 +217,29 @@ export function SheetEditor({
   }
   return (
     <div className="cardBuilder">
+      {gridMode && sheet && section && hasNumbers && (
+        <GridEditor
+          definition={d}
+          sheet={sheet}
+          section={section}
+          live={live}
+          insert={gridMode === "insert"}
+          finish={(value) => {
+            if (value) {
+              change(({ def }) => {
+                const layout = def.model.sheet!;
+                if (value.id === section.id) layout.sections[position] = value;
+                else layout.sections.push(value);
+                syncCanvas(layout);
+                syncProfiles(layout);
+                requireSpec(def, minimumCardSpec(def));
+              });
+              pick(value.id);
+            }
+            showGrid(undefined);
+          }}
+        />
+      )}
       {profiling && sheet && section && (
         <ProfileEditor
           definition={d}
@@ -355,6 +398,16 @@ export function SheetEditor({
                 <div className="row sheetSectionsHeading">
                   <b>展示分组 · {sheet.sections.length}</b>
                   <span className="space" />
+                  {hasNumbers && (
+                    <button
+                      aria-label="添加数值表格"
+                      disabled={full}
+                      onClick={() => showGrid("insert")}
+                    >
+                      <Table2 />
+                      添加表格
+                    </button>
+                  )}
                   <button
                     className="primary"
                     disabled={sheet.sections.length >= 32}
@@ -389,7 +442,9 @@ export function SheetEditor({
                       }}
                       onClick={() => select(s.id)}
                     >
-                      {s.layout === "list" ? (
+                      {s.layout === "table" ? (
+                        <Table2 />
+                      ) : s.layout === "list" ? (
                         <List />
                       ) : s.layout === "spotlight" ? (
                         <Type />
@@ -458,6 +513,19 @@ export function SheetEditor({
                     卡片
                   </button>
                   <button
+                    aria-pressed={tableView}
+                    disabled={!hasNumbers || (full && !gridInPlace(d, section))}
+                    onClick={() => showGrid("edit")}
+                    title={
+                      hasNumbers
+                        ? "用数值表显示多列数据"
+                        : "先在规则数据中添加含可用记录的数值表"
+                    }
+                  >
+                    <Table2 />
+                    表格
+                  </button>
+                  <button
                     aria-pressed={single}
                     disabled={split && sheet.sections.length >= 32}
                     onClick={() => {
@@ -493,7 +561,7 @@ export function SheetEditor({
                 <div className="sheetOptions">
                   {sheet.columns === 2 && toggle("wide", "占满一行")}
                   {toggle("hideEmpty", "隐藏空值")}
-                  {!single && toggle("details", "显示记录说明")}
+                  {!single && !tableView && toggle("details", "显示记录说明")}
                 </div>
                 {picking && (
                   <CardPicker
@@ -569,12 +637,29 @@ export function SheetEditor({
                   </div>
                 ) : (
                   <>
-                    <CardEntries
-                      key={section.id}
-                      section={section}
-                      idx={index}
-                      edit={update}
-                    />
+                    {tableView ? (
+                      <div className="cgBound">
+                        <small>
+                          {gridSource(d, section)?.name || "数据来源失效"} ·{" "}
+                          {(section.grid?.columns.length ?? 0) + 1} 列 · 每页{" "}
+                          {section.grid?.pageSize} 行
+                        </small>
+                        <button
+                          onClick={() => showGrid("edit")}
+                          disabled={!hasNumbers}
+                        >
+                          <Table2 />
+                          编辑表格
+                        </button>
+                      </div>
+                    ) : (
+                      <CardEntries
+                        key={section.id}
+                        section={section}
+                        idx={index}
+                        edit={update}
+                      />
+                    )}
                     <label>
                       分组说明
                       <textarea

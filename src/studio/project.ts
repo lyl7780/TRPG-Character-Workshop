@@ -46,6 +46,7 @@ import { sheetIssues } from "../characterSheet";
 import { canvasIssue } from "../cardCanvas";
 import { hasCardStyles, styleIssue } from "../cardStyles";
 import { profileIssue } from "../cardProfiles";
+import { gridIssue, hasGrid } from "../cardGrid";
 import { branchIssues, forward } from "../routes";
 import { kind } from "../flowLabels";
 import { checksAllowed } from "../growthChecks";
@@ -766,6 +767,12 @@ export async function fromMod(
 }
 
 function checkSheetFeatures(def: Definition) {
+  if (hasGrid(def.model.sheet)) {
+    if (!supports(def.manifest.specVersion, "0.2.33"))
+      throw Error("成卡数值表格需要规约 0.2.33");
+    const issue = gridIssue(def);
+    if (issue) throw Error(issue.message);
+  }
   if (def.model.sheet?.responsive) {
     if (!supports(def.manifest.specVersion, "0.2.32"))
       throw Error("窄屏排版需要规约 0.2.32");
