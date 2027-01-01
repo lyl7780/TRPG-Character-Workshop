@@ -63,6 +63,11 @@
     display: none;
   }
 }
+/* Constrain the paper immediately while the resize observer switches
+   layouts. Keep the Studio canvas free to zoom beyond its viewport. */
+.ccHost[data-editor="false"] > .ccBoundary[data-paper="true"] {
+  max-width: 100%;
+}
 .ccBoundary[data-paper="true"] {
   margin-inline: auto;
   overflow: clip;

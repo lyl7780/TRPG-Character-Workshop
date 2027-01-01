@@ -15,6 +15,7 @@ import type { TemplateInfo, TemplateField } from "../pdf";
 import type { Change, Project, Destination } from "./project";
 import {
   bindField,
+  setAppendix,
   bindingLimit,
   bindingLabels,
   mappingSources,
@@ -83,6 +84,8 @@ export function MappingDesk({
         return !f.checkbox;
       case "checkbox":
         return f.checkbox;
+      case "appendix":
+        return b?.type === "text" && b.overflow === "appendix";
       case "locked":
         return f.readOnly || !!b?.readOnly;
       default:
@@ -213,6 +216,7 @@ export function MappingDesk({
             <option value="text">文本框</option>
             <option value="checkbox">复选框</option>
             <option value="locked">只读</option>
+            <option value="appendix">已启用长文附页</option>
           </select>
           <div className="mapSummary">
             {missing.length ? (
@@ -395,6 +399,35 @@ export function MappingDesk({
                     只读
                   </label>
                 </div>
+                {b?.type === "text" && (
+                  <div className="mapAppendix">
+                    <label
+                      className="studioCheck"
+                      title="仅文字放不下时，在原框标出页码，把完整正文写入独立附页。"
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={"长文附页 " + f.name}
+                        checked={b.overflow === "appendix"}
+                        onFocus={focus}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          change(({ def }) => setAppendix(def, f.name, on));
+                        }}
+                      />
+                      长文附页
+                    </label>
+                    <small>
+                      {f.multiline ? "多行" : "单行"}
+                      {f.maxLength !== undefined
+                        ? " · 最多 " + f.maxLength + " 字符"
+                        : ""}
+                      {b.overflow
+                        ? " · 放不下时原框标页码，附页收录全文"
+                        : " · 放不下时提示修改"}
+                    </small>
+                  </div>
+                )}
                 {limit && <small role="alert">{limit}</small>}
               </div>
             );

@@ -305,3 +305,97 @@ body:has(.pdfDialog[open]) {
     max-width: 29%;
   }
 }
+.pdfAnnex,
+.pdfAnnexSource {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+.pdfAnnex {
+  background: #202b3a;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--edge);
+  justify-content: flex-start;
+}
+.pdfAnnex .annexGap {
+  margin-left: auto;
+}
+@media (max-width: 800px) {
+  .pdfAnnex .annexGap {
+    display: none;
+  }
+}
+.pdfDialog .pdfAnnex strong {
+  color: var(--gold);
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pdfAnnex select {
+  background: #111922;
+  color: #e5ecf5;
+  border: 1px solid #475369;
+  border-radius: 7px;
+  margin: 0;
+}
+.pdfAnnex + .pdfViewport .pdfMark {
+  background: #f4b13a10;
+  outline: 2px solid #d68610;
+}
+.pdfAnnex select {
+  min-width: 0;
+  width: 0;
+  line-height: 1.35;
+  flex: 1;
+  max-width: 32em;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 6px;
+}
+.pdfAnnex button,
+.pdfAnnexSource button,
+.pdfResolve {
+  flex: none;
+  min-height: 32px;
+  font-size: 13px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  color: var(--gold);
+}
+.pdfAnnexSource {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--dim);
+  margin: 5px 0;
+}
+.pdfAnnexSource span {
+  flex: 1 1 158px;
+  overflow-wrap: anywhere;
+}
+.pdfNotice [role="alert"] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pdfNotice .pdfResolve {
+  margin: 4px 0 4px 8px;
+}
+.pdfItem:focus-within {
+  outline: 1px solid var(--gold);
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .pdfAnnex {
+    padding: 5px 12px;
+    gap: 6px;
+  }
+  .pdfAnnex select {
+    min-height: 36px;
+  }
+  .pdfAnnex button {
+    min-height: 36px;
+  }
+}

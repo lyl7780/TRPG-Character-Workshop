@@ -360,8 +360,28 @@ test("an ineligible section never reappears, even after expanding, changing widt
 }) => {
   await importVoyage(p, 1);
   const card = p.locator(".characterCard");
+  // A resize happens before ResizeObserver can switch the document layout.
+  // Capture that frame as well as the settled phone, tablet and desktop views.
+  await card.evaluate((el) => {
+    const record = () => {
+      const n = el.scrollWidth - el.clientWidth;
+      if (n > 1) el.setAttribute("data-resize-overflow", String(n));
+    };
+    window.addEventListener("resize", record);
+  });
   for (const width of [320, 390, 720, 848, 1280, 390]) {
     await p.setViewportSize({ width, height: 826 });
+    if (width < 1000)
+      await expect(card.locator(".cardSections")).toHaveAttribute(
+        "data-device",
+        width < 500 ? "phone" : "tablet",
+      );
+    else
+      await expect(card.locator(".ccBoundary")).toHaveAttribute(
+        "data-paper",
+        "true",
+      );
+    expect(await card.getAttribute("data-resize-overflow")).toBeNull();
     await expect(card.locator(".cardSection")).toHaveCount(5);
     await expect(card).not.toContainText("领航手记");
     await fits(card);

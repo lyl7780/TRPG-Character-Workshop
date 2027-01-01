@@ -44,6 +44,8 @@
 | `description`、`property` | 记录说明、用 `column` 指定的公开数据列 | 引用显示名称，整数按数值排序。 |
 | `allocation`、`cost` | 用 `pool` 指定的点数池 | 此池投入、按计价和联合扣费计算的此池支出。当前未启用或暂留的池显示横线。 |
 
+规约 [`0.2.34`](80-M4可填PDF长文附页.md) 在 `pdf.bindings[]` 中为 `type: "text"` 增加可选 `overflow: "appendix"`。遇到长度或排版溢出，原字段保存首个页码或页码范围，完整正文按次序写入独立的多行字段。字段名以 `TCW_Appendix_项号_页序号` 为基础，遇到现有名称或层级冲突时追加编号。所有序号从 1 开始。附页继承只读状态，单次导出最多增加 64 页。缺省处理保持原样，禁止截断。整数、点数池与复选框不能设置此属性。
+
 规约 [`0.2.31`](77-M4成卡样式模板.md) 在 `model.sheet` 增加可选的 `styles`、`defaultStyle` 与各分组的 `appearance`。同一张卡最多 24 个模板，每项为 `id`、`name` 和完整 `settings`。标识唯一，名称长 1 至 48 字符，NFKC 规范化、去除首尾空白、转小写后须非空且唯一。全卡默认和分组的模板标识必须存在。
 
 完整样式包含六位十六进制颜色 `background` 与 `accent`（含前导 `#`），整数圆角 `radius`（0 至 32），整数百分比 `scale`（85 至 160），`alignment`（auto、left、center、right），`density`（compact、normal、relaxed），`border`（line、stripe、plain）和 `font`（sans、serif）。无外部样式表、路径或脚本入口。

@@ -115,6 +115,7 @@ const labels: Record<string, string> = {
   match: "匹配方式",
   options: "依据记录",
   readOnly: "只读",
+  overflow: "长文附页",
   equals: "勾选条件",
   first: "第一枚",
   second: "第二枚",

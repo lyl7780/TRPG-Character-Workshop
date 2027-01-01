@@ -546,3 +546,83 @@ mail_files = {s: Path('output/studio/mist-mail-' + s + '.pdf') for s in ('day', 
 if any(path.exists() for path in mail_files.values()):
     for outcome, path in mail_files.items():
         verify_mist_mail(path, outcome)
+
+
+def verify_voyage(path, mode):
+    reader=PdfReader(path)
+    fields=reader.get_fields()
+    actual={k: f.get('/V') or '' for k,f in fields.items()}
+    count={'blank':1, 'long':2, 'many':3, 'share':1}[mode]
+    assert len(reader.pages)==count
+    assert len(actual)==7+count
+    canonical=reader.trailer['/Root']['/AcroForm']
+    if mode!='blank':
+        assert not canonical.get('/NeedAppearances')
+        assert actual['Listen']=='4' and actual['Pilot']=='/Yes'
+        assert int(fields['Listen']['/Ff']) & 1
+    seen=set()
+    for i,page in enumerate(reader.pages):
+        for ref in page.get('/Annots',[]):
+            widget=ref.get_object()
+            if widget['/Subtype']!='/Widget':
+                continue
+            chain=[widget]
+            while '/Parent' in chain[-1]:
+                chain.append(chain[-1]['/Parent'].get_object())
+            key='.'.join(str(n['/T']) for n in reversed(chain) if '/T' in n)
+            assert key not in seen and key in fields, key
+            assert any(n.indirect_reference==fields[key].indirect_reference for n in chain), key
+            value=next((n.get('/V') for n in chain if '/V' in n), None)
+            assert (value or '')==actual[key], key
+            normal=widget['/AP']['/N']
+            if fields[key]['/FT']=='/Btn':
+                assert widget['/AS']==value
+                normal=normal[value]
+            assert normal.get_data(), key
+            if i:
+                assert key=='TCW_Appendix_1_'+str(i)
+                flags=int(fields[key]['/Ff'])
+                assert flags & 4096 and not (flags & 1)
+                assert len(page['/Annots'])==1
+            seen.add(key)
+    assert seen==set(actual)
+    if mode=='blank':
+        assert all(v in ('','/Off') for v in actual.values())
+    if mode=='share':
+        for name in ['Crew','Post','Equipment','Signals','Notes']:
+            assert not actual[name]
+        raw=Path(path).read_bytes()
+        for text in ('黎照','夜航笔记','防水灯、绳尺','回到雾港','领航员'):
+            for encoding in ('utf-8','utf-16-be','utf-16-le'):
+                data=text.encode(encoding)
+                assert data not in raw and data.hex().encode('ascii') not in raw.lower(), text
+    if mode in ('long','many'):
+        keys=['TCW_Appendix_1_'+str(i) for i in range(1,count)]
+        original=('夜航笔记\n'+'\n'.join('第'+str(i)+'段，涨潮时靠近南侧，沿白塔灯光穿过浅滩。' for i in range(1,17))+'\n终点，回到雾港。'
+                  if mode=='long' else '\n'.join('第 '+str(i)+' 段。' for i in range(1,50)))
+        assert ''.join(actual[k] for k in keys)==original
+        assert actual['Notes']==('详见第 2 页' if mode=='long' else '详见第 2-3 页')
+        # Write through a second PDF implementation, then check the glyphs in
+        # the new appearance as well as the form tree and untouched neighbour.
+        codes=verify_editor_cmap(path)
+        writer=PdfWriter(clone_from=path)
+        changed='晴空归航'
+        writer.update_page_form_field_values(None,{keys[0]:changed},auto_regenerate=False)
+        buffer=BytesIO()
+        writer.write(buffer)
+        buffer.seek(0)
+        updated=PdfReader(buffer)
+        current=updated.get_fields()
+        for key in actual:
+            assert (current[key].get('/V') or '')==(changed if key==keys[0] else actual[key])
+        annotation=updated.pages[1]['/Annots'][0].get_object()
+        assert annotation.get('/V',annotation.get('/Parent').get_object().get('/V'))==changed
+        encoded=''.join(codes[ord(ch)] for ch in changed).lower().encode('ascii')
+        assert encoded in annotation['/AP']['/N'].get_data().lower()
+    print(path,len(actual),'widgets OK',mode)
+
+verify_voyage('examples/cases/voyage.pdf','blank')
+for kind in ['long','many','share']:
+    file='output/studio/voyage-'+kind+'.pdf'
+    if Path(file).exists():
+        verify_voyage(file,kind)

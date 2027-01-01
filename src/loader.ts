@@ -22,6 +22,7 @@ import { decodeRules, decodeTables } from "./wire";
 import { modifierPlan, referencesAllowed } from "./derivation";
 import {
   fieldLimitIssue,
+  appendixIssue,
   parse,
   usesTables,
   type Mod,
@@ -60,6 +61,16 @@ export function validate(d: Definition) {
       seen.add(item);
     });
   }
+  const appendix = appendixIssue(d);
+  if (appendix)
+    throw Error(
+      "MOD_REF " +
+        m.files.pdf +
+        "#/bindings/" +
+        appendix.index +
+        "/overflow · " +
+        appendix.message,
+    );
   const issue = growthProblem(d);
   if (issue) throw Error("MOD_REF " + m.files.rules + "#/growth · " + issue);
   const callIssue = subflowIssues(d)[0];

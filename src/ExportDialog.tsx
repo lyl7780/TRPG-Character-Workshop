@@ -67,6 +67,36 @@ export function ExportDialog({
   const error = current?.error ?? previewError;
   const shared = !!options.share || options.excluded.size > 0;
   const issues = report?.issues ?? [];
+  const appendices = bytes ? (report?.appendices ?? []) : [];
+  const byField = new Map(appendices.map((entry) => [entry.field, entry]));
+  const entries = appendices.flatMap((a) =>
+    a.entries.map((e) => ({ ...e, source: a.field })),
+  );
+  const currentPart = entries.find((x) => x.page === page);
+  const currentAnnex = currentPart && byField.get(currentPart.source);
+  const labels = new Map(rows.map((r) => [r.field, r.label]));
+  function showField(name: string, which?: number) {
+    const loc = report?.locations.get(name)?.[0];
+    if (!loc) return;
+    setPage(which ?? loc.page);
+    setSelected(name);
+  }
+  function revealProblem(name: string) {
+    const index = rows.findIndex((r) => r.field === name);
+    if (index < 0) return;
+    expand(true);
+    setEditing(rows[index].included && rows[index].editable ? name : "");
+    requestAnimationFrame(() => {
+      const line =
+        dialog.current?.querySelectorAll<HTMLElement>(".pdfItem")[index];
+      line?.scrollIntoView({ block: "center" });
+      (
+        line?.querySelector<HTMLElement>("textarea") ??
+        line?.querySelector<HTMLElement>("input:enabled") ??
+        line
+      )?.focus({ preventScroll: true });
+    });
+  }
 
   useEffect(() => {
     const node = dialog.current!;
@@ -248,6 +278,38 @@ export function ExportDialog({
               <Plus />
             </button>
           </div>
+          {entries.length > 0 && (
+            <nav aria-label="PDF 长文附页" className="pdfAnnex">
+              <strong>附页 · {entries.length}</strong>
+              <select
+                aria-label="跳至附页"
+                value={currentPart?.field ?? ""}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (id) showField(id);
+                  else if (currentPart) showField(currentPart.source);
+                }}
+              >
+                <option value="">
+                  {currentPart ? "回到原框" : "查看附页内容"}
+                </option>
+                {entries.map((x) => (
+                  <option key={x.field} value={x.field}>
+                    第 {x.page} 页 · {labels.get(x.source)}
+                  </option>
+                ))}
+              </select>
+              <span className="annexGap" />
+              <button
+                type="button"
+                onClick={() =>
+                  showField(currentAnnex?.field ?? entries[0].field)
+                }
+              >
+                {currentAnnex ? "回到原框" : "查看附页"}
+              </button>
+            </nav>
+          )}
           <div className="pdfViewport">
             {!view && (
               <div className="pdfNotice">
@@ -266,7 +328,22 @@ export function ExportDialog({
                   <div role="alert">
                     {issues.map((x, i) => (
                       <p key={i}>
-                        <b>{x.field}</b>　{x.message}
+                        <b>{labels.get(x.field) ?? x.field}</b>{" "}
+                        {labels.has(x.field) &&
+                          labels.get(x.field) !== x.field && (
+                            <small>（{x.field}）</small>
+                          )}
+                        　{x.message}
+                        {labels.has(x.field) && (
+                          <button
+                            className="pdfResolve"
+                            type="button"
+                            aria-label={"处理字段 " + x.field}
+                            onClick={() => revealProblem(x.field)}
+                          >
+                            查看字段
+                          </button>
+                        )}
                       </p>
                     ))}
                   </div>
@@ -337,11 +414,13 @@ export function ExportDialog({
             {rows.map((r) => {
               const error = issues.find((x) => x.field === r.field);
               const size = report?.sizes.get(r.field);
+              const annex = byField.get(r.field);
               const modified = r.included && options.edits.has(r.field);
               const label = r.label;
               return (
                 <div
                   key={r.field}
+                  tabIndex={-1}
                   className={"pdfItem" + (error ? " pdfIssue" : "")}
                 >
                   <div className="pdfLine">
@@ -378,7 +457,9 @@ export function ExportDialog({
                               : "未勾选"
                             : r.value || "空白"}
                       {modified && <small>本次修改</small>}
-                      {size && size < 14 && <small>缩至 {size} pt</small>}
+                      {!annex && size && size < 14 && (
+                        <small>缩至 {size} pt</small>
+                      )}
                     </span>
                     {r.editable && r.included && (
                       <button
@@ -406,13 +487,30 @@ export function ExportDialog({
                       <LocateFixed />
                     </button>
                   </div>
+                  {annex && (
+                    <div className="pdfAnnexSource">
+                      <span>
+                        {annex.reason === "length"
+                          ? "超过字数上限"
+                          : "原框空间不足"}{" "}
+                        · 原框显示「{annex.marker}」
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => showField(annex.entries[0].field)}
+                        aria-label={"查看附页 " + r.label}
+                      >
+                        查看全文
+                      </button>
+                    </div>
+                  )}
                   {error && <small>{error.message}</small>}
                   {editing === r.field && r.included && (
                     <div className="pdfEdit">
                       <textarea
                         autoFocus
                         aria-label={"本次导出" + label}
-                        maxLength={500}
+                        maxLength={Math.max(500, String(r.value).length)}
                         rows={3}
                         value={String(r.value)}
                         onChange={(e) => edit(r.field, e.target.value)}

@@ -103,6 +103,7 @@ const fields: Record<string, string> = {
   column: "来源列",
   equals: "勾选条件",
   readOnly: "只读",
+  overflow: "长文附页",
   poolValue: "输出的点数池数值",
 };
 const showValues = new Set([
@@ -155,6 +156,8 @@ function changesIn(before: unknown, after: unknown) {
     Object.entries(fields)
       .flatMap(([key, label]) => {
         if (canonical(a[key]) === canonical(b[key])) return [];
+        if (key === "overflow")
+          return [b[key] === "appendix" ? "开启长文附页" : "关闭长文附页"];
         if (
           showValues.has(key) ||
           (key === "when" &&

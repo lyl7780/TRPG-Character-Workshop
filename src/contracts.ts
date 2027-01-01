@@ -122,6 +122,7 @@ export const specVersions = [
   "0.2.31",
   "0.2.32",
   "0.2.33",
+  "0.2.34",
 ] as const;
 type Spec = (typeof specVersions)[number];
 export const supports = (version: unknown, minimum: Spec) =>
@@ -755,6 +756,7 @@ export const schemas = {
           ...binding,
           type: T.Union([T.Literal("integer"), T.Literal("text")]),
           column: T.Optional(id),
+          overflow: T.Optional(T.Literal("appendix")),
           poolValue: T.Optional(
             T.Union([
               T.Literal("budget"),
@@ -772,6 +774,16 @@ export const schemas = {
 export type Definition = {
   [K in keyof typeof schemas]: Static<(typeof schemas)[K]>;
 };
+
+export function appendixIssue(def: Definition) {
+  for (const [index, b] of def.pdf.bindings.entries()) {
+    if (b.type === "checkbox" || !b.overflow) continue;
+    if (b.type !== "text" || b.poolValue)
+      return { index, message: "只有文本映射可以使用长文附页" };
+    if (!supports(def.manifest.specVersion, "0.2.34"))
+      return { index, message: "长文附页需要规约 0.2.34" };
+  }
+}
 
 // Extra capacity is for plain text. Preserve the bounds on rules, draws,
 // roll history, choices and controls per page, including on newer readers.

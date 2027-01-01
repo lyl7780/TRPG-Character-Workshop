@@ -437,5 +437,17 @@ export async function checkCharacterCard(p) {
     "false",
   );
   await press("关闭大图");
+  await p
+    .locator(".studioRail")
+    .getByRole("button", { name: "PDF 映射", exact: true })
+    .click();
+  await p
+    .getByLabel("添加 PDF 模板")
+    .setInputFiles("examples/cases/voyage.pdf");
+  await p.getByLabel("绑定 Notes", { exact: true }).selectOption("notes");
+  await p.getByLabel("长文附页 Notes").check();
+  await p.getByLabel("筛选字段").selectOption("appendix");
+  await expect(p.locator(".mappingLine")).toHaveCount(1);
+  await expect(p.locator(".mapAppendix")).toContainText("最多 48 字符");
   await press("返回工程列表");
 }

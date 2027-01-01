@@ -182,6 +182,39 @@ export const sheetUpgrades = {
     result:
       "旧版拒绝表格版并保留原工程。新版的表格、画布、窄屏设置与三条路线在往返后相同，末页记录可定位。",
   },
+  "0.4.0-alpha.4": {
+    name: "航迹手册",
+    dir: "01-原版/",
+    reject: ["航迹手册", "02-附页版/"],
+    previousSpec: "0.2.33",
+    panel: "PDF 映射",
+    async exercise({ click, p, project, old }) {
+      const control = p.getByLabel("长文附页 Notes");
+      await expect(control).not.toBeChecked();
+      await control.check();
+      await expect(control).toBeChecked();
+      await click("撤销");
+      await expect(control).not.toBeChecked();
+      assert.deepEqual(await project(), old);
+      await click("重做");
+      await expect(control).toBeChecked();
+    },
+    check(old, def) {
+      const expected = structuredClone(old);
+      expected.manifest.specVersion = "0.2.34";
+      expected.pdf.bindings.find((b) => b.field === "Notes").overflow =
+        "appendix";
+      assert.deepEqual(def, expected);
+    },
+    async recheck({ p }) {
+      await p.getByLabel("筛选字段").selectOption("appendix");
+      await expect(p.locator(".mappingLine")).toHaveCount(1);
+      await expect(p.getByLabel("长文附页 Notes")).toBeChecked();
+      await expect(p.locator(".mapAppendix")).toContainText("最多 48 字符");
+    },
+    result:
+      "旧版拒绝附页版且原工程仍可恢复。新版撤销和重做后仅 Notes 增加附页设置，映射、表格、三条路线及模板通过回读。",
+  },
 };
 export async function checkSheetUpgrade({
   original,
@@ -218,7 +251,7 @@ export async function checkSheetUpgrade({
     await p.locator(".projectOpen").filter({ hasText: plan.name }).click();
     await p
       .locator(".studioRail")
-      .getByRole("button", { name: "成卡展示", exact: true })
+      .getByRole("button", { name: plan.panel ?? "成卡展示", exact: true })
       .click();
   };
   const replay = async () => {

@@ -606,7 +606,10 @@ export function projectIndex(
       name,
       "",
       { panel: "PDF 映射", pdfField: name },
-      pages + label + (metric ? " · " + poolLabels[metric] : ""),
+      pages +
+        label +
+        (metric ? " · " + poolLabels[metric] : "") +
+        (b?.type === "text" && b.overflow ? " · 长文附页" : ""),
       b ? "已绑定" : "",
     );
     if (!b) continue;

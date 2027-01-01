@@ -76,7 +76,7 @@ test("Paper editing follows shared widgets, crop, rotation, large field lists an
     p
       .locator(".mappingLine")
       .filter({ has: binding(p, "Core.Score") })
-      .getByRole("checkbox"),
+      .getByRole("checkbox", { name: "只读", exact: true }),
   ).toBeDisabled();
   await p.getByLabel("筛选字段").selectOption("checkbox");
   await btn(p, "1 项必填未绑定").click();
@@ -286,7 +286,7 @@ test("Template changes retain only exact compatible names with consent and do no
     p
       .locator(".mappingLine")
       .filter({ has: binding(p, "Hero.Name") })
-      .getByRole("checkbox"),
+      .getByRole("checkbox", { name: "只读", exact: true }),
   ).toBeChecked();
   await expect(binding(p, "Hero.Observer")).toHaveValue("");
   await expect(binding(p, "Hero.inspiration")).toHaveValue("");

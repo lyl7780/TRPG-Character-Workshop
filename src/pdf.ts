@@ -12,6 +12,16 @@ import {
 } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { pdfFontFile } from "./pdfFont";
+import { appearanceLines } from "./pdfText";
+export { appearanceLines } from "./pdfText";
+import {
+  addAppendixPage,
+  appendixMarkers,
+  appendixName,
+  appendixParts,
+  maxAppendixPages,
+  type Appendix,
+} from "./pdfAppendix";
 import type { Mod } from "./contracts";
 import type { Draft } from "./engine";
 import {
@@ -26,6 +36,7 @@ type Issue = { code: string; field: string; message: string };
 export type Location = { page: number; rect: [number, number, number, number] };
 export type Report = {
   issues: Issue[];
+  appendices: Appendix[];
   locations: Map<string, Location[]>;
   sizes: Map<string, number>;
   bytes?: Uint8Array;
@@ -168,45 +179,6 @@ export async function checkBindings(m: Mod) {
   if (issue) throw Error(issue);
 }
 
-// Only wrap the appearance. Explicit breaks, spaces and the canonical field
-// value must survive editing and export. Move punctuation with its neighbour
-// when there is room, falling back to a hard break in very narrow fields.
-export function appearanceLines(
-  value: string,
-  width: number,
-  measure: (text: string) => number,
-) {
-  const lines: string[] = [];
-  for (const paragraph of value.split(/\r\n?|\n/)) {
-    if (!paragraph) {
-      lines.push("");
-      continue;
-    }
-    const chars = Array.from(paragraph);
-    const advances = chars.map(measure);
-    for (let start = 0; start < chars.length;) {
-      let end = start,
-        advance = 0;
-      while (end < chars.length && advance + advances[end] <= width)
-        advance += advances[end++];
-      if (start === end) return;
-      if (end < chars.length) {
-        let cut = end;
-        while (
-          cut > start &&
-          ("，。！？；：、）》】〕〉」』”’…,.!?;:)".includes(chars[cut]) ||
-            "（《【〔〈「『“‘(".includes(chars[cut - 1]))
-        )
-          cut--;
-        if (cut > start) end = cut;
-      }
-      lines.push(chars.slice(start, end).join(""));
-      start = end;
-    }
-  }
-  return lines;
-}
-
 // Fit the same appearance to every widget of a shared field.
 function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
   const boxes = field.acroField.getWidgets().map((w) => {
@@ -236,8 +208,11 @@ function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
     const limit = field.isMultiline()
       ? Math.floor(height / lineHeight)
       : Number(height >= font.heightAtSize(size));
-    const lines = appearanceLines(value, width, (c) =>
-      font.widthOfTextAtSize(c, size),
+    const lines = appearanceLines(
+      value,
+      width,
+      (c) => font.widthOfTextAtSize(c, size),
+      limit,
     );
     if (!lines || lines.length > limit) continue;
     const layout = { size, appearance: lines.join("\n") };
@@ -270,7 +245,12 @@ function fit(field: PDFTextField, value: string, font: PDFFont, scale: number) {
   }
 }
 
-async function verify(bytes: Uint8Array, rows: ExportField[], report: Report) {
+type ExpectedField = Pick<ExportField, "field" | "readOnly" | "value">;
+async function verify(
+  bytes: Uint8Array,
+  rows: ExpectedField[],
+  report: Report,
+) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   const form = doc.getForm();
   for (const row of rows) {
@@ -322,7 +302,14 @@ export async function preparePdf(
   });
   const pages = inspectTemplate(pdf);
   const form = pdf.getForm();
-  const result: Report = { issues: [], locations: new Map(), sizes: new Map() };
+  const result: Report = {
+    issues: [],
+    locations: new Map(),
+    sizes: new Map(),
+    appendices: [],
+  };
+  const originals = pdf.getPageCount();
+  const expected: ExpectedField[] = [];
   function issue(field: string, message: string, code = "PDF_MAPPING") {
     result.issues.push({ field, message, code });
   }
@@ -373,6 +360,33 @@ export async function preparePdf(
   dict.set(PDFName.of("DA"), PDFString.of(da));
   dict.delete(PDFName.of("NeedAppearances"));
 
+  // Dotted PDF field names reserve their full ancestor chain. Never create
+  // an independent continuation under another field's partial name.
+  const reserved = new Set([...names].map((n) => n.split(".")[0]));
+  function write(
+    field: PDFTextField,
+    value: string,
+    layout: { size: number; appearance: string },
+  ) {
+    const name = field.getName();
+    result.sizes.set(name, layout.size);
+    field.setText(value);
+    // Only the appearance gets CJK line breaks. /V and MaxLen use the original.
+    field.acroField.setValue(PDFHexString.fromText(layout.appearance));
+    const appearance = da.replace("14 Tf", layout.size + " Tf");
+    field.acroField.setDefaultAppearance(appearance);
+    // A widget-level default can override the fitted font on a shared field.
+    for (const w of field.acroField.getWidgets())
+      if (
+        w.dict !== field.acroField.dict &&
+        w.getDefaultAppearance() !== undefined
+      )
+        w.setDefaultAppearance(appearance);
+    field.updateAppearances(font);
+    field.acroField.setValue(PDFHexString.fromText(value));
+    expected.push({ field: name, value, readOnly: field.isReadOnly() });
+  }
+
   for (const row of rows) {
     const name = row.field;
     const field = form.getFieldMaybe(name);
@@ -414,6 +428,7 @@ export async function preparePdf(
       if (row.value) field.check();
       else field.uncheck();
       field.updateAppearances();
+      expected.push(row);
       continue;
     }
     if (!(field instanceof PDFTextField)) {
@@ -448,40 +463,89 @@ export async function preparePdf(
         );
       }),
     );
-    const layout = fit(field, value, font, pageScale > 2 ? pageScale : 1);
-    if (!layout) {
-      const max = field.getMaxLength();
+    const scale = pageScale > 2 ? pageScale : 1;
+    const layout = fit(field, value, font, scale);
+    if (layout) {
+      write(field, value, layout);
+      continue;
+    }
+    const max = field.getMaxLength();
+    const limited = max !== undefined && value.length > max;
+    if (row.type !== "text" || row.overflow !== "appendix" || !row.included) {
       issue(
         name,
-        max && value.length > max
+        limited
           ? "超出表单长度限制（" + max + "）。"
           : "文字溢出，缩至最小字号仍放不下。请缩短文字或减少换行。",
         "PDF_OVERFLOW",
       );
       continue;
     }
-    result.sizes.set(name, layout.size);
-    field.setText(value);
-    // Only the appearance gets CJK line breaks. /V and MaxLen use the original.
-    field.acroField.setValue(PDFHexString.fromText(layout.appearance));
-    const appearance = da.replace("14 Tf", layout.size + " Tf");
-    field.acroField.setDefaultAppearance(appearance);
-    // A widget-level default can override the fitted font on a shared field.
-    for (const w of field.acroField.getWidgets())
-      if (
-        w.dict !== field.acroField.dict &&
-        w.getDefaultAppearance() !== undefined
-      )
-        w.setDefaultAppearance(appearance);
-    field.updateAppearances(font);
-    field.acroField.setValue(PDFHexString.fromText(value));
+    const first = pdf.getPageCount() + 1;
+    const chunks = appendixParts(
+      value,
+      font,
+      maxAppendixPages - (first - 1 - originals),
+    );
+    if (!chunks?.length) {
+      issue(
+        name,
+        "附页合计最多 " + maxAppendixPages + " 页。请缩短正文或减少换行。",
+        "PDF_APPENDIX_LIMIT",
+      );
+      continue;
+    }
+    const last = first + chunks.length - 1;
+    const reference = appendixMarkers(first, last)
+      .map((marker) => ({ marker, layout: fit(field, marker, font, scale) }))
+      .find((x) => x.layout);
+    if (!reference?.layout) {
+      issue(
+        name,
+        "原框放不下附页页码。请缩短正文或让作者改用更大的文本框。",
+        "PDF_APPENDIX_MARKER",
+      );
+      continue;
+    }
+    const original = [...new Set(locations.map((l) => l.page))].sort(
+      (a, b) => a - b,
+    );
+    const appendix: Appendix = {
+      field: name,
+      marker: reference.marker,
+      original,
+      reason: limited ? "length" : "area",
+      entries: [],
+    };
+    const index = result.appendices.push(appendix);
+    write(field, reference.marker, reference.layout);
+    for (const [i, chunk] of chunks.entries()) {
+      const part = i + 1;
+      const id = appendixName(reserved, index, part);
+      const dest = addAppendixPage(pdf, font, support, {
+        name: id,
+        label: row.label,
+        origin: original[0],
+        index,
+        part,
+        count: chunks.length,
+        readOnly: !!row.readOnly,
+      });
+      const page = first + i;
+      const widget = dest.acroField.getWidgets()[0];
+      const loc = widgetLocations(dest, new Map([[widget.dict, page]]));
+      if (loc.length !== 1) throw Error("附页控件生成失败 · " + name);
+      result.locations.set(id, loc);
+      appendix.entries.push({ field: id, page });
+      write(dest, chunk.value, { size: 12, appearance: chunk.appearance });
+    }
   }
   if (result.issues.length) return result;
   const output = await pdf.save({
     updateFieldAppearances: false,
     useObjectStreams: false,
   });
-  await verify(output, rows, result);
+  await verify(output, expected, result);
   return { ...result, bytes: output };
 }
 

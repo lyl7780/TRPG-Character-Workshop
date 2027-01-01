@@ -157,9 +157,21 @@ export function bindField(d: Definition, f: TemplateField, id: string) {
           source,
           ...(part ? { column: part } : {}),
         };
+  const old = rows[i];
+  if (old?.type === "text" && next.type === "text" && old.overflow)
+    next.overflow = old.overflow;
   if (i < 0) rows.push(next);
   else rows[i] = next;
   if (rows.length > 120) requireSpec(d, "0.2.2");
+}
+
+export function setAppendix(d: Definition, name: string, enabled: boolean) {
+  const b = d.pdf.bindings.find((v) => v.field === name);
+  if (!b || b.type !== "text") return;
+  if (enabled) {
+    requireSpec(d, "0.2.34");
+    b.overflow = "appendix";
+  } else delete b.overflow;
 }
 
 export type Spot = {

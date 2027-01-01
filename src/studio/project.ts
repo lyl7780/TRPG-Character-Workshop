@@ -34,6 +34,7 @@ import {
   schemas,
   usesTables,
   supports,
+  appendixIssue,
 } from "../contracts";
 import { loadMod, readArchive, validate } from "../loader";
 import { pricingAllowed } from "../pricing";
@@ -766,7 +767,9 @@ export async function fromMod(
   return { def, template, layout: arrange(def) };
 }
 
-function checkSheetFeatures(def: Definition) {
+function checkExportFeatures(def: Definition) {
+  const appendix = appendixIssue(def);
+  if (appendix) throw Error(appendix.message);
   if (hasGrid(def.model.sheet)) {
     if (!supports(def.manifest.specVersion, "0.2.33"))
       throw Error("成卡数值表格需要规约 0.2.33");
@@ -799,7 +802,7 @@ export function packProject(p: Project) {
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
-  checkSheetFeatures(def);
+  checkExportFeatures(def);
   if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
@@ -889,7 +892,7 @@ function openBackup(data: Uint8Array, fixes?: DraftFixes): Project {
   if (!allowsExtensions(def)) throw Error("开放数据表扩展需要规约 0.2.26");
   if (!checksAllowed(def)) throw Error("成长检定需要规约 0.2.27");
   if (!generatorsAllowed(def)) throw Error("随机填写需要规约 0.2.29");
-  checkSheetFeatures(def);
+  checkExportFeatures(def);
   if (!readerAllowed(def)) throw Error("资料目录设置需要规约 0.2.28");
   if (def.rules.growth && !supports(def.manifest.specVersion, "0.2.24"))
     throw Error("成长需要规约 0.2.24");
